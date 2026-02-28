@@ -1,6 +1,6 @@
 # Takt / Track Traceability Rules
 
-この文書は、takt 実行ログと track 更新の対応ルールを固定するための基準です。
+この文書は、takt 実行ログと `track/items/<id>/plan.md` 更新の対応ルールを固定するための基準です。
 
 ## 1. 役割分担（固定）
 
@@ -9,7 +9,7 @@
 - `takt`:
   - 実行手順のガードレール（piece/movement による進行制御）
 - `Makefile/CI`:
-  - 強制品質ゲート（`cargo make ci-local`）の最終判定
+  - 強制品質ゲートの最終判定
 
 ## 2. 対応付けルール
 
@@ -19,6 +19,9 @@
 4. `commit` 前に最新トラックの `spec.md` / `plan.md` の存在と非空を確認する
 5. PR 前に `plan.md` の状態記法整合（`[ ]`, `[~]`, `[x] <7hex>`）を確認する
 6. コミットは `cargo make commit` のみを使う（直接 `git commit` は禁止）
+
+この文書は state transition と検証ルールだけを扱う。
+日常の作業手順と品質ゲートの全体像は `track/workflow.md` を参照する。
 
 ## 3. 強制ポイント
 

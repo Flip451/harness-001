@@ -16,27 +16,26 @@
 
 ### Standard Task Process
 
-1. **タスク選択**: `track/items/<id>/plan.md` の次のタスク（`[ ]`）を選ぶ
-2. **進行中マーク**: `[ ]` → `[~]`
-3. **Tech Stack 完了確認** (必須): `track/tech-stack.md` の `TODO:` が残っていないことを確認する
-4. **型・インターフェース設計** (必須): 実装前にドメイン型とトレイトを設計する
-5. **テスト作成（Red フェーズ）**: テストを書き、`cargo make test` で失敗を確認する
-6. **実装（Green フェーズ）**: テストを通す最小限のコードを書く
-7. **リファクタリング**: `cargo clippy` の提案を反映し、`cargo fmt` を適用する
-8. **Tech Stack 逸脱チェック**: `track/tech-stack.md` と差異がある場合は先に更新する
-9. **Layer 逸脱チェック**: `cargo make check-layers` を実行して依存違反がないことを確認する
-10. **コミット**: `cargo make commit`
-11. **タスク完了**: `[~]` → `[x]` + コミットハッシュ7桁
+1. **タスク選択**: `track/items/<id>/plan.md` の次のタスクを選ぶ
+2. **Tech Stack 完了確認**: `track/tech-stack.md` の `TODO:` が残っていないことを確認する
+3. **型・インターフェース設計**: 実装前にドメイン型とトレイトを設計する
+4. **テスト作成（Red）**: テストを書き、失敗を確認する
+5. **実装（Green）**: テストを通す最小限のコードを書く
+6. **リファクタリング**: `cargo fmt` と `cargo clippy` を適用する
+7. **品質ゲート**: `cargo make ci` を通す
+8. **コミット**: `cargo make commit`
 
-### Project Bootstrap Process (プロジェクト開始時のみ)
+`plan.md` の状態記法（`[ ]`, `[~]`, `[x] <hash>`）や takt 実行との対応は
+`TAKT_TRACK_TRACEABILITY.md` を参照する。
 
-1. Gemini CLI で Rust/toolchain/主要クレートの最新版を調査する
-2. 調査結果を `.claude/docs/research/version-baseline-YYYY-MM-DD.md` に保存する
-3. `Cargo.toml` の `rust-version` と `Dockerfile` のバージョンARGを更新する
-4. `track/tech-stack.md` の MSRV と変更履歴へ反映する
-5. 反映内容をユーザーに確認し、合意後に実装フェーズへ進む
+### Project Bootstrap Process (初回または技術選定変更時)
 
-### Phase Checkpoint (フェーズ最終タスク完了時のみ)
+1. `/track:setup` でトラック運用文書を確認する
+2. `/track:plan <feature>` で version baseline と技術選定を確定する
+3. `track/tech-stack.md` の `TODO:` を解消する
+4. 反映内容をユーザーに確認し、合意後に実装フェーズへ進む
+
+### Phase Checkpoint (必要に応じて)
 
 - `cargo make ci`（docker compose内実行）で全チェック通過を確認する
 - ユーザーに手動検証手順を提示して確認を求める
@@ -44,7 +43,9 @@
 
 ## Quality Gates
 
-コミット前に必ずすべてを確認：
+コミット前に必ず `cargo make ci` を通す。
+
+`cargo make ci` では少なくとも次を検証する：
 
 - [ ] `cargo make fmt-check` passes
 - [ ] `cargo make clippy` passes (no warnings)
@@ -71,6 +72,8 @@
 | `[ ]` | 未着手 |
 | `[~]` | 進行中 |
 | `[x] abc1234` | 完了（コミットハッシュ付き） |
+
+詳細な更新タイミングと commit 前チェックは `TAKT_TRACK_TRACEABILITY.md` を参照する。
 
 ## Mermaid Diagram Convention
 
