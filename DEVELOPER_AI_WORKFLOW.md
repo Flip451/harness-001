@@ -66,6 +66,11 @@ flowchart TD
 7. 進捗確認:
    - `[Claude Code]` `/track:status`
 
+使い分け:
+
+- `/track:new <feature>` は spec の器を作るコマンド
+- `/track:plan <feature>` は調査・技術選定・設計・`plan.md` 作成を行うコマンド
+
 ### 0.4 `<feature>` と `<task>` の使い分け
 
 - `<feature>`: 作りたい機能名・作業名のこと
@@ -99,8 +104,8 @@ flowchart TD
 | コマンド | 役割 | いつ使うか |
 | ------- | ---- | --------- |
 | `/track:setup` | 初期確認 | テンプレート利用開始時 |
-| `/track:new <feature>` | トラック作成 | 新機能・新作業を始める時 |
-| `/track:plan <feature>` | 調査・設計・計画 | 実装前に計画を固める時 |
+| `/track:new <feature>` | spec の器を作る | 新機能・新作業を始める時 |
+| `/track:plan <feature>` | 調査・設計・plan 作成 | 実装前に計画を固める時 |
 | `/track:full-cycle <task>` | 自律実装 | 承認後にまとめて進めたい時 |
 | `/track:implement` | 対話型並列実装 | 実装中に途中判断を挟みたい時 |
 | `/track:review` | 実装レビュー | 実装内容を確認したい時 |
@@ -138,6 +143,11 @@ flowchart TD
    - 新しいトラックを作り、`spec.md` / `plan.md` の器を準備する
 3. `[Claude Code]` `/track:plan <feature>`
    - 要件整理、技術調査、設計、計画作成、承認確認を行う
+
+境界:
+
+- `/track:new` はトラックを作って仕様を書き始める入口
+- `/track:plan` はその仕様を前提に、実装前の調査と計画確定を行う入口
 4. 実装
    - `[Claude Code]` `/track:full-cycle <task>`: 自律的にまとめて進める
    - `[Claude Code]` `/track:implement`: 対話しながら並列実装する

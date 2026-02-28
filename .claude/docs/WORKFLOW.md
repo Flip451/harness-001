@@ -17,6 +17,9 @@
        ├── Phase 2.5: Agent Teams（Researcher ↔ Architect）
        └── Phase 3: 計画作成 → ユーザー承認 → plan.md 更新
 
+`/track:new` は spec の器を作る段階、
+`/track:plan` はその spec を前提に調査・設計・plan 作成を行う段階。
+
 Version Baseline（Phase 1）で必ず行うこと:
 - `.claude/docs/research/version-baseline-YYYY-MM-DD.md` を作成
 - `Cargo.toml` の `rust-version` を見直す
@@ -107,8 +110,8 @@ cargo make verify-arch-docs    # ドキュメント整合チェック
 
 ```bash
 /track:setup                  # プロジェクト初期化（track/ を読み込む）
-/track:new <name>             # 新トラック開始 → spec.md / plan.md 作成
-/track:plan <feature>         # 計画作成
+/track:new <name>             # 新トラック開始 → spec の器を作成
+/track:plan <feature>         # 調査・設計・plan 作成
 /track:full-cycle <task>      # 自律実装フルサイクル
 /track:implement              # 並列実装（対話型）
 /track:review                 # 実装レビュー
