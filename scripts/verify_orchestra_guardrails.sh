@@ -28,7 +28,7 @@ fi
 require_line "$SETTINGS" '.claude/hooks/agent-router.py' 'agent-router hook'
 require_line "$SETTINGS" '.claude/hooks/check-codex-before-write.py' 'codex-before-write hook'
 require_line "$SETTINGS" '.claude/hooks/suggest-gemini-research.py' 'gemini-research hook'
-require_line "$SETTINGS" '.claude/hooks/block-direct-git-commit.py' 'direct git commit block hook'
+require_line "$SETTINGS" '.claude/hooks/block-direct-git-ops.py' 'direct git ops block hook'
 require_line "$SETTINGS" '.claude/hooks/error-to-codex.py' 'error-to-codex hook'
 require_line "$SETTINGS" '.claude/hooks/post-test-analysis.py' 'post-test-analysis hook'
 require_line "$SETTINGS" '.claude/hooks/lint-on-save.py' 'lint-on-save hook'
@@ -40,27 +40,46 @@ require_line "$SETTINGS" 'Bash(gemini:*)' 'gemini permission'
 require_line "$SETTINGS" 'Bash(takt:*)' 'takt permission'
 require_line "$SETTINGS" '"CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS": "1"' 'agent teams enabled'
 
-# Verify git commit is NOT in allow list (enforced via cargo make commit).
-# The broad Bash(git:*) must not appear; granular subcommands are used instead.
-if rg -q '"Bash\(git:\*\)"' "$SETTINGS"; then
-  echo "[ERROR] $SETTINGS still has broad Bash(git:*) — git commit would be silently allowed"
-  FAILED=1
-else
-  echo "[OK] $SETTINGS: Bash(git:*) absent — git commit requires confirmation"
-fi
-require_line "$SETTINGS" 'Bash(git add:*)' 'git add permission (granular)'
-require_line "$SETTINGS" 'Bash(git status:*)' 'git status permission (granular)'
+# Verify that git add and git commit are NOT in the allow list.
+# Both are routed through cargo make add / cargo make commit (enforced by the hook).
+# Bash(git:*) would silently allow all git subcommands; granular read-only entries are used instead.
+for forbidden in '"Bash(git:*)"' '"Bash(git add:*)"' '"Bash(git commit:*)"'; do
+  if rg -qF "$forbidden" "$SETTINGS"; then
+    echo "[ERROR] $SETTINGS contains $forbidden — direct git staging/commit would be silently allowed"
+    FAILED=1
+  else
+    echo "[OK] $SETTINGS: $forbidden absent"
+  fi
+done
+# Read-only git operations should still be permitted.
+require_line "$SETTINGS" 'Bash(git status:*)' 'git status permission'
+require_line "$SETTINGS" 'Bash(git diff:*)' 'git diff permission'
+require_line "$SETTINGS" 'Bash(git log:*)' 'git log permission'
 
-# Verify the hard-block hook file exists and uses exit code 2 (hard block).
-BLOCK_HOOK=".claude/hooks/block-direct-git-commit.py"
+# Verify the hard-block hook file exists and blocks both git add and git commit.
+BLOCK_HOOK=".claude/hooks/block-direct-git-ops.py"
 if [ ! -f "$BLOCK_HOOK" ]; then
   echo "[ERROR] Missing hard-block hook: $BLOCK_HOOK"
   FAILED=1
-elif ! rg -q 'sys\.exit\(2\)' "$BLOCK_HOOK"; then
-  echo "[ERROR] $BLOCK_HOOK does not use sys.exit(2) — hard block not enforced"
-  FAILED=1
 else
-  echo "[OK] $BLOCK_HOOK: hard block via sys.exit(2) confirmed"
+  if ! rg -q 'sys\.exit\(2\)' "$BLOCK_HOOK"; then
+    echo "[ERROR] $BLOCK_HOOK does not use sys.exit(2) — hard block not enforced"
+    FAILED=1
+  else
+    echo "[OK] $BLOCK_HOOK: hard block via sys.exit(2) confirmed"
+  fi
+  if ! rg -q 'GIT_ADD_PATTERN' "$BLOCK_HOOK"; then
+    echo "[ERROR] $BLOCK_HOOK does not block git add"
+    FAILED=1
+  else
+    echo "[OK] $BLOCK_HOOK: git add block confirmed"
+  fi
+  if ! rg -q 'GIT_COMMIT_PATTERN' "$BLOCK_HOOK"; then
+    echo "[ERROR] $BLOCK_HOOK does not block git commit"
+    FAILED=1
+  else
+    echo "[OK] $BLOCK_HOOK: git commit block confirmed"
+  fi
 fi
 
 # Minimum agent definitions.

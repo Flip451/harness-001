@@ -217,6 +217,11 @@ description = "Run CI checks (docker compose)"
 command = "docker"
 args = ["compose", "run", "--rm", "tools", "cargo", "make", "ci-local"]
 
+[tasks.add]
+description = "Stage files for commit (use instead of git add)"
+command = "git"
+args = ["add", "${@}"]
+
 [tasks.commit]
 description = "Run CI then commit"
 dependencies = ["ci", "verify-latest-track"]

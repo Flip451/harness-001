@@ -38,7 +38,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 \"$CLAUDE_PROJECT_DIR/.claude/hooks/block-direct-git-commit.py\"",
+            "command": "python3 \"$CLAUDE_PROJECT_DIR/.claude/hooks/block-direct-git-ops.py\"",
             "timeout": 10
           }
         ]
@@ -144,7 +144,6 @@
       "Bash(git status:*)",
       "Bash(git diff:*)",
       "Bash(git log:*)",
-      "Bash(git add:*)",
       "Bash(git fetch:*)",
       "Bash(git branch:*)",
       "Bash(git checkout:*)",

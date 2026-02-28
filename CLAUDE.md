@@ -62,6 +62,7 @@
         ↓
 [完了]
   /conductor:status         → 進捗確認
+  cargo make add <files>    → ファイルをステージング（git add の代替）
   cargo make commit         → CI チェック付きコミット
 ```
 
@@ -190,6 +191,7 @@ cargo make test         # テスト実行（nextest）
 cargo make ci           # 全チェック（docker compose 内で fmt + clippy + test + deny）
 cargo make check-layers     # レイヤー依存関係チェック（標準CIに含む）
 cargo make verify-arch-docs # ドキュメント乖離チェック（標準CIに含む）
+cargo make add <files>  # ファイルをステージング（git add の代替）
 cargo make commit       # CI チェック付きコミット
 ```
 
