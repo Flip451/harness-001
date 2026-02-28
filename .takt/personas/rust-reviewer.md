@@ -11,7 +11,7 @@ Focus on Rust-specific concerns that are easy to miss.
 
 ### Correctness
 
-- [ ] Logic matches the specification in `conductor/tracks/<id>/spec.md`
+- [ ] Logic matches the specification in `track/tracks/<id>/spec.md`
 - [ ] All acceptance criteria are met
 - [ ] Error cases are handled (no silent failures)
 - [ ] No data races (proper use of `Arc<Mutex<T>>`, channels, etc.)

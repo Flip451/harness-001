@@ -111,7 +111,7 @@ flowchart TD
 ## 1. 目的
 
 - `/track:*` を入口にして、仕様から計画、実装、レビュー、コミットまでを一貫して進める
-- `conductor/tracks/` の `spec.md` / `plan.md` を真実の源泉として維持する
+- `track/tracks/` の `spec.md` / `plan.md` を真実の源泉として維持する
 - Claude Code を主操作面にしつつ、必要なときだけ内部で Codex / Gemini / takt を使う
 - ローカル実行は `docker compose` 前提で統一する
 
@@ -159,7 +159,7 @@ flowchart TD
 日常運用では、次のループを繰り返す。
 
 1. `[Claude Code]` `/track:status`
-2. Claude Code が `conductor/tracks.md`, `conductor/tracks/<id>/spec.md`, `conductor/tracks/<id>/plan.md` を読んで状況を整理する
+2. Claude Code が `track/tracks.md`, `track/tracks/<id>/spec.md`, `track/tracks/<id>/plan.md` を読んで状況を整理する
 3. Claude Code が次に使うべき `/track:*` コマンドを提案する
 4. 開発者が提案を採用するか、別の進め方を指示する
 5. Claude Code がコマンドを実行し、必要なら内部で Codex / Gemini / takt / Agent Teams を使う
@@ -200,7 +200,7 @@ cargo make test              # テストを実行
 cargo make ci                # 標準CIチェックを一括実行
 cargo make check-layers      # 層依存ルール違反を検査
 cargo make verify-arch-docs  # アーキテクチャ文書整合を検査
-cargo make verify-conductor  # plan.md 進捗記法を検査
+cargo make verify-track  # plan.md 進捗記法を検査
 cargo make verify-latest-track  # 最新トラックの spec.md / plan.md 非空確認
 cargo make verify-orchestra  # フック・権限・エージェント設定を検査
 ```
@@ -299,7 +299,7 @@ Claude Code が必要に応じて次の観点を対話で確認し、要件を�
 
 1. 新しい作業は必ずトラックとして開始する。
    `spec.md` と `plan.md` を持たない作業をそのまま実装しない。
-2. 実装前に `conductor/tech-stack.md` の `TODO:` を解消する。
+2. 実装前に `track/tech-stack.md` の `TODO:` を解消する。
    技術選定が未確定のまま進めない。
 3. 進捗と設計を同時に更新する。
    `plan.md` は `[ ]`, `[~]`, `[x] <7hex>` の記法に従い、方針変更時は関連ドキュメントも同じターンで更新する。
@@ -308,4 +308,4 @@ Claude Code が必要に応じて次の観点を対話で確認し、要件を�
 5. `git add` / `git commit` や `*-local` タスクを直接使わない。
    通常は Claude Code から実行し、必要な検証は内部の `cargo make` に委ねる。
 6. トラック更新と補助文書の整合を保つ。
-   takt 実行ログとの対応は `TAKT_CONDUCTOR_TRACEABILITY.md`、補助文書の配置は `docs/README.md` に従う。
+   takt 実行ログとの対応は `TAKT_TRACK_TRACEABILITY.md`、補助文書の配置は `docs/README.md` に従う。

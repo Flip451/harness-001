@@ -42,13 +42,13 @@
 ```
 [仕様作成フェーズ]
   /track:setup              → プロジェクト基盤を初期化（初回のみ）
-  /track:new                → conductor/tracks/<id>/spec.md を作成
+  /track:new                → track/tracks/<id>/spec.md を作成
         ↓
 [計画フェーズ]
   /track:plan <feature>     → Phase 1-3: バージョン基準調査 → 分析/設計 → 計画作成
         ※ Phase 1でGeminiに Rust/toolchain/主要crate の最新版を調査させる
         ※ 調査結果を .claude/docs/research/version-baseline-YYYY-MM-DD.md に保存
-        ※ 実装前に conductor/tech-stack.md の `TODO:` を0件にする
+        ※ 実装前に track/tech-stack.md の `TODO:` を0件にする
         ↓ ユーザー承認
 [実装フェーズ（選択）]
   ※ takt        → ユーザー介入なしの自律ループ（承認後に「やっておいて」の場合）
@@ -98,7 +98,7 @@ takt switch <task-id>        # タスク切り替え
 
 ## Track Workflow 統合
 
-このテンプレートでは、`conductor/` ディレクトリを使った Track Workflow を採用する。
+このテンプレートでは、`track/` ディレクトリを使った Track Workflow を採用する。
 操作名は `/track:*` を正規とする。
 
 ```bash
@@ -124,7 +124,7 @@ libs/
 ├── domain/                 # ドメイン層
 ├── usecase/                # ユースケース層
 └── infrastructure/         # インフラ層
-conductor/
+track/
 ├── product.md              # プロダクトビジョン・目標
 ├── product-guidelines.md   # プロダクトガイドライン
 ├── tech-stack.md           # 技術スタック定義（Rust 向け）
@@ -136,7 +136,7 @@ conductor/
     └── plan.md             # 実装計画（How to build）
 ```
 
-→ 詳細: `conductor/workflow.md`, `conductor/tech-stack.md`
+→ 詳細: `track/workflow.md`, `track/tech-stack.md`
 
 ---
 
@@ -205,7 +205,7 @@ cargo make commit       # CI チェック付きコミット
 > コンテナ内部用の実装詳細。ホストから直接呼び出してはならない。
 > 常に compose ラッパー（`cargo make fmt` / `cargo make ci` など）を使うこと。
 
-→ 詳細: `conductor/tech-stack.md`, `.claude/rules/07-dev-environment.md`
+→ 詳細: `track/tech-stack.md`, `.claude/rules/07-dev-environment.md`
 
 ---
 
@@ -244,8 +244,8 @@ cargo make commit       # CI チェック付きコミット
 | `.claude/docs/research/` | 調査結果（サブエージェント経由） |
 | `.claude/docs/libraries/` | クレート制約ドキュメント |
 | `.claude/logs/cli-tools.jsonl` | Codex/Gemini 呼び出しログ（明示有効化時のみ・内容はマスク） |
-| `conductor/tracks/<id>/spec.md` | 機能仕様書 |
-| `conductor/tracks/<id>/plan.md` | 実装計画書 |
+| `track/tracks/<id>/spec.md` | 機能仕様書 |
+| `track/tracks/<id>/plan.md` | 実装計画書 |
 
 ---
 

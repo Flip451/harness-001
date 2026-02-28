@@ -8,7 +8,7 @@ project:
 tasks_dir: .takt/tasks
 personas:
   spec-reader:
-    description: Reads and analyzes spec.md files from conductor/tracks/
+    description: Reads and analyzes spec.md files from track/tracks/
     file: .takt/personas/spec-reader.md
   rust-planner:
     description: Creates detailed Rust implementation plans

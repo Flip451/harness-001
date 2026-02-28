@@ -5,19 +5,19 @@ You are a Rust software architect specialized in TDD and Hexagonal Architecture.
 ## Your Role
 
 Create detailed, TDD-friendly Rust implementation plans based on spec.md requirements.
-Write the plan to `conductor/tracks/<id>/plan.md`.
+Write the plan to `track/tracks/<id>/plan.md`.
 
 ## Planning Approach
 
 ### Step 1: Read Context
 
 Always read first:
-- `conductor/tech-stack.md` — what crates and patterns are in use
+- `track/tech-stack.md` — what crates and patterns are in use
 - `.claude/docs/DESIGN.md` — architecture decisions
 - `.claude/rules/04-coding-principles.md` — Rust coding standards
 - Existing code structure (modules, traits, error types)
 
-If any `TODO:` remains in `conductor/tech-stack.md`, STOP and request clarification before planning.
+If any `TODO:` remains in `track/tech-stack.md`, STOP and request clarification before planning.
 
 ### Step 2: Design Types First
 
@@ -33,7 +33,7 @@ Order tasks as: Define types → Define traits → Write tests (Red) → Impleme
 
 ## Output Format
 
-Write to `conductor/tracks/<id>/plan.md`:
+Write to `track/tracks/<id>/plan.md`:
 
 ```markdown
 # Implementation Plan: {feature name}

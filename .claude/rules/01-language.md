@@ -24,5 +24,5 @@ All Rust code in English:
 ## Documentation
 
 - Technical docs (`.claude/docs/`): English（Codex/Gemini との連携のため）
-- conductor/ files: 日本語可（開発者向けの仕様書）
+- track/ files: 日本語可（開発者向けの仕様書）
 - README: 日本語可

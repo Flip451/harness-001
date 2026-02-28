@@ -61,7 +61,7 @@ Include source links." 2>/dev/null
 ```
 
 調査結果を `.claude/docs/research/version-baseline-YYYY-MM-DD.md` に保存し、
-`Cargo.toml` / `Dockerfile` / `conductor/tech-stack.md` に反映してから実装を開始する。
+`Cargo.toml` / `Dockerfile` / `track/tech-stack.md` に反映してから実装を開始する。
 
 ## Lint & Format
 

@@ -132,10 +132,10 @@ description = "Verify workspace architecture docs are in sync"
 command = "bash"
 args = ["./scripts/verify_architecture_docs.sh"]
 
-[tasks.verify-conductor-local]
-description = "Verify conductor plan status consistency"
+[tasks.verify-track-local]
+description = "Verify track plan status consistency"
 command = "bash"
-args = ["./scripts/verify_conductor_progress.sh"]
+args = ["./scripts/verify_track_progress.sh"]
 
 [tasks.verify-orchestra-local]
 description = "Verify orchestra hooks, delegation, and agent definitions"
@@ -143,13 +143,13 @@ command = "bash"
 args = ["./scripts/verify_orchestra_guardrails.sh"]
 
 [tasks.verify-latest-track-local]
-description = "Verify latest conductor track has spec.md and plan.md"
+description = "Verify latest track has spec.md and plan.md"
 command = "bash"
 args = ["./scripts/verify_latest_track_files.sh"]
 
 [tasks.ci-local]
 description = "Run local CI checks"
-dependencies = ["fmt-check-local", "clippy-local", "test-local", "check-local", "deny-local", "machete-local", "check-layers-local", "verify-arch-docs-local", "verify-conductor-local", "verify-orchestra-local", "verify-latest-track-local"]
+dependencies = ["fmt-check-local", "clippy-local", "test-local", "check-local", "deny-local", "machete-local", "check-layers-local", "verify-arch-docs-local", "verify-track-local", "verify-orchestra-local", "verify-latest-track-local"]
 
 # Compose wrappers
 [tasks.fmt]
@@ -207,10 +207,10 @@ description = "Verify workspace architecture docs sync (docker compose)"
 command = "docker"
 args = ["compose", "run", "--rm", "tools", "cargo", "make", "verify-arch-docs-local"]
 
-[tasks.verify-conductor]
-description = "Verify conductor plan status consistency (docker compose)"
+[tasks.verify-track]
+description = "Verify track plan status consistency (docker compose)"
 command = "docker"
-args = ["compose", "run", "--rm", "tools", "cargo", "make", "verify-conductor-local"]
+args = ["compose", "run", "--rm", "tools", "cargo", "make", "verify-track-local"]
 
 [tasks.verify-orchestra]
 description = "Verify orchestra hooks and agent definitions (docker compose)"
@@ -218,7 +218,7 @@ command = "docker"
 args = ["compose", "run", "--rm", "tools", "cargo", "make", "verify-orchestra-local"]
 
 [tasks.verify-latest-track]
-description = "Verify latest conductor track files on host"
+description = "Verify latest track files on host"
 command = "cargo"
 args = ["make", "verify-latest-track-local"]
 

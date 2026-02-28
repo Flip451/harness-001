@@ -6,14 +6,14 @@
 
 ```
 1. 仕様作成 (track workflow)
-   └── /track:setup                         # 初回のみ（conductor/ を読み込む）
-   └── /track:new <feature-name>            # conductor/tracks/<id>/spec.md を作成・記述
+   └── /track:setup                         # 初回のみ（track/ を読み込む）
+   └── /track:new <feature-name>            # track/tracks/<id>/spec.md を作成・記述
 
 2. 計画フェーズ (Claude Code Orchestra)
    └── /track:plan <feature>                # 正規コマンド
        ├── Phase 1: Gemini でバージョン基準調査（Rust/toolchain/主要crate）
        ├── Phase 1.5: Gemini でコードベース分析 + spec.md 読み込み
-       ├── Phase 2: conductor/tech-stack.md の `TODO:` をユーザー対話で解消
+       ├── Phase 2: track/tech-stack.md の `TODO:` をユーザー対話で解消
        ├── Phase 2.5: Agent Teams（Researcher ↔ Architect）
        └── Phase 3: 計画作成 → ユーザー承認 → plan.md 更新
 
@@ -21,7 +21,7 @@ Version Baseline（Phase 1）で必ず行うこと:
 - `.claude/docs/research/version-baseline-YYYY-MM-DD.md` を作成
 - `Cargo.toml` の `rust-version` を見直す
 - `Dockerfile` の `RUST_VERSION` / ツールバージョンを見直す
-- `conductor/tech-stack.md` のMSRVと変更履歴に反映
+- `track/tech-stack.md` のMSRVと変更履歴に反映
 
 3. 実装フェーズ（選択肢）
    ├── /track:full-cycle <task>              # 自動フルサイクル（Claude Code 経由）
@@ -106,7 +106,7 @@ cargo make verify-arch-docs    # ドキュメント整合チェック
 ## Track コマンド
 
 ```bash
-/track:setup                  # プロジェクト初期化（conductor/ を読み込む）
+/track:setup                  # プロジェクト初期化（track/ を読み込む）
 /track:new <name>             # 新トラック開始 → spec.md / plan.md 作成
 /track:plan <feature>         # 計画作成
 /track:full-cycle <task>      # 自律実装フルサイクル

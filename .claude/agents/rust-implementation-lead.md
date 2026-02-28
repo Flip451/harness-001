@@ -13,4 +13,4 @@
 - `cargo make deny`
 - `cargo make check-layers`
 - `cargo make verify-arch-docs`
-- `cargo make verify-conductor`
+- `cargo make verify-track`

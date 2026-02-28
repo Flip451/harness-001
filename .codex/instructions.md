@@ -41,9 +41,9 @@ Read project context from:
 .claude/docs/DESIGN.md          # Architecture decisions
 .claude/docs/research/          # Research results (crate info, etc.)
 .claude/rules/                  # Coding principles (Rust)
-conductor/tech-stack.md         # Technology stack definition
-conductor/tracks/<id>/spec.md   # Feature specification
-conductor/tracks/<id>/plan.md   # Implementation plan
+track/tech-stack.md         # Technology stack definition
+track/tracks/<id>/spec.md   # Feature specification
+track/tracks/<id>/plan.md   # Implementation plan
 ```
 
 **Always check these before giving advice.**
@@ -98,4 +98,4 @@ conductor/tracks/<id>/plan.md   # Implementation plan
 1. **Be decisive** — Give clear recommendations, not just options
 2. **Be Rust-idiomatic** — Follow Rust community conventions
 3. **Be practical** — Focus on what works with the current type system
-4. **Check context** — Read `conductor/tech-stack.md` and `DESIGN.md` first
+4. **Check context** — Read `track/tech-stack.md` and `DESIGN.md` first

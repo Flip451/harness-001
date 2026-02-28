@@ -7,7 +7,7 @@ Routing rules (Rust project):
 - Codebase understanding / large analysis   → Gemini CLI (1M context)
 - External research / crate survey          → Gemini CLI (Google Search)
 - Planning, design, complex Rust code       → Codex CLI
-- takt / conductor related                  → suggest appropriate workflow tool
+- takt / track related                  → suggest appropriate workflow tool
 """
 
 import json
@@ -78,12 +78,12 @@ WORKFLOW_TRIGGERS = {
     "ja": [
         "仕様", "スペック", "spec",
         "takt", "ワークフロー実行",
-        "conductor", "トラック",
+        "track", "トラック",
     ],
     "en": [
         "spec", "specification",
         "takt", "workflow",
-        "conductor", "track",
+        "track", "track",
         "new track", "newtrack",
     ],
 }
@@ -180,7 +180,7 @@ def main():
                     "hookEventName": "UserPromptSubmit",
                     "additionalContext": (
                         f"[Workflow Hint] Detected '{trigger}' — consider using the appropriate tool: "
-                        "For new feature spec: `/track:new <name>` → creates conductor/tracks/<id>/spec.md. "
+                        "For new feature spec: `/track:new <name>` → creates track/tracks/<id>/spec.md. "
                         "For planning in Claude Code: `/track:plan <feature>`. "
                         "For autonomous full cycle in Claude Code: `/track:full-cycle <task>`. "
                         "For interactive parallel implementation/review: `/track:implement` / `/track:review`. "

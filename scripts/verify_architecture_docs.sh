@@ -38,18 +38,18 @@ require_line "scripts/check_layers.sh" 'API_CRATE="${API_CRATE:-api}"' 'api defa
 require_line "scripts/check_layers.sh" 'SERVER_CRATE="${SERVER_CRATE:-server}"' 'server default'
 
 # docs alignment
-require_line "conductor/tech-stack.md" 'libs/domain' 'tech-stack workspace map domain'
-require_line "conductor/tech-stack.md" 'libs/usecase' 'tech-stack workspace map usecase'
-require_line "conductor/tech-stack.md" 'libs/infrastructure' 'tech-stack workspace map infrastructure'
-require_line "conductor/tech-stack.md" 'apps/api' 'tech-stack workspace map api'
-require_line "conductor/tech-stack.md" 'apps/server' 'tech-stack workspace map server'
-require_line "conductor/workflow.md" '`cargo make check-layers` passes' 'workflow quality gate'
-require_line "conductor/workflow.md" '`cargo make verify-conductor` passes' 'workflow conductor gate'
-require_line "conductor/code_styleguides/rust.md" 'apps/' 'styleguide workspace section'
-require_line "conductor/code_styleguides/rust.md" 'libs/' 'styleguide workspace section'
+require_line "track/tech-stack.md" 'libs/domain' 'tech-stack workspace map domain'
+require_line "track/tech-stack.md" 'libs/usecase' 'tech-stack workspace map usecase'
+require_line "track/tech-stack.md" 'libs/infrastructure' 'tech-stack workspace map infrastructure'
+require_line "track/tech-stack.md" 'apps/api' 'tech-stack workspace map api'
+require_line "track/tech-stack.md" 'apps/server' 'tech-stack workspace map server'
+require_line "track/workflow.md" '`cargo make check-layers` passes' 'workflow quality gate'
+require_line "track/workflow.md" '`cargo make verify-track` passes' 'workflow track gate'
+require_line "track/code_styleguides/rust.md" 'apps/' 'styleguide workspace section'
+require_line "track/code_styleguides/rust.md" 'libs/' 'styleguide workspace section'
 require_line "CLAUDE.md" 'apps/' 'CLAUDE workspace tree'
 require_line "CLAUDE.md" 'libs/' 'CLAUDE workspace tree'
-require_line "TAKT_CONDUCTOR_TRACEABILITY.md" '役割分担（固定）' 'traceability role section'
+require_line "TAKT_TRACK_TRACEABILITY.md" '役割分担（固定）' 'traceability role section'
 require_line "DEVELOPER_AI_WORKFLOW.md" 'cargo make verify-orchestra' 'workflow orchestra guardrail'
 
 if [ "$FAILED" -ne 0 ]; then

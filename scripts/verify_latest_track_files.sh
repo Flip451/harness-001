@@ -3,7 +3,7 @@ set -euo pipefail
 
 echo "--- Verify latest track files ---"
 
-latest_track="$(find conductor/tracks -mindepth 1 -maxdepth 1 -type d -printf '%T@ %p\n' 2>/dev/null | sort -nr | head -n1 | awk '{print $2}')"
+latest_track="$(find track/tracks -mindepth 1 -maxdepth 1 -type d -printf '%T@ %p\n' 2>/dev/null | sort -nr | head -n1 | awk '{print $2}')"
 
 if [ -z "${latest_track:-}" ]; then
   echo "[OK] No tracks yet. Skipping latest-track file check."

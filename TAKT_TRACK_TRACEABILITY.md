@@ -1,10 +1,10 @@
-# Takt / Conductor Traceability Rules
+# Takt / Track Traceability Rules
 
-この文書は、takt 実行ログと conductor 更新の対応ルールを固定するための基準です。
+この文書は、takt 実行ログと track 更新の対応ルールを固定するための基準です。
 
 ## 1. 役割分担（固定）
 
-- `conductor`:
+- `track`:
   - 仕様 (`spec.md`)・計画 (`plan.md`)・進捗状態の真実の源泉
 - `takt`:
   - 実行手順のガードレール（piece/movement による進行制御）
@@ -23,7 +23,7 @@
 ## 3. 強制ポイント
 
 - PR前チェック:
-  - `cargo make ci`（内部で `verify-conductor-local` を実行）
+  - `cargo make ci`（内部で `verify-track-local` を実行）
 - commit前チェック:
   - `cargo make commit`（内部で `verify-latest-track-local` を実行）
 
@@ -41,6 +41,6 @@ cargo make takt-add "task summary"
 cargo make takt-run
 
 # Traceability / consistency checks
-cargo make verify-conductor
+cargo make verify-track
 cargo make verify-latest-track
 ```

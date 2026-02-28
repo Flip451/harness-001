@@ -2,7 +2,7 @@ name: impl-review
 description: |
   Review Rust implementation: quality checks (fmt/clippy/test),
   code review for correctness and idiomatic patterns,
-  and conductor workflow integration.
+  and track workflow integration.
 max_movements: 10
 initial_movement: quality-checker
 

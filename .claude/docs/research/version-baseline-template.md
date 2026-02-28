@@ -37,7 +37,7 @@
 - [ ] `rust-version` in `Cargo.toml` updated to x.xx
 - [ ] `RUST_VERSION` ARG in `Dockerfile` updated
 - [ ] Tool versions in `Dockerfile` updated
-- [ ] `conductor/tech-stack.md` MSRV and changelog updated
+- [ ] `track/tech-stack.md` MSRV and changelog updated
 - [ ] User confirmed changes
 
 ## Source Links

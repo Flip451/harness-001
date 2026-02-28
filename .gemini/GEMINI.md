@@ -63,8 +63,8 @@ Use Google Search grounding to research the Rust ecosystem:
 Read from:
 
 ```
-conductor/tech-stack.md         # Tech stack (Rust version, crates in use)
-conductor/tracks/<id>/spec.md   # Feature specification
+track/tech-stack.md         # Tech stack (Rust version, crates in use)
+track/tracks/<id>/spec.md   # Feature specification
 .claude/docs/research/          # Save your research results here
 .claude/docs/libraries/         # Save crate documentation here
 ```

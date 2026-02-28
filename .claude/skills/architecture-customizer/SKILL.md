@@ -1,6 +1,6 @@
 ---
 name: architecture-customizer
-description: Customize or migrate the Rust workspace architecture (layer names, crate boundaries, dependency direction) safely. Use when users want to change layered architecture structure, rename/move crates, switch architecture style, or update enforcement rules across Cargo.toml, deny.toml, scripts/check_layers.sh, Makefile tasks, and conductor docs.
+description: Customize or migrate the Rust workspace architecture (layer names, crate boundaries, dependency direction) safely. Use when users want to change layered architecture structure, rename/move crates, switch architecture style, or update enforcement rules across Cargo.toml, deny.toml, scripts/check_layers.sh, Makefile tasks, and track docs.
 ---
 
 # /architecture-customizer — Workspace Architecture Migration Workflow
@@ -43,9 +43,9 @@ Define which crates may depend on which crates.
 
 ## Step 4: Update Documentation
 
-1. Update `conductor/tech-stack.md` workspace structure and rule text.
-2. Update `conductor/workflow.md` quality gates and layer check steps.
-3. Update `conductor/code_styleguides/rust.md` module layout example.
+1. Update `track/tech-stack.md` workspace structure and rule text.
+2. Update `track/workflow.md` quality gates and layer check steps.
+3. Update `track/code_styleguides/rust.md` module layout example.
 4. Update `CLAUDE.md` file tree if crate map changed.
 
 ## Step 5: Validation Gates

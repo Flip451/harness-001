@@ -1,0 +1,22 @@
+---
+description: Plan a feature via the canonical track planning workflow.
+---
+
+Canonical wrapper for feature planning in this template.
+
+Arguments:
+- Use `$ARGUMENTS` as the feature name.
+- If empty, ask for a feature name and stop.
+
+Execution:
+- Perform a 3-phase planning workflow for `$ARGUMENTS`:
+  1. Understand: codebase and version baseline
+  2. Research & design: Gemini/Codex collaboration as needed
+  3. Plan & approve: produce plan and request user approval
+
+Behavior:
+- Treat this command as the planning gate before implementation.
+- After planning, present:
+  1. Plan summary
+  2. Approval status
+  3. Recommended next command (`/track:full-cycle <task>` or `/track:implement`)

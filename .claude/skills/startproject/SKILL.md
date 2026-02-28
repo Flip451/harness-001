@@ -4,7 +4,7 @@ description: |
   Start a new Rust feature with multi-agent collaboration.
   Phase 1: Codebase understanding (Gemini 1M context).
   Phase 2: Parallel research & design (Agent Teams: Researcher + Architect).
-  Phase 3: Plan synthesis & user approval + conductor track update.
+  Phase 3: Plan synthesis, user approval, and track update.
 metadata:
   short-description: Rust feature kickoff with Agent Teams (Plan phase)
 ---
@@ -25,12 +25,12 @@ metadata:
 /track:review              ← 並列レビュー
 ```
 
-conductor との連携：
+Track Workflow との連携：
 
 ```
-conductor/tracks/<id>/spec.md が存在する場合：
+track/tracks/<id>/spec.md が存在する場合：
   → spec.md を Phase 1 の入力として読み込む
-  → 計画承認後、conductor/tracks/<id>/plan.md を更新する
+  → 計画承認後、track/tracks/<id>/plan.md を更新する
 ```
 
 ---
@@ -53,7 +53,7 @@ Include source links." 2>/dev/null
 結果は `.claude/docs/research/version-baseline-YYYY-MM-DD.md` に保存し、以下へ反映する：
 - `Cargo.toml` (`rust-version`)
 - `Dockerfile` (`RUST_VERSION`, ツールバージョンARG)
-- `conductor/tech-stack.md` の MSRV 例と変更履歴
+- `track/tech-stack.md` の MSRV 例と変更履歴
 
 ### Step 2: Analyze Rust Codebase with Gemini
 
@@ -72,19 +72,19 @@ Task tool:
     - Test structure: unit tests, integration tests, mocks
     - Existing conventions for naming, module layout
     - Key dependencies in Cargo.toml
-    - conductor/tech-stack.md content if present" 2>/dev/null
+    - track/tech-stack.md content if present" 2>/dev/null
 
-    Also check if conductor/tracks/ has a spec.md for this feature.
+    Also check if track/tracks/ has a spec.md for this feature.
     Save analysis to .claude/docs/research/{feature}-codebase.md
     Return concise summary (7-10 key findings).
 ```
 
 ### Step 3: Read Feature Spec (if exists)
 
-conductor トラックの仕様書を確認する：
+track トラックの仕様書を確認する：
 
 ```bash
-ls conductor/tracks/
+ls track/tracks/
 # spec.md が存在する場合に読み込む
 ```
 
@@ -99,7 +99,7 @@ ls conductor/tracks/
 
 ### Step 5: Interactive Tech Stack Setup (必須)
 
-`conductor/tech-stack.md` を開き、以下をユーザーと対話して更新する：
+`track/tech-stack.md` を開き、以下をユーザーと対話して更新する：
 1. Rust Edition（2024固定）と MSRV
 2. Web フレームワーク
 3. DB ライブラリ / DB / マイグレーション
@@ -145,7 +145,7 @@ Teammate 2 — Architect (Codex CLI で Rust アーキテクチャを設計):
 ### Step 1: Synthesize Results
 
 Researcher と Architect の結果を統合する。
-`conductor/tech-stack.md` に `TODO:` が残っている場合はここで停止し、ユーザーに確認する。
+`track/tech-stack.md` に `TODO:` が残っている場合はここで停止し、ユーザーに確認する。
 
 ### Step 2: Create TDD Implementation Plan
 
@@ -160,10 +160,10 @@ Rust TDD を前提としたタスク順序：
 7. 統合テスト
 8. `cargo make ci` 全チェック
 
-### Step 3: Update conductor track（計画承認後）
+### Step 3: Update track state（計画承認後）
 
 ```bash
-# conductor/tracks/<id>/plan.md を更新
+# track/tracks/<id>/plan.md を更新
 # タスクリスト・アーキテクチャ・クレート情報を記録
 ```
 
