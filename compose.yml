@@ -15,6 +15,11 @@ services:
       CARGO_TERM_COLOR: always
       SCCACHE_DIR: /opt/sccache
 
+  tools-daemon:
+    extends:
+      service: tools
+    command: sleep infinity
+
 volumes:
   cargo_registry_cache:
   cargo_git_cache:

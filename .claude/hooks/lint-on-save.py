@@ -3,7 +3,12 @@
 PostToolUse hook: Run rustfmt and clippy on Rust files after Edit/Write.
 
 Triggered after Edit or Write tools modify .rs files.
-Runs rustfmt (format) and clippy (lint) on the modified file's crate.
+Runs rustfmt (format) and clippy (lint) inside the tools-daemon Docker container.
+
+If tools-daemon is not running (or Docker is unavailable for any reason),
+the hook skips silently — CI still enforces lint quality.
+
+Start the daemon with: cargo make tools-up
 """
 
 import json
@@ -13,6 +18,12 @@ import sys
 from pathlib import Path
 
 MAX_PATH_LENGTH = 4096
+
+# Docker Compose service name for the resident lint container.
+TOOLS_DAEMON_SERVICE = "tools-daemon"
+
+# Container workspace root (matches compose.yml volume mount .:/workspace).
+CONTAINER_WORKSPACE = "/workspace"
 
 
 def validate_path(file_path: str) -> bool:
@@ -50,11 +61,61 @@ def find_cargo_manifest(file_path: str) -> str | None:
     return None
 
 
-def run_command(cmd: list[str], cwd: str) -> tuple[int, str, str]:
+def host_to_container_path(host_path: str, project_dir: str) -> str:
+    """Convert an absolute host path to the equivalent container path.
+
+    The compose volume mounts project_dir to CONTAINER_WORKSPACE.
+    Example: /home/user/proj/libs/domain -> /workspace/libs/domain
+    """
+    rel = os.path.relpath(host_path, project_dir)
+    return f"{CONTAINER_WORKSPACE}/{rel}"
+
+
+def is_daemon_running(project_dir: str) -> bool:
+    """Return True only when tools-daemon is confirmed running.
+
+    Uses `docker compose ps --status running -q` which outputs the container ID
+    when running, or empty string otherwise.  Any failure (Docker not installed,
+    socket permission denied, daemon not started, etc.) is treated as False so
+    the hook always degrades gracefully to silent skip.
+    """
     try:
         result = subprocess.run(
-            cmd,
-            cwd=cwd,
+            [
+                "docker", "compose", "ps",
+                "--status", "running",
+                "-q",
+                TOOLS_DAEMON_SERVICE,
+            ],
+            cwd=project_dir,
+            capture_output=True,
+            text=True,
+            timeout=10,
+        )
+        return result.returncode == 0 and bool(result.stdout.strip())
+    except (FileNotFoundError, subprocess.TimeoutExpired, OSError):
+        return False
+
+
+def run_in_daemon(
+    cmd: list[str], workdir: str, project_dir: str
+) -> tuple[int, str, str]:
+    """Run a command inside tools-daemon via docker compose exec.
+
+    Caller must ensure is_daemon_running() returned True before calling this.
+    """
+    container_workdir = host_to_container_path(workdir, project_dir)
+    full_cmd = [
+        "docker", "compose", "exec",
+        "-T",
+        "--workdir", container_workdir,
+        TOOLS_DAEMON_SERVICE,
+    ] + cmd
+
+    try:
+        result = subprocess.run(
+            full_cmd,
+            cwd=project_dir,
             capture_output=True,
             text=True,
             timeout=60,
@@ -62,8 +123,8 @@ def run_command(cmd: list[str], cwd: str) -> tuple[int, str, str]:
         return result.returncode, result.stdout, result.stderr
     except subprocess.TimeoutExpired:
         return 1, "", "Command timed out"
-    except FileNotFoundError:
-        return 1, "", f"Command not found: {cmd[0]}"
+    except (FileNotFoundError, OSError) as e:
+        return 1, "", str(e)
 
 
 def main() -> None:
@@ -78,6 +139,11 @@ def main() -> None:
         return
 
     project_dir = os.environ.get("CLAUDE_PROJECT_DIR", os.getcwd())
+
+    # Pre-check: silently skip if tools-daemon is unavailable for any reason.
+    if not is_daemon_running(project_dir):
+        return
+
     crate_dir = find_cargo_manifest(file_path) or project_dir
 
     rel_path = (
@@ -86,20 +152,24 @@ def main() -> None:
         else file_path
     )
 
+    container_file_path = host_to_container_path(file_path, project_dir)
+
     issues: list[str] = []
 
-    # Run rustfmt on the specific file
-    ret, stdout, stderr = run_command(
-        ["rustfmt", "--edition", "2024", file_path],
-        cwd=crate_dir,
+    # Run rustfmt on the specific file inside the daemon container.
+    ret, stdout, stderr = run_in_daemon(
+        ["rustfmt", "--edition", "2024", container_file_path],
+        workdir=crate_dir,
+        project_dir=project_dir,
     )
     if ret != 0:
         issues.append(f"rustfmt failed: {stderr or stdout}")
 
-    # Run clippy on the crate (needs crate context)
-    ret, stdout, stderr = run_command(
+    # Run clippy on the crate inside the daemon container.
+    ret, stdout, stderr = run_in_daemon(
         ["cargo", "clippy", "--", "-D", "warnings"],
-        cwd=crate_dir,
+        workdir=crate_dir,
+        project_dir=project_dir,
     )
     if ret != 0:
         output = stderr or stdout

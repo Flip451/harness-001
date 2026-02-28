@@ -35,6 +35,22 @@ cargo make down
 `up/down/logs/ps` use the dev overlay by default.
 `tools` is intended to be ephemeral and is used via `docker compose run --rm ...` wrapper tasks (`fmt`, `clippy`, `test`, `ci`, etc.).
 
+### lint-on-save を有効にする（オプション）
+
+`lint-on-save` フックは Rust ファイル編集後に rustfmt + clippy を自動実行する。
+このフックは **`tools-daemon` コンテナが起動中の場合のみ動作**し、停止中は無音でスキップされる。
+
+```bash
+# 開発開始時に tools-daemon を起動（バックグラウンド）
+cargo make tools-up
+
+# 開発終了時に停止
+cargo make tools-down
+```
+
+`tools-daemon` は `tools` サービスと同じイメージ・ボリュームを使用し、
+`sleep infinity` で常駐する。`cargo make ci` などのワンショット実行には影響しない。
+
 ## Useful Commands
 
 - List tasks: `cargo make help`

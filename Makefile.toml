@@ -76,6 +76,16 @@ description = "Open shell in tools container"
 command = "docker"
 args = ["compose", "run", "--rm", "tools", "bash"]
 
+[tasks.tools-up]
+description = "Start resident tools-daemon container for fast lint-on-save feedback"
+command = "docker"
+args = ["compose", "up", "-d", "tools-daemon"]
+
+[tasks.tools-down]
+description = "Stop resident tools-daemon container"
+command = "docker"
+args = ["compose", "stop", "tools-daemon"]
+
 # Local quality tasks (executed inside container by default)
 [tasks.fmt-local]
 description = "Format all Rust code"
