@@ -48,22 +48,13 @@ def main() -> None:
         if not should_block(command):
             sys.exit(0)
 
-        output = {
-            "hookSpecificOutput": {
-                "hookEventName": "PreToolUse",
-                "permissionDecision": "deny",
-                "permissionDecisionReason": (
-                    "Direct git commit is forbidden in this template. "
-                    "Use `cargo make commit`."
-                ),
-                "additionalContext": (
-                    "[Commit Policy] Direct `git commit` is blocked. "
-                    "Run `cargo make commit` so CI/guardrails run first."
-                ),
-            }
-        }
-        print(json.dumps(output))
-        sys.exit(0)
+        # Exit code 2 signals a hard block to Claude Code CLI.
+        # Print a plain message so Claude Code displays the reason to the user.
+        print(
+            "[Commit Policy] Direct `git commit` is blocked.\n"
+            "Run `cargo make commit` so CI/guardrails run first."
+        )
+        sys.exit(2)
 
     except Exception as e:
         # Fail-open to avoid breaking unrelated workflows due to hook bugs.

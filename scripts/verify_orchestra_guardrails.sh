@@ -39,7 +39,29 @@ require_line "$SETTINGS" 'Bash(codex:*)' 'codex permission'
 require_line "$SETTINGS" 'Bash(gemini:*)' 'gemini permission'
 require_line "$SETTINGS" 'Bash(takt:*)' 'takt permission'
 require_line "$SETTINGS" '"CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS": "1"' 'agent teams enabled'
-require_line "$SETTINGS" 'Bash(git commit:*)' 'direct git commit denied'
+
+# Verify git commit is NOT in allow list (enforced via cargo make commit).
+# The broad Bash(git:*) must not appear; granular subcommands are used instead.
+if rg -q '"Bash\(git:\*\)"' "$SETTINGS"; then
+  echo "[ERROR] $SETTINGS still has broad Bash(git:*) — git commit would be silently allowed"
+  FAILED=1
+else
+  echo "[OK] $SETTINGS: Bash(git:*) absent — git commit requires confirmation"
+fi
+require_line "$SETTINGS" 'Bash(git add:*)' 'git add permission (granular)'
+require_line "$SETTINGS" 'Bash(git status:*)' 'git status permission (granular)'
+
+# Verify the hard-block hook file exists and uses exit code 2 (hard block).
+BLOCK_HOOK=".claude/hooks/block-direct-git-commit.py"
+if [ ! -f "$BLOCK_HOOK" ]; then
+  echo "[ERROR] Missing hard-block hook: $BLOCK_HOOK"
+  FAILED=1
+elif ! rg -q 'sys\.exit\(2\)' "$BLOCK_HOOK"; then
+  echo "[ERROR] $BLOCK_HOOK does not use sys.exit(2) — hard block not enforced"
+  FAILED=1
+else
+  echo "[OK] $BLOCK_HOOK: hard block via sys.exit(2) confirmed"
+fi
 
 # Minimum agent definitions.
 agent_count=$(find .claude/agents -maxdepth 1 -type f -name '*.md' | wc -l | tr -d ' ')
