@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """
-PostToolUse hook: Detect errors from Bash commands and suggest codex-debugger.
+PostToolUse hook: Broad Bash error detector that suggests codex-debugger.
 
-Rust-specific error patterns: E[0-9]{4}, borrow checker errors,
-lifetime errors, trait bound errors, cargo build/test failures.
+This hook is intentionally command-agnostic and catches generic failures
+across many commands. For test/build-focused analysis, see post-test-analysis.py.
 """
 
 import json

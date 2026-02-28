@@ -24,13 +24,13 @@ Version Baseline（Phase 1）で必ず行うこと:
 - `conductor/tech-stack.md` のMSRVと変更履歴に反映
 
 3. 実装フェーズ（選択肢）
-   ├── takt run full-cycle    # 自動フルサイクル（AI主導）
-   ├── takt run spec-to-impl  # 仕様→実装のみ
+   ├── cargo make takt-full-cycle "<task>"   # 自動フルサイクル（AI主導）
+   ├── cargo make takt-spec-to-impl "<task>" # 仕様→実装のみ
    ├── /team-implement        # Agent Teams による並列実装
    └── 手動実装（TDDサイクル）
 
 4. レビューフェーズ（選択肢）
-   ├── takt run impl-review   # 自動レビューワークフロー
+   ├── cargo make takt-impl-review "<task>"  # 自動レビューワークフロー
    ├── /conductor:review      # conductor による品質検証
    └── /team-review           # Agent Teams による並列レビュー
 
@@ -95,10 +95,12 @@ quality-checker
 コミット前に必ずすべてを通過させる：
 
 ```bash
-cargo fmt --check              # フォーマット確認
-cargo clippy -- -D warnings    # 警告ゼロ
-cargo nextest run              # 全テスト通過
-cargo deny check               # 依存関係チェック
+cargo make fmt-check           # フォーマット確認
+cargo make clippy              # 警告ゼロ
+cargo make test                # 全テスト通過
+cargo make deny                # 依存関係チェック
+cargo make check-layers        # レイヤー依存違反チェック
+cargo make verify-arch-docs    # ドキュメント整合チェック
 ```
 
 ## conductor コマンド

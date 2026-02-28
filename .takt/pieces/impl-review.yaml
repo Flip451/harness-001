@@ -14,7 +14,7 @@ movements:
       - Bash
       - Read
     rules:
-      - condition: "All quality checks passed (fmt, clippy -D warnings, nextest run)"
+      - condition: "All quality checks passed (cargo make ci-local including check-layers and verify-arch-docs)"
         next: rust-reviewer
       - condition: "Quality check failures detected"
         next: ABORT

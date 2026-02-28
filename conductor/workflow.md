@@ -52,6 +52,7 @@
 - [ ] `cargo make deny` passes
 - [ ] `cargo make check-layers` passes
 - [ ] `cargo make verify-arch-docs` passes
+- [ ] `cargo make verify-conductor` passes
 
 ## conductor Commands
 
@@ -86,8 +87,12 @@ graph TD
 ## Integration with takt
 
 ```bash
-takt run full-cycle      # 自動フルサイクル
-takt run spec-to-impl    # 仕様→実装
-takt run impl-review     # 実装→レビュー
-takt run tdd-cycle       # TDDサイクル（単一機能）
+cargo make takt-full-cycle "task summary"   # 自動フルサイクル
+cargo make takt-spec-to-impl "task summary" # 仕様→実装
+cargo make takt-impl-review "review scope"  # 実装→レビュー
+cargo make takt-tdd-cycle "target scope"    # TDDサイクル（単一機能）
+
+# もしくはキュー運用
+cargo make takt-add "task summary"
+cargo make takt-run
 ```

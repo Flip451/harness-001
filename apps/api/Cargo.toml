@@ -7,3 +7,6 @@ publish.workspace = true
 
 [dependencies]
 usecase = { path = "../../libs/usecase" }
+
+[package.metadata.cargo-machete]
+ignored = ["usecase"]

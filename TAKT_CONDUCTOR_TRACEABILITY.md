@@ -1,0 +1,46 @@
+# Takt / Conductor Traceability Rules
+
+この文書は、takt 実行ログと conductor 更新の対応ルールを固定するための基準です。
+
+## 1. 役割分担（固定）
+
+- `conductor`:
+  - 仕様 (`spec.md`)・計画 (`plan.md`)・進捗状態の真実の源泉
+- `takt`:
+  - 実行手順のガードレール（piece/movement による進行制御）
+- `Makefile/CI`:
+  - 強制品質ゲート（`cargo make ci-local`）の最終判定
+
+## 2. 対応付けルール
+
+1. takt で実装を開始したら、対象トラック `plan.md` の着手タスクを `[ ] -> [~]` に更新する
+2. takt 実行で完了したタスクは `[~] -> [x] <commit-hash>` へ更新する
+3. takt 実行中に仕様変更が必要になった場合、`spec.md` と `plan.md` を同ターンで更新する
+4. `commit` 前に最新トラックの `spec.md` / `plan.md` の存在と非空を確認する
+5. PR 前に `plan.md` の状態記法整合（`[ ]`, `[~]`, `[x] <7hex>`）を確認する
+6. コミットは `cargo make commit` のみを使う（直接 `git commit` は禁止）
+
+## 3. 強制ポイント
+
+- PR前チェック:
+  - `cargo make ci`（内部で `verify-conductor-local` を実行）
+- commit前チェック:
+  - `cargo make commit`（内部で `verify-latest-track-local` を実行）
+
+## 4. 参照コマンド
+
+```bash
+# Direct piece execution
+cargo make takt-full-cycle "task summary"
+cargo make takt-spec-to-impl "task summary"
+cargo make takt-impl-review "review scope"
+cargo make takt-tdd-cycle "target scope"
+
+# Queue-based execution
+cargo make takt-add "task summary"
+cargo make takt-run
+
+# Traceability / consistency checks
+cargo make verify-conductor
+cargo make verify-latest-track
+```

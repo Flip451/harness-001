@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """
-PostToolUse hook: Suggest Codex analysis after test/build failures (Rust).
+PostToolUse hook: Targeted detector for Rust test/build command failures.
 
-Detects cargo test, cargo build, cargo clippy failures and suggests Codex.
+Unlike error-to-codex.py (broad detector), this hook only activates for
+test/build-like commands and applies stricter failure heuristics.
 """
 
 import json

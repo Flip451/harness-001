@@ -10,18 +10,33 @@ import json
 import sys
 
 
-PLAN_KEYWORDS = [
-    "plan", "design", "architecture", "spec", "implement",
+PLAN_INPUT_KEYWORDS = [
+    "plan", "design", "architecture", "spec",
     "startproject", "newtrack", "track",
-    "計画", "設計", "仕様", "実装",
+    "計画", "設計", "仕様",
+]
+
+PLAN_OUTPUT_KEYWORDS = [
+    "plan.md", "spec.md", "design",
+    "architecture", "implementation plan",
+    "計画", "設計", "仕様",
 ]
 
 
-def looks_like_plan_task(tool_input: dict) -> bool:
+def looks_like_plan_task(tool_input: dict, tool_response: dict) -> bool:
     prompt = tool_input.get("prompt", "").lower()
     description = tool_input.get("description", "").lower()
-    combined = prompt + " " + description
-    return any(kw in combined for kw in PLAN_KEYWORDS)
+    combined_input = prompt + " " + description
+
+    response_text = " ".join([
+        str(tool_response.get("stdout", "")),
+        str(tool_response.get("content", "")),
+        str(tool_response.get("result", "")),
+    ]).lower()
+
+    input_match = any(kw in combined_input for kw in PLAN_INPUT_KEYWORDS)
+    output_match = any(kw in response_text for kw in PLAN_OUTPUT_KEYWORDS)
+    return input_match or output_match
 
 
 def main():
@@ -33,7 +48,8 @@ def main():
             sys.exit(0)
 
         tool_input = data.get("tool_input", {})
-        if not looks_like_plan_task(tool_input):
+        tool_response = data.get("tool_response", {})
+        if not looks_like_plan_task(tool_input, tool_response):
             sys.exit(0)
 
         output = {

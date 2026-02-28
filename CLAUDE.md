@@ -51,12 +51,12 @@
         ※ 実装前に conductor/tech-stack.md の `TODO:` を0件にする
         ↓ ユーザー承認
 [実装フェーズ（選択）]
-  takt run full-cycle       → 自動フルサイクル（仕様→実装→レビュー）
-  takt run spec-to-impl     → 仕様→実装のみ
+  cargo make takt-full-cycle "<task>"   → 自動フルサイクル（仕様→実装→レビュー）
+  cargo make takt-spec-to-impl "<task>" → 仕様→実装のみ
   /team-implement           → Agent Teams で並列実装
         ↓
 [レビューフェーズ（選択）]
-  takt run impl-review      → 自動レビューワークフロー
+  cargo make takt-impl-review "<task>"  → 自動レビューワークフロー
   /conductor:review         → conductor ワークフローで品質検証
   /team-review              → Agent Teams で並列レビュー
         ↓
@@ -72,20 +72,24 @@
 takt はワークフローを YAML で定義し、AI エージェントが実行する。
 
 ```bash
-# ワークフロー実行
-takt run full-cycle          # フルサイクル（仕様→実装→レビュー）
-takt run spec-to-impl        # 仕様 → 実装
-takt run impl-review         # 実装 → レビュー
-takt run tdd-cycle           # TDD サイクル（Red → Green → Refactor）
+# ワークフロー実行（直接実行）
+cargo make takt-full-cycle "<task>"      # フルサイクル（仕様→実装→レビュー）
+cargo make takt-spec-to-impl "<task>"    # 仕様 → 実装
+cargo make takt-impl-review "<task>"     # 実装 → レビュー
+cargo make takt-tdd-cycle "<task>"       # TDD サイクル（Red → Green → Refactor）
+
+# キュー実行（対話的にpiece選択）
+cargo make takt-add "<task>"
+cargo make takt-run
 
 # タスク管理
 takt list                    # タスク一覧
 takt switch <task-id>        # タスク切り替え
 ```
 
-ワークフロー定義は `.takt/tasks/` にある。
+ワークフロー定義は `.takt/pieces/` にある。
 
-→ 詳細: `.takt/config.yaml`, `.takt/tasks/`
+→ 詳細: `.takt/config.yaml`, `.takt/pieces/`
 
 ---
 
@@ -198,7 +202,7 @@ cargo make commit       # CI チェック付きコミット
 ```
 /startproject <feature>    → 計画フェーズ（Gemini分析 + Codex設計 + ユーザー承認）
     ↓ 承認後
-takt run full-cycle        → 自動実装・レビュー
+cargo make takt-full-cycle "<task>"  → 自動実装・レビュー
     または
 /team-implement            → 並列実装（Agent Teams）
     ↓ 完了後

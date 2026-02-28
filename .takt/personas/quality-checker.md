@@ -8,39 +8,22 @@ Run all quality checks and report results. All checks must pass before moving to
 
 ## Checks to Run (in order)
 
-### 1. Format Check
+### 1. Unified Quality Gate (Required)
 
 ```bash
-cargo fmt -- --check
+cargo make ci-local
 ```
 
-Expected: exit code 0, no output.
-If fails: report which files need formatting.
-
-### 2. Clippy Check
-
-```bash
-cargo clippy -- -D warnings
-cargo clippy --tests -- -D warnings
-```
-
-Expected: exit code 0, no warnings.
-If fails: report each warning with file:line.
-
-### 3. Test Run
-
-```bash
-cargo nextest run
-```
-
-Expected: all tests pass, exit code 0.
-If fails: report which tests failed with error output.
-
-### 4. Deny Check (Required)
-
-```bash
-cargo deny check -D warnings
-```
+Expected: exit code 0.
+Includes:
+- `fmt-check-local`
+- `clippy-local`
+- `test-local`
+- `check-local`
+- `deny-local`
+- `machete-local`
+- `check-layers-local`
+- `verify-arch-docs-local`
 
 ## Output Format
 
@@ -48,7 +31,7 @@ cargo deny check -D warnings
 ## Quality Check Report
 
 ### Format (cargo fmt --check)
-✅ PASS | ❌ FAIL: {files that need formatting}
+✅ PASS | ❌ FAIL: {fmt-check failure summary}
 
 ### Clippy (cargo clippy -- -D warnings)
 ✅ PASS | ❌ FAIL:
@@ -59,8 +42,14 @@ cargo deny check -D warnings
 ✅ PASS ({N} tests) | ❌ FAIL:
 {test name}: {failure reason}
 
-### Deny Check (cargo deny check -D warnings)
+### Deny Check (cargo make deny-local)
 ✅ PASS | ❌ FAIL: {issue}
+
+### Layer Check (cargo make check-layers-local)
+✅ PASS | ❌ FAIL: {layer rule violations}
+
+### Architecture Doc Sync (cargo make verify-arch-docs-local)
+✅ PASS | ❌ FAIL: {missing/unsynced document entries}
 
 ## Overall Result
 ✅ ALL CHECKS PASSED — ready for code review

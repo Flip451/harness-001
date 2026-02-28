@@ -8,16 +8,22 @@
 cargo make build-tools
 ```
 
+Optional (pre-build app image only):
+
+```bash
+cargo make build-dev
+```
+
 2. Start compose services:
 
 ```bash
 cargo make up
 ```
 
-3. Run bacon job in dev app container:
+3. Watch app logs:
 
 ```bash
-cargo make run
+cargo make logs
 ```
 
 4. Stop compose services:
@@ -26,8 +32,8 @@ cargo make run
 cargo make down
 ```
 
-`up/run/down/logs/ps` use the dev overlay by default.
-Use `*-tools` tasks when you only want the tools container.
+`up/down/logs/ps` use the dev overlay by default.
+`tools` is intended to be ephemeral and is used via `docker compose run --rm ...` wrapper tasks (`fmt`, `clippy`, `test`, `ci`, etc.).
 
 ## Useful Commands
 
@@ -36,3 +42,46 @@ Use `*-tools` tasks when you only want the tools container.
 - Show compose services: `cargo make ps`
 - Start bacon watcher in dev app container: `cargo make bacon`
 - Run bacon test job once in dev app container: `cargo make bacon-test`
+- Run takt full-cycle directly: `cargo make takt-full-cycle "task summary"`
+- Queue a takt task interactively: `cargo make takt-add "task summary"` then `cargo make takt-run`
+
+## Troubleshooting
+
+### `cargo make build-tools` fails
+
+```text
+Error: failed to solve: ...
+```
+
+- Docker BuildKit が有効か確認: `export DOCKER_BUILDKIT=1`
+- Docker デーモンが起動しているか確認: `docker info`
+- ディスク容量を確認: `docker system df`、不要イメージを削除: `docker system prune`
+
+### `cargo make up` / `cargo make logs` でコンテナが起動しない
+
+```text
+Error response from daemon: ...
+```
+
+- ログを確認: `cargo make logs`
+- コンテナを再作成: `cargo make down && cargo make build-tools && cargo make up`
+- ボリュームをリセット（キャッシュ削除）: `docker compose down -v`
+
+### sccache が効かない / ビルドが遅い
+
+- sccache ボリュームが存在するか確認: `docker volume ls | grep sccache`
+- ボリューム削除で初期化: `docker volume rm <project>_sccache`
+
+### `cargo make ci` でテストが通らない
+
+1. ローカルでテストを確認: `cargo make test`
+2. clippy エラーを確認: `cargo make clippy`
+3. フォーマットを確認: `cargo make fmt-check`
+4. 依存関係を確認: `cargo make deny`
+5. レイヤー違反を確認: `cargo make check-layers`
+
+### Permission denied (scripts/)
+
+```bash
+chmod +x scripts/check_layers.sh scripts/verify_architecture_docs.sh
+```

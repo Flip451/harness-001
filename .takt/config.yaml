@@ -1,32 +1,24 @@
-# .takt/config.yaml
-# takt configuration for Rust Specification-Driven Development template
-
+piece: full-cycle
 provider: claude
 model: claude-opus-4-6
 language: ja
-
-# Project-level settings
 project:
-  name: "Rust SDD Template"
-  description: "Specification-Driven Development for Rust projects"
-
-# Task directory for this project
+  name: Rust SDD Template
+  description: Specification-Driven Development for Rust projects
 tasks_dir: .takt/tasks
-
-# Shared personas for Rust development
 personas:
   spec-reader:
-    description: "Reads and analyzes spec.md files from conductor/tracks/"
+    description: Reads and analyzes spec.md files from conductor/tracks/
     file: .takt/personas/spec-reader.md
   rust-planner:
-    description: "Creates detailed Rust implementation plans"
+    description: Creates detailed Rust implementation plans
     file: .takt/personas/rust-planner.md
   rust-implementer:
     description: "Implements Rust code following TDD: Red -> Green -> Refactor"
     file: .takt/personas/rust-implementer.md
   rust-reviewer:
-    description: "Reviews Rust code for correctness, idioms, safety"
+    description: Reviews Rust code for correctness, idioms, safety
     file: .takt/personas/rust-reviewer.md
   quality-checker:
-    description: "Runs cargo fmt, clippy, test and reports results"
+    description: Runs cargo fmt, clippy, test and reports results
     file: .takt/personas/quality-checker.md

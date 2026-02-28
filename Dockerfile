@@ -14,6 +14,7 @@ RUN apt-get update && apt-get install -y \
     clang \
     cmake \
     curl \
+    ripgrep \
     pkg-config \
     libssl-dev \
     && rm -rf /var/lib/apt/lists/* \

@@ -46,7 +46,7 @@ movements:
       - Edit
       - Bash
     rules:
-      - condition: "All tests pass (cargo nextest run succeeded)"
+      - condition: "All tests pass (cargo make test-local succeeded)"
         next: quality-checker
       - condition: "Blocked by design issue requiring re-planning"
         next: rust-planner
@@ -62,7 +62,7 @@ movements:
       - Bash
       - Read
     rules:
-      - condition: "All checks pass: fmt, clippy -D warnings, nextest run"
+      - condition: "All checks pass: cargo make ci-local (fmt-check, clippy, test, check, deny, machete, check-layers, verify-arch-docs)"
         next: rust-reviewer
       - condition: "Issues found (formatting/clippy/test failures)"
         next: rust-implementer

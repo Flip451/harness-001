@@ -181,7 +181,10 @@ def main():
                     "additionalContext": (
                         f"[Workflow Hint] Detected '{trigger}' — consider using the appropriate tool: "
                         "For new feature spec: `/conductor:newTrack <name>` → creates conductor/tracks/<id>/spec.md. "
-                        "For automated workflow: `takt run <piece-name>` (full-cycle, spec-to-impl, impl-review, tdd-cycle). "
+                        "For automated workflow: `cargo make takt-full-cycle \"<task>\"` / "
+                        "`cargo make takt-spec-to-impl \"<task>\"` / "
+                        "`cargo make takt-impl-review \"<task>\"` / "
+                        "`cargo make takt-tdd-cycle \"<task>\"`. "
                         "For plan/implement/review cycle: `/startproject` → `/team-implement` → `/team-review`."
                     )
                 }

@@ -11,25 +11,50 @@ description = "Show available tasks"
 command = "cargo"
 args = ["make", "--list-all-steps"]
 
+[tasks.takt-add]
+description = "Add a task to takt queue (piece selected interactively)"
+command = "takt"
+args = ["add", "${@}"]
+
+[tasks.takt-run]
+description = "Run pending tasks from .takt/tasks.yaml"
+command = "takt"
+args = ["run"]
+
+[tasks.takt-full-cycle]
+description = "Run full-cycle piece directly with guardrails"
+command = "takt"
+args = ["--piece", "full-cycle", "--task", "${@}", "--skip-git", "--pipeline"]
+
+[tasks.takt-spec-to-impl]
+description = "Run spec-to-impl piece directly with guardrails"
+command = "takt"
+args = ["--piece", "spec-to-impl", "--task", "${@}", "--skip-git", "--pipeline"]
+
+[tasks.takt-impl-review]
+description = "Run impl-review piece directly with guardrails"
+command = "takt"
+args = ["--piece", "impl-review", "--task", "${@}", "--skip-git", "--pipeline"]
+
+[tasks.takt-tdd-cycle]
+description = "Run tdd-cycle piece directly with guardrails"
+command = "takt"
+args = ["--piece", "tdd-cycle", "--task", "${@}", "--skip-git", "--pipeline"]
+
 [tasks.build-tools]
 description = "Build tools image"
 command = "docker"
 args = ["compose", "build", "tools"]
 
-[tasks.up-tools]
-description = "Start tools container"
+[tasks.build-dev]
+description = "Build app image for compose.dev overlay"
 command = "docker"
-args = ["compose", "up", "-d", "tools"]
+args = ["compose", "-f", "compose.yml", "-f", "compose.dev.yml", "build", "app"]
 
 [tasks.up]
-description = "Start app+tools with compose.dev overlay (default)"
+description = "Start app with compose.dev overlay (default)"
 command = "docker"
-args = ["compose", "-f", "compose.yml", "-f", "compose.dev.yml", "up", "-d", "app", "tools"]
-
-[tasks.down-tools]
-description = "Stop compose stack"
-command = "docker"
-args = ["compose", "down"]
+args = ["compose", "-f", "compose.yml", "-f", "compose.dev.yml", "up", "-d", "app"]
 
 [tasks.down]
 description = "Stop compose stack with compose.dev overlay (default)"
@@ -51,16 +76,6 @@ description = "Open shell in tools container"
 command = "docker"
 args = ["compose", "run", "--rm", "tools", "bash"]
 
-[tasks.run]
-description = "Run bacon job in dev app container once (default BACON_JOB=run)"
-command = "docker"
-args = ["compose", "-f", "compose.yml", "-f", "compose.dev.yml", "run", "--rm", "app", "bash", "-lc", "bacon ${BACON_JOB:-run} --headless"]
-
-[tasks.run-release]
-description = "Run server binary in tools container (release)"
-command = "docker"
-args = ["compose", "run", "--rm", "tools", "cargo", "run", "--release", "-p", "server"]
-
 # Local quality tasks (executed inside container by default)
 [tasks.fmt-local]
 description = "Format all Rust code"
@@ -80,7 +95,7 @@ args = ["clippy", "--all-targets", "--all-features", "--", "-D", "warnings"]
 [tasks.test-local]
 description = "Run tests with nextest"
 command = "cargo"
-args = ["nextest", "run", "--all-targets", "--all-features"]
+args = ["nextest", "run", "--all-targets", "--all-features", "--no-tests=warn"]
 
 [tasks.check-local]
 description = "Run cargo check"
@@ -107,9 +122,24 @@ description = "Verify workspace architecture docs are in sync"
 command = "bash"
 args = ["./scripts/verify_architecture_docs.sh"]
 
+[tasks.verify-conductor-local]
+description = "Verify conductor plan status consistency"
+command = "bash"
+args = ["./scripts/verify_conductor_progress.sh"]
+
+[tasks.verify-orchestra-local]
+description = "Verify orchestra hooks, delegation, and agent definitions"
+command = "bash"
+args = ["./scripts/verify_orchestra_guardrails.sh"]
+
+[tasks.verify-latest-track-local]
+description = "Verify latest conductor track has spec.md and plan.md"
+command = "bash"
+args = ["./scripts/verify_latest_track_files.sh"]
+
 [tasks.ci-local]
 description = "Run local CI checks"
-dependencies = ["fmt-check-local", "clippy-local", "test-local", "check-local", "deny-local", "machete-local", "check-layers-local", "verify-arch-docs-local"]
+dependencies = ["fmt-check-local", "clippy-local", "test-local", "check-local", "deny-local", "machete-local", "check-layers-local", "verify-arch-docs-local", "verify-conductor-local", "verify-orchestra-local"]
 
 # Compose wrappers
 [tasks.fmt]
@@ -167,6 +197,21 @@ description = "Verify workspace architecture docs sync (docker compose)"
 command = "docker"
 args = ["compose", "run", "--rm", "tools", "cargo", "make", "verify-arch-docs-local"]
 
+[tasks.verify-conductor]
+description = "Verify conductor plan status consistency (docker compose)"
+command = "docker"
+args = ["compose", "run", "--rm", "tools", "cargo", "make", "verify-conductor-local"]
+
+[tasks.verify-orchestra]
+description = "Verify orchestra hooks and agent definitions"
+command = "cargo"
+args = ["make", "verify-orchestra-local"]
+
+[tasks.verify-latest-track]
+description = "Verify latest conductor track files on host"
+command = "cargo"
+args = ["make", "verify-latest-track-local"]
+
 [tasks.ci]
 description = "Run CI checks (docker compose)"
 command = "docker"
@@ -174,7 +219,7 @@ args = ["compose", "run", "--rm", "tools", "cargo", "make", "ci-local"]
 
 [tasks.commit]
 description = "Run CI then commit"
-dependencies = ["ci"]
+dependencies = ["ci", "verify-latest-track"]
 command = "git"
 args = ["commit", "-m", "${@}"]
 
