@@ -1,270 +1,191 @@
-# Claude Code Orchestra — Rust 仕様駆動開発テンプレート
+# CLAUDE.md
 
-**マルチエージェント協調 × takt ワークフロー × Track 文脈管理**
+このファイルは、このテンプレートを扱う Claude Code 向けの保守者リファレンスです。
+初見ユーザー向けの操作導線は `DEVELOPER_AI_WORKFLOW.md` を参照すること。
 
----
+## 1. Primary Role
 
-## エージェント役割分担
+Claude Code is the orchestrator.
 
-| Agent | Role | 使いどころ |
-|-------|------|-----------|
-| **Claude Code（メイン）** | 全体統括 | ユーザー対話、タスク管理、簡潔な編集 |
-| **Codex CLI** | 計画・難実装・デバッグ | アーキテクチャ設計、所有権/ライフタイム設計、コンパイルエラー診断 |
-| **Gemini CLI** | 1M context 調査・分析 | クレート調査、コードベース全体分析、マルチモーダルファイル読取 |
-| **Agent Teams（サブ）** | 並列実装・レビュー | `/track:implement`, `/track:review` |
+- User-facing interface: `/track:*`
+- Context management: `track/`
+- Execution workflows: `takt`
+- Design / hard Rust work: Codex CLI
+- Large-context analysis / research / multimodal: Gemini CLI
+- Parallel execution: Agent Teams
 
-### 判断フロー
+用語:
 
-```
-タスク受信
-  ├── マルチモーダルファイル（PDF/動画/音声/画像）がある？
-  │     → Gemini にファイルを渡して内容抽出（最優先）
-  │
-  ├── コードベース全体の理解・大規模分析が必要？
-  │     → Gemini に委譲（1M context 活用）
-  │
-  ├── 外部情報・クレート調査・リサーチが必要？
-  │     → Gemini に委譲（Google Search grounding 活用）
-  │
-  ├── 計画・設計・Rust 固有の難しいコードが必要？
-  │     → Codex に相談 or 実装させる
-  │
-  └── 通常のコード実装・ファイル編集？
-        → メインが直接 or サブエージェントに委託
-```
+- `track`: `spec.md` / `plan.md` / 進捗を管理する文脈管理レイヤー
+- `takt`: 実装やレビューを進める実行ワークフロー
 
-→ 詳細: `.claude/rules/02-codex-delegation.md`, `.claude/rules/03-gemini-delegation.md`
+## 2. Source Of Truth
 
----
+Read these first before planning or implementation:
 
-## 仕様駆動開発ワークフロー
+- `track/tech-stack.md`
+- `track/workflow.md`
+- `track/registry.md`
+- `track/items/<id>/spec.md`
+- `track/items/<id>/plan.md`
+- `TAKT_TRACK_TRACEABILITY.md`
+- `.claude/docs/DESIGN.md`
+- `.claude/rules/`
 
-```
-[仕様作成フェーズ]
-  /track:setup              → プロジェクト基盤を初期化（初回のみ）
-  /track:new                → track/items/<id>/spec.md を作成
-        ↓
-[計画フェーズ]
-  /track:plan <feature>     → Phase 1-3: バージョン基準調査 → 分析/設計 → 計画作成
-        ※ Phase 1でGeminiに Rust/toolchain/主要crate の最新版を調査させる
-        ※ 調査結果を .claude/docs/research/version-baseline-YYYY-MM-DD.md に保存
-        ※ 実装前に track/tech-stack.md の `TODO:` を0件にする
-        ↓ ユーザー承認
-[実装フェーズ（選択）]
-  ※ takt        → ユーザー介入なしの自律ループ（承認後に「やっておいて」の場合）
-  ※ Agent Teams → ユーザーが途中で判断を挟む並列実装（対話しながら進める場合）
-  /track:full-cycle <task> → 自動フルサイクル（Claude Code 経由）
-  cargo make takt-full-cycle "<task>"   → 自動フルサイクル（仕様→実装→レビュー）
-  cargo make takt-spec-to-impl "<task>" → 仕様→実装のみ
-  /track:implement          → Agent Teams で並列実装
-        ↓
-[レビューフェーズ（選択）]
-  cargo make takt-impl-review "<task>"  → 自動レビューワークフロー
-  /track:review             → Agent Teams で並列レビュー
-        ↓
-[完了]
-  /track:status             → 進捗確認
-  cargo make add <files>    → ファイルをステージング（git add の代替）
-  cargo make commit         → CI チェック付きコミット
+Operational split:
+
+- `DEVELOPER_AI_WORKFLOW.md`: user-facing operating guide
+- `CLAUDE.md`: maintainer/reference guide
+- `track/workflow.md`: day-to-day workflow rules
+- `TAKT_TRACK_TRACEABILITY.md`: `plan.md` state transitions and registry update rules
+
+## 3. Canonical User Interface
+
+Public interface is `/track:*`.
+Do not prefer older aliases or direct internal names in user-facing guidance.
+
+```text
+/track:setup
+/track:new <feature>
+/track:plan <feature>
+/track:full-cycle <task>
+/track:implement
+/track:review
+/track:ci
+/track:commit <message>
+/track:status
 ```
 
----
+Meaning:
 
-## takt 統合
+- `/track:setup`: initialize the project foundation (one-time)
+- `/track:new`: create the spec container for a new track
+- `/track:plan`: research, design, tech-stack confirmation, and `plan.md` creation
+- `/track:full-cycle`: delegate implementation to takt autonomously (no interaction)
+- `/track:implement`: interactive parallel implementation via Agent Teams
+- `/track:review`: parallel review via Agent Teams
+- `/track:ci`: run the quality gate bundle (`cargo make ci` equivalent)
+- `/track:commit`: guarded alternative to direct `git commit`
+- `/track:status`: show current track progress
 
-takt はワークフローを YAML で定義し、AI エージェントが実行する。
+## 4. Delegation Rules
 
-```bash
-# ワークフロー実行（直接実行）
-cargo make takt-full-cycle "<task>"      # フルサイクル（仕様→実装→レビュー）
-cargo make takt-spec-to-impl "<task>"    # 仕様 → 実装
-cargo make takt-impl-review "<task>"     # 実装 → レビュー
-cargo make takt-tdd-cycle "<task>"       # TDD サイクル（Red → Green → Refactor）
+Use the minimum capable tool.
 
-# キュー実行（対話的にpiece選択）
-cargo make takt-add "<task>"
-cargo make takt-run
+- Claude Code:
+  - normal edits
+  - workflow control
+  - file synchronization
+  - user interaction
+- Codex CLI:
+  - architecture design
+  - difficult Rust implementation
+  - ownership / lifetime issues
+  - compile-error diagnosis
+  - code review
+- Gemini CLI:
+  - crate research
+  - codebase-wide analysis
+  - multimodal input
+  - external research
+- Agent Teams:
+  - `/track:implement`
+  - `/track:review`
+- takt:
+  - autonomous implementation / review workflows driven by `.takt/pieces/`
 
-# タスク管理
-takt list                    # タスク一覧
-takt switch <task-id>        # タスク切り替え
-```
+If unsure:
 
-ワークフロー定義は `.takt/pieces/` にある。
+1. Research or multimodal need → Gemini
+2. Design or hard Rust reasoning → Codex
+3. Deterministic workflow execution → takt
+4. Everything else → Claude Code directly
 
-→ 詳細: `.takt/config.yaml`, `.takt/pieces/`
+## 5. Workflow Reference
 
----
+Normal flow:
 
-## Track Workflow 統合
+1. `/track:setup` (initial only)
+2. `/track:new <feature>`
+3. `/track:plan <feature>`
+4. implementation — user's choice:
+   - `/track:full-cycle <task>`: delegate to takt, user steps away
+   - `/track:implement`: interactive via Agent Teams, user stays involved
+5. optional `/track:review`
+6. `/track:ci`
+7. `/track:commit <message>`
+8. `/track:status`
 
-このテンプレートでは、`track/` ディレクトリを使った Track Workflow を採用する。
-操作名は `/track:*` を正規とする。
+State rules:
 
-```bash
-/track:setup                 # プロジェクト初期化（初回のみ）
-/track:new <name>            # 新機能トラックを開始（spec.md / plan.md を作成）
-/track:plan <feature>        # 計画作成
-/track:full-cycle <task>     # 自律実装フルサイクル
-/track:implement             # 並列実装（対話型）
-/track:review                # 実装レビュー
-/track:ci                    # 標準CIチェック
-/track:commit <message>      # ガード付きコミット
-/track:status                # 現在の進捗確認
-```
+- `plan.md`: `[ ]`, `[~]`, `[x] <hash>`
+- registry updates: follow `TAKT_TRACK_TRACEABILITY.md`
+- implementation must not start while `track/tech-stack.md` still has unresolved `TODO:` entries
 
-ファイル構成:
+## 6. Maintainer Checklist
 
-```
-Cargo.toml                  # workspace定義
+When changing workflow or architecture, update all affected layers together.
+
+Always consider:
+
+- user-facing docs:
+  - `DEVELOPER_AI_WORKFLOW.md`
+  - `.claude/docs/WORKFLOW.md`
+- track docs:
+  - `track/workflow.md`
+  - `track/tech-stack.md`
+  - `track/registry.md`
+  - `TAKT_TRACK_TRACEABILITY.md`
+- enforcement:
+  - `Makefile.toml`
+  - `scripts/verify_*.sh`
+  - `.claude/settings.json`
+  - `.claude/hooks/`
+- takt definitions:
+  - `.takt/config.yaml`
+  - `.takt/pieces/`
+  - `.takt/personas/`
+
+After such changes, run `cargo make ci`.
+
+## 7. Workspace Map
+
+```text
+Cargo.toml                  # workspace definition
 apps/
-├── api/                    # エントリ層（ユースケース呼び出し）
-└── server/                 # Composition Root
+├── api/                    # entry layer
+└── server/                 # composition root
 libs/
-├── domain/                 # ドメイン層
-├── usecase/                # ユースケース層
-└── infrastructure/         # インフラ層
+├── domain/                 # domain layer
+├── usecase/                # use case layer
+└── infrastructure/         # infrastructure layer
 track/
-├── product.md              # プロダクトビジョン・目標
-├── product-guidelines.md   # プロダクトガイドライン
-├── tech-stack.md           # 技術スタック定義（Rust 向け）
-├── workflow.md             # 開発ワークフロー定義（Rust TDD）
-├── code_styleguides/       # Rust スタイルガイド
-├── registry.md             # 全トラック一覧
+├── product.md              # product goals
+├── product-guidelines.md   # product constraints
+├── tech-stack.md           # technology decisions
+├── workflow.md             # workflow rules
+├── code_styleguides/       # style guides
+├── registry.md             # track registry
 └── items/<id>/
-    ├── spec.md             # 機能仕様（What to build）
-    └── plan.md             # 実装計画（How to build）
+    ├── spec.md             # what to build
+    └── plan.md             # how to build
 ```
 
-→ 詳細: `track/workflow.md`, `track/tech-stack.md`
+## 8. Guardrails
 
----
+- Prefer `/track:*` in user-facing guidance
+- Do not use direct `git add` / `git commit`
+- Do not tell users to run `*-local` tasks directly
+- Keep `track/tech-stack.md` free of blocking `TODO:` before implementation
+- Keep `track/registry.md`, `spec.md`, and `plan.md` synchronized
+- Treat `cargo make ci` as the final integrity gate
 
-## Codex を使う時
+## 9. Key References
 
-- **計画・設計**（「どう設計？」「アーキテクチャ」「計画を立てて」）
-- **Rust 固有の難しいコード**（所有権・ライフタイム設計、複雑なトレイト境界）
-- **コンパイルエラー診断**（E0382, E0505 等の borrow checker エラー）
-- **コードレビュー**（「このコードをレビューして」）
-- **比較検討**（「Arc vs Rc どちらがいい？」）
-
-```bash
-# 読み取り専用（設計・相談）
-codex exec --model gpt-5.3-codex --sandbox read-only --full-auto "{question}" 2>/dev/null
-
-# 実装あり
-codex exec --model gpt-5.3-codex --sandbox workspace-write --full-auto "{task}" 2>/dev/null
-```
-
-→ 詳細: `.claude/rules/02-codex-delegation.md`
-
----
-
-## Gemini を使う時
-
-- **マルチモーダルファイル読取**（PDF/動画/音声/画像 → 自動委譲）
-- **コードベース全体分析**（1M context でプロジェクト全体を把握）
-- **クレートリサーチ**（最新バージョン・API・ベストプラクティス調査）
-
-```bash
-# クレート調査
-gemini -p "Research Rust crate: {name}. Latest version, key features, async support, alternatives." 2>/dev/null
-
-# コードベース分析
-gemini -p "Analyze this Rust codebase: architecture, key traits, error handling strategy." 2>/dev/null
-
-# マルチモーダル
-gemini -p "Extract: {what to extract}" < /path/to/file.pdf 2>/dev/null
-```
-
-→ 詳細: `.claude/rules/03-gemini-delegation.md`
-
----
-
-## Tech Stack
-
-- **Language**: Rust (stable, 2024 edition)
-- **Async**: Tokio
-- **Testing**: `cargo nextest`
-- **Lint/Format**: `rustfmt`, `clippy`
-- **Task Runner**: `cargo-make` (docker compose 前提)
-
-```bash
-cargo make build-tools  # ツールコンテナをビルド
-cargo make fmt          # フォーマット（docker compose 内で実行）
-cargo make clippy       # 静的解析（clippy -D warnings）
-cargo make test         # テスト実行（nextest）
-cargo make ci           # 全チェック（docker compose 内で fmt + clippy + test + deny）
-cargo make check-layers     # レイヤー依存関係チェック（標準CIに含む）
-cargo make verify-arch-docs # ドキュメント乖離チェック（標準CIに含む）
-cargo make add <files>  # ファイルをステージング（git add の代替）
-cargo make commit       # CI チェック付きコミット
-```
-
-> **注意**: `fmt-local`, `clippy-local`, `ci-local` などの `-local` サフィックス付きタスクは
-> コンテナ内部用の実装詳細。ホストから直接呼び出してはならない。
-> 常に compose ラッパー（`cargo make fmt` / `cargo make ci` など）を使うこと。
-
-→ 詳細: `track/tech-stack.md`, `.claude/rules/07-dev-environment.md`
-
----
-
-## スキルパイプライン
-
-```
-/track:plan <feature>      → 計画フェーズ（Gemini分析 + Codex設計 + ユーザー承認）
-    ↓ 承認後
-/track:full-cycle <task>   → 自動実装・レビュー
-    または
-/track:implement           → 並列実装（Agent Teams）
-    ↓ 完了後
-/track:review              → 並列レビュー（Agent Teams）
-/track:status              → 進捗確認
-```
-
-→ 詳細: `.claude/commands/track/plan.md`
-
-アーキテクチャ変更時:
-
-```bash
-/architecture-customizer    # workspace層構成の変更ワークフロー
-```
-
-→ 詳細: `.claude/skills/architecture-customizer/SKILL.md`
-
----
-
-## ドキュメント体系
-
-| 場所 | 内容 |
-|------|------|
-| `.claude/rules/` | Rust コーディング・セキュリティ・委譲ルール |
-| `.claude/docs/DESIGN.md` | 設計決定の記録 |
-| `.claude/docs/WORKFLOW.md` | ワークフロー詳細 |
-| `.claude/docs/research/` | 調査結果（サブエージェント経由） |
-| `.claude/docs/libraries/` | クレート制約ドキュメント |
-| `.claude/logs/cli-tools.jsonl` | Codex/Gemini 呼び出しログ（明示有効化時のみ・内容はマスク） |
-| `track/items/<id>/spec.md` | 機能仕様書 |
-| `track/items/<id>/plan.md` | 実装計画書 |
-
----
-
-## 実行前提
-
-- **必須**: `docker compose` が利用可能であること
-- **推奨**: ローカルRustツールチェーンは補助用途（通常はコンテナ内実行）
-
----
-
-## 権限プロファイル
-
-- **デフォルト（Compose前提）**: ローカル編集 + docker compose 実行
-- **拡張時のみ許可**: `curl`, `wget`, `WebSearch`, `WebFetch`
-- **CLIログ**: `CLAUDE_LOG_CLI_TOOLS=1` の時だけ `.claude/logs/cli-tools.jsonl` にメタデータを記録
-
----
-
-## Language Protocol
-
-- **思考・コード・CLI出力**: English
-- **ユーザー対話**: 日本語
+- `.claude/docs/WORKFLOW.md`
+- `.claude/docs/DESIGN.md`
+- `.claude/rules/02-codex-delegation.md`
+- `.claude/rules/03-gemini-delegation.md`
+- `.claude/rules/07-dev-environment.md`
+- `.claude/skills/track-plan/SKILL.md`
+- `.claude/skills/architecture-customizer/SKILL.md`
