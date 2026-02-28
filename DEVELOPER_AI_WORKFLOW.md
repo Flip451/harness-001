@@ -114,8 +114,8 @@ flowchart TD
 | `/track:full-cycle <task>` | 自律実装 | 承認後にまとめて進めたい時 |
 | `/track:implement` | 対話型並列実装 | 実装中に途中判断を挟みたい時 |
 | `/track:review` | 実装レビュー | 実装内容を確認したい時 |
-| `/track:ci` | 品質チェック | レビュー前・コミット前 |
-| `/track:commit <message>` | ガード付きコミット | 最終コミット時 |
+| `/track:ci` | 品質ゲート一括実行 | レビュー前・コミット前 |
+| `/track:commit <message>` | ガード付きコミット | 直接 `git commit` の代わりに使う時 |
 | `/track:status` | 進捗確認 | 現在地を知りたい時 |
 
 ## 1. 目的
@@ -148,26 +148,26 @@ flowchart TD
    - 新しいトラックを作り、`spec.md` / `plan.md` の器を準備する
 3. `[Claude Code]` `/track:plan <feature>`
    - 要件整理、技術調査、設計、計画作成、承認確認を行う
+   - `/track:new` はトラックを作って仕様を書き始める入口
+   - `/track:plan` はその仕様を前提に、実装前の調査と計画確定を行う入口
 
-境界:
-
-- `/track:new` はトラックを作って仕様を書き始める入口
-- `/track:plan` はその仕様を前提に、実装前の調査と計画確定を行う入口
 4. 実装
    - `[Claude Code]` `/track:full-cycle <task>`: 自律的にまとめて進める
    - `[Claude Code]` `/track:implement`: 対話しながら並列実装する
 5. `[Claude Code]` `/track:review`
    - 必要に応じてレビューを実行する
 6. `[Claude Code]` `/track:ci`
-   - 品質チェックを実行する
+   - `cargo make ci` 相当の品質ゲートを実行する
 7. `[Claude Code]` `/track:commit <message>`
-   - ガード付きコミットを実行する
+   - 直接 `git commit` の代わりにガード付きコミットを実行する
 8. `[Claude Code]` `/track:status`
    - 現在地と次アクションを確認する
 
 補足:
 
 - `track:status` はどの段階でも呼べる
+- `/track:ci` は品質ゲートをまとめて走らせる正規コマンド
+- `/track:commit` は直接 `git commit` の代替として使う正規コマンド
 
 ### 3.2 日常運用ループ
 

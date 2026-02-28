@@ -28,6 +28,8 @@
 `plan.md` の状態記法（`[ ]`, `[~]`, `[x] <hash>`）や takt 実行との対応は
 `TAKT_TRACK_TRACEABILITY.md` を参照する。
 
+`track/registry.md` の更新タイミングも `TAKT_TRACK_TRACEABILITY.md` に従う。
+
 ### Project Bootstrap Process (初回または技術選定変更時)
 
 1. `/track:setup` でトラック運用文書を確認する
@@ -59,9 +61,13 @@
 
 ```bash
 /track:setup                  # プロジェクト初期化（初回のみ）
-/track:new <name>             # 新トラック開始 → spec.md / plan.md 作成
-/track:plan <feature>         # 計画作成
+/track:new <name>             # 新トラック開始 → spec の器を作成
+/track:plan <feature>         # 調査・設計・plan 作成
 /track:full-cycle <task>      # 自律実装フルサイクル
+/track:implement              # 並列実装（対話型）
+/track:review                 # 実装レビュー
+/track:ci                     # 標準CIチェック
+/track:commit <message>       # ガード付きコミット
 /track:status                 # 現在の進捗確認
 ```
 

@@ -30,7 +30,15 @@
 - commit前チェック:
   - `cargo make commit`（内部で `verify-latest-track-local` を実行）
 
-## 4. 参照コマンド
+## 4. `track/registry.md` Update Rules
+
+| Trigger | Required updates |
+|---------|------------------|
+| `/track:new <feature>` | Add or refresh the active track row, set `Current Focus`, set `Next recommended command` to `/track:plan <feature>`, update `Last updated` |
+| `/track:plan <feature>` approved | Keep the track as current focus, set `Next recommended command` to `/track:full-cycle <task>` or `/track:implement`, update `Last updated` |
+| `/track:commit <message>` | Refresh the registry status/result for the current track, move finished work to `Completed Tracks` when appropriate, update `Last updated` |
+
+## 5. 参照コマンド
 
 ```bash
 # Direct piece execution
