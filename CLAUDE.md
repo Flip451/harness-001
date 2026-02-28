@@ -51,6 +51,8 @@
         ※ 実装前に conductor/tech-stack.md の `TODO:` を0件にする
         ↓ ユーザー承認
 [実装フェーズ（選択）]
+  ※ takt        → ユーザー介入なしの自律ループ（承認後に「やっておいて」の場合）
+  ※ Agent Teams → ユーザーが途中で判断を挟む並列実装（対話しながら進める場合）
   cargo make takt-full-cycle "<task>"   → 自動フルサイクル（仕様→実装→レビュー）
   cargo make takt-spec-to-impl "<task>" → 仕様→実装のみ
   /team-implement           → Agent Teams で並列実装
