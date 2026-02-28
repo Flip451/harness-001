@@ -1,0 +1,82 @@
+name: full-cycle
+description: |
+  Full SDD cycle: spec reading -> planning -> TDD implementation -> quality check -> code review.
+  Use for new features defined in conductor/tracks/.
+max_movements: 25
+initial_movement: spec-reader
+
+movements:
+  - name: spec-reader
+    persona: spec-reader
+    edit: false
+    allowed_tools:
+      - Read
+      - Glob
+      - Grep
+      - Bash
+    rules:
+      - condition: "Specification is clear and actionable"
+        next: rust-planner
+      - condition: "Specification is unclear or blocking"
+        next: ABORT
+
+  - name: rust-planner
+    persona: rust-planner
+    edit: true
+    allowed_tools:
+      - Read
+      - Glob
+      - Grep
+      - Write
+      - Edit
+      - Bash
+    rules:
+      - condition: "Plan written to conductor/tracks/<id>/plan.md"
+        next: rust-implementer
+
+  - name: rust-implementer
+    persona: rust-implementer
+    edit: true
+    required_permission_mode: edit
+    allowed_tools:
+      - Read
+      - Glob
+      - Grep
+      - Write
+      - Edit
+      - Bash
+    rules:
+      - condition: "All tests pass (cargo nextest run succeeded)"
+        next: quality-checker
+      - condition: "Blocked by design issue requiring re-planning"
+        next: rust-planner
+      - condition: "Compilation errors unresolved after analysis"
+        next: ABORT
+      - condition: "Tests failing after 3 implementation attempts"
+        next: ABORT
+
+  - name: quality-checker
+    persona: quality-checker
+    edit: true
+    allowed_tools:
+      - Bash
+      - Read
+    rules:
+      - condition: "All checks pass: fmt, clippy -D warnings, nextest run"
+        next: rust-reviewer
+      - condition: "Issues found (formatting/clippy/test failures)"
+        next: rust-implementer
+
+  - name: rust-reviewer
+    persona: rust-reviewer
+    edit: false
+    allowed_tools:
+      - Read
+      - Glob
+      - Grep
+      - Bash
+    rules:
+      - condition: "Approved or only minor nitpicks"
+        next: COMPLETE
+      - condition: "Significant issues requiring fixes"
+        next: rust-implementer

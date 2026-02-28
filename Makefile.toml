@@ -1,0 +1,184 @@
+[config]
+skip_core_tasks = true
+default_to_workspace = false
+
+[env]
+DOCKER_BUILDKIT = "1"
+COMPOSE_DOCKER_CLI_BUILD = "1"
+
+[tasks.help]
+description = "Show available tasks"
+command = "cargo"
+args = ["make", "--list-all-steps"]
+
+[tasks.build-tools]
+description = "Build tools image"
+command = "docker"
+args = ["compose", "build", "tools"]
+
+[tasks.up-tools]
+description = "Start tools container"
+command = "docker"
+args = ["compose", "up", "-d", "tools"]
+
+[tasks.up]
+description = "Start app+tools with compose.dev overlay (default)"
+command = "docker"
+args = ["compose", "-f", "compose.yml", "-f", "compose.dev.yml", "up", "-d", "app", "tools"]
+
+[tasks.down-tools]
+description = "Stop compose stack"
+command = "docker"
+args = ["compose", "down"]
+
+[tasks.down]
+description = "Stop compose stack with compose.dev overlay (default)"
+command = "docker"
+args = ["compose", "-f", "compose.yml", "-f", "compose.dev.yml", "down"]
+
+[tasks.logs]
+description = "Show app logs with compose.dev overlay (default)"
+command = "docker"
+args = ["compose", "-f", "compose.yml", "-f", "compose.dev.yml", "logs", "-f", "app"]
+
+[tasks.ps]
+description = "Show compose services with compose.dev overlay (default)"
+command = "docker"
+args = ["compose", "-f", "compose.yml", "-f", "compose.dev.yml", "ps"]
+
+[tasks.shell]
+description = "Open shell in tools container"
+command = "docker"
+args = ["compose", "run", "--rm", "tools", "bash"]
+
+[tasks.run]
+description = "Run bacon job in dev app container once (default BACON_JOB=run)"
+command = "docker"
+args = ["compose", "-f", "compose.yml", "-f", "compose.dev.yml", "run", "--rm", "app", "bash", "-lc", "bacon ${BACON_JOB:-run} --headless"]
+
+[tasks.run-release]
+description = "Run server binary in tools container (release)"
+command = "docker"
+args = ["compose", "run", "--rm", "tools", "cargo", "run", "--release", "-p", "server"]
+
+# Local quality tasks (executed inside container by default)
+[tasks.fmt-local]
+description = "Format all Rust code"
+command = "cargo"
+args = ["fmt", "--all"]
+
+[tasks.fmt-check-local]
+description = "Check formatting"
+command = "cargo"
+args = ["fmt", "--all", "--", "--check"]
+
+[tasks.clippy-local]
+description = "Run clippy with warnings denied"
+command = "cargo"
+args = ["clippy", "--all-targets", "--all-features", "--", "-D", "warnings"]
+
+[tasks.test-local]
+description = "Run tests with nextest"
+command = "cargo"
+args = ["nextest", "run", "--all-targets", "--all-features"]
+
+[tasks.check-local]
+description = "Run cargo check"
+command = "cargo"
+args = ["check", "--all-targets", "--all-features"]
+
+[tasks.deny-local]
+description = "Run dependency policy checks"
+command = "cargo"
+args = ["deny", "check", "-D", "warnings"]
+
+[tasks.machete-local]
+description = "Find unused dependencies"
+command = "cargo"
+args = ["machete"]
+
+[tasks.check-layers-local]
+description = "Check architectural layer dependencies"
+command = "bash"
+args = ["./scripts/check_layers.sh"]
+
+[tasks.verify-arch-docs-local]
+description = "Verify workspace architecture docs are in sync"
+command = "bash"
+args = ["./scripts/verify_architecture_docs.sh"]
+
+[tasks.ci-local]
+description = "Run local CI checks"
+dependencies = ["fmt-check-local", "clippy-local", "test-local", "check-local", "deny-local", "machete-local", "check-layers-local", "verify-arch-docs-local"]
+
+# Compose wrappers
+[tasks.fmt]
+description = "Format all Rust code (docker compose)"
+command = "docker"
+args = ["compose", "run", "--rm", "tools", "cargo", "make", "fmt-local"]
+
+[tasks.fmt-check]
+description = "Check formatting (docker compose)"
+command = "docker"
+args = ["compose", "run", "--rm", "tools", "cargo", "make", "fmt-check-local"]
+
+[tasks.clippy]
+description = "Run clippy (docker compose)"
+command = "docker"
+args = ["compose", "run", "--rm", "tools", "cargo", "make", "clippy-local"]
+
+[tasks.test]
+description = "Run tests (docker compose)"
+command = "docker"
+args = ["compose", "run", "--rm", "tools", "cargo", "make", "test-local"]
+
+[tasks.bacon]
+description = "Run bacon watcher (compose.dev overlay app service)"
+command = "docker"
+args = ["compose", "-f", "compose.yml", "-f", "compose.dev.yml", "run", "--rm", "app", "bacon"]
+
+[tasks.bacon-test]
+description = "Run bacon test job once (compose.dev overlay app service)"
+command = "docker"
+args = ["compose", "-f", "compose.yml", "-f", "compose.dev.yml", "run", "--rm", "app", "bacon", "test", "--headless"]
+
+[tasks.check]
+description = "Run cargo check (docker compose)"
+command = "docker"
+args = ["compose", "run", "--rm", "tools", "cargo", "make", "check-local"]
+
+[tasks.deny]
+description = "Run cargo-deny (docker compose)"
+command = "docker"
+args = ["compose", "run", "--rm", "tools", "cargo", "make", "deny-local"]
+
+[tasks.machete]
+description = "Run cargo-machete (docker compose)"
+command = "docker"
+args = ["compose", "run", "--rm", "tools", "cargo", "make", "machete-local"]
+
+[tasks.check-layers]
+description = "Check layer dependencies (docker compose)"
+command = "docker"
+args = ["compose", "run", "--rm", "tools", "cargo", "make", "check-layers-local"]
+
+[tasks.verify-arch-docs]
+description = "Verify workspace architecture docs sync (docker compose)"
+command = "docker"
+args = ["compose", "run", "--rm", "tools", "cargo", "make", "verify-arch-docs-local"]
+
+[tasks.ci]
+description = "Run CI checks (docker compose)"
+command = "docker"
+args = ["compose", "run", "--rm", "tools", "cargo", "make", "ci-local"]
+
+[tasks.commit]
+description = "Run CI then commit"
+dependencies = ["ci"]
+command = "git"
+args = ["commit", "-m", "${@}"]
+
+[tasks.clean]
+description = "Remove compose resources"
+command = "docker"
+args = ["compose", "down", "--volumes", "--remove-orphans"]

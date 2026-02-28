@@ -1,0 +1,48 @@
+[graph]
+targets = []
+all-features = false
+no-default-features = false
+
+[output]
+feature-depth = 1
+
+[advisories]
+ignore = []
+
+[licenses]
+allow = ["MIT", "Apache-2.0", "BSD-3-Clause", "ISC", "Zlib", "Unicode-3.0"]
+confidence-threshold = 0.8
+exceptions = []
+
+[licenses.private]
+ignore = true
+
+[bans]
+multiple-versions = "warn"
+wildcards = "allow"
+highlight = "all"
+workspace-default-features = "allow"
+external-default-features = "allow"
+allow-workspace = false
+skip = [
+    "getrandom",
+    "hashbrown",
+    "windows-sys",
+    "windows-targets",
+    "windows_aarch64_gnullvm",
+    "windows_aarch64_msvc",
+    "windows_i686_gnu",
+    "windows_i686_msvc",
+    "windows_x86_64_gnu",
+    "windows_x86_64_gnullvm",
+    "windows_x86_64_msvc",
+]
+
+# Enforce layered architecture boundaries for this template workspace.
+# Crate names can be changed, but wrappers must reflect your composition root.
+deny = [
+    { crate = "infrastructure", wrappers = ["server"], reason = "Infrastructure implementations must be wired only at composition root." },
+    { crate = "api", wrappers = ["server"], reason = "API crate must be instantiated by server only." },
+    { crate = "usecase", wrappers = ["api", "infrastructure", "server"], reason = "Domain layer must not depend on usecase." },
+    { crate = "domain", wrappers = ["usecase", "infrastructure", "server"], reason = "Domain dependencies are controlled by layer boundaries." },
+]

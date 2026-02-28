@@ -1,0 +1,71 @@
+name: spec-to-impl
+description: |
+  Read spec.md from conductor/tracks/, create an implementation plan,
+  and implement using TDD (Red -> Green -> Refactor).
+  Designed for Rust Hexagonal Architecture projects.
+max_movements: 15
+initial_movement: spec-reader
+
+movements:
+  - name: spec-reader
+    persona: spec-reader
+    edit: false
+    allowed_tools:
+      - Read
+      - Glob
+      - Grep
+      - Bash
+    rules:
+      - condition: "Specification is clear and all requirements are actionable"
+        next: rust-planner
+      - condition: "Specification is ambiguous or incomplete in a blocking way"
+        next: ABORT
+
+  - name: rust-planner
+    persona: rust-planner
+    edit: true
+    allowed_tools:
+      - Read
+      - Glob
+      - Grep
+      - Write
+      - Edit
+      - Bash
+    rules:
+      - condition: "Implementation plan created and written to conductor/tracks/<id>/plan.md"
+        next: rust-implementer
+      - condition: "Plan creation failed or blocked by missing information"
+        next: ABORT
+
+  - name: rust-implementer
+    persona: rust-implementer
+    edit: true
+    required_permission_mode: edit
+    allowed_tools:
+      - Read
+      - Glob
+      - Grep
+      - Write
+      - Edit
+      - Bash
+    rules:
+      - condition: "All tests pass (cargo nextest run succeeded with 0 failures)"
+        next: quality-checker
+      - condition: "Compilation errors that cannot be resolved after analysis"
+        next: ABORT
+      - condition: "Tests failing after 3 implementation attempts"
+        next: ABORT
+
+  - name: quality-checker
+    persona: quality-checker
+    edit: true
+    allowed_tools:
+      - Bash
+      - Read
+    rules:
+      - condition: "All checks pass: cargo fmt --check, cargo clippy -D warnings, cargo nextest run"
+        next: COMPLETE
+      - condition: "Formatting or clippy issues found"
+        next: rust-implementer
+      - condition: "Test failures found"
+        next: rust-implementer

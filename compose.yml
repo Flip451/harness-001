@@ -1,0 +1,22 @@
+services:
+  tools:
+    image: rust-sdd-template-tools:latest
+    build:
+      context: .
+      target: tools
+    working_dir: /workspace
+    volumes:
+      - .:/workspace
+      - cargo_registry_cache:/usr/local/cargo/registry
+      - cargo_git_cache:/usr/local/cargo/git
+      - target_cache:/workspace/target
+      - ${SCCACHE_HOST_DIR:-sccache_cache}:/opt/sccache
+    environment:
+      CARGO_TERM_COLOR: always
+      SCCACHE_DIR: /opt/sccache
+
+volumes:
+  cargo_registry_cache:
+  cargo_git_cache:
+  target_cache:
+  sccache_cache:

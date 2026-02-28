@@ -1,0 +1,72 @@
+---
+name: architecture-customizer
+description: Customize or migrate the Rust workspace architecture (layer names, crate boundaries, dependency direction) safely. Use when users want to change layered architecture structure, rename/move crates, switch architecture style, or update enforcement rules across Cargo.toml, deny.toml, scripts/check_layers.sh, Makefile tasks, and conductor docs.
+---
+
+# /architecture-customizer — Workspace Architecture Migration Workflow
+
+Use this workflow when architecture changes are requested.
+
+## Workflow
+
+1. Clarify target architecture in Japanese with concrete crate map.
+2. Translate target architecture into explicit dependency rules.
+3. Update enforcement first, then code layout, then docs.
+4. Run architecture checks and stop if any gate fails.
+
+## Step 1: Define Target Crate Map
+
+Write the target map before any edits:
+
+```text
+apps/<entry-1>
+apps/<entry-2>
+libs/<layer-1>
+libs/<layer-2>
+...
+```
+
+Define which crates may depend on which crates.
+
+## Step 2: Update Enforcement Rules
+
+1. Update workspace members in `Cargo.toml`.
+2. Update layer policy in `deny.toml` (`deny = [...]` wrappers).
+3. Update `scripts/check_layers.sh` crate names and forbidden edges.
+4. Update `Makefile.toml` so `ci-local` includes `check-layers-local`.
+
+## Step 3: Update Crates
+
+1. Create/move/rename crate directories.
+2. Update each crate `Cargo.toml` dependency edges.
+3. Ensure composition root crate wires dependencies.
+
+## Step 4: Update Documentation
+
+1. Update `conductor/tech-stack.md` workspace structure and rule text.
+2. Update `conductor/workflow.md` quality gates and layer check steps.
+3. Update `conductor/code_styleguides/rust.md` module layout example.
+4. Update `CLAUDE.md` file tree if crate map changed.
+
+## Step 5: Validation Gates
+
+Run in this order:
+
+```bash
+bash -n scripts/check_layers.sh
+cargo fmt --all -- --check
+cargo make check-layers
+cargo make verify-arch-docs
+cargo deny check -D warnings
+```
+
+If any command fails, fix architecture rules before implementation work.
+
+## Output Contract
+
+Report with:
+
+1. New crate map
+2. Enforced dependency rules
+3. Files changed
+4. Validation results

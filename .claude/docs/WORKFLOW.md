@@ -1,0 +1,131 @@
+# Development Workflow
+
+このプロジェクトの開発ワークフローの詳細説明。
+
+## 仕様駆動開発サイクル
+
+```
+1. 仕様作成 (conductor)
+   └── /conductor:setup                    # 初回のみ（conductor/ を読み込む）
+   └── /conductor:newTrack <feature-name>  # conductor/tracks/<id>/spec.md を作成・記述
+
+2. 計画フェーズ (Claude Code Orchestra)
+   └── /startproject <feature>
+       ├── Phase 1: Gemini でバージョン基準調査（Rust/toolchain/主要crate）
+       ├── Phase 1.5: Gemini でコードベース分析 + spec.md 読み込み
+       ├── Phase 2: conductor/tech-stack.md の `TODO:` をユーザー対話で解消
+       ├── Phase 2.5: Agent Teams（Researcher ↔ Architect）
+       └── Phase 3: 計画作成 → ユーザー承認 → plan.md 更新
+
+Version Baseline（Phase 1）で必ず行うこと:
+- `.claude/docs/research/version-baseline-YYYY-MM-DD.md` を作成
+- `Cargo.toml` の `rust-version` を見直す
+- `Dockerfile` の `RUST_VERSION` / ツールバージョンを見直す
+- `conductor/tech-stack.md` のMSRVと変更履歴に反映
+
+3. 実装フェーズ（選択肢）
+   ├── takt run full-cycle    # 自動フルサイクル（AI主導）
+   ├── takt run spec-to-impl  # 仕様→実装のみ
+   ├── /team-implement        # Agent Teams による並列実装
+   └── 手動実装（TDDサイクル）
+
+4. レビューフェーズ（選択肢）
+   ├── takt run impl-review   # 自動レビューワークフロー
+   ├── /conductor:review      # conductor による品質検証
+   └── /team-review           # Agent Teams による並列レビュー
+
+5. 完了
+   └── /conductor:status で進捗確認
+   └── cargo make commit
+```
+
+## takt ワークフロー詳細
+
+### ピース（Workflow）一覧
+
+| ピース | 説明 |
+|--------|------|
+| `full-cycle` | 仕様→計画→実装→レビュー（フルサイクル） |
+| `spec-to-impl` | 仕様読み込み→計画→実装 |
+| `impl-review` | 品質チェック（cargo）→コードレビュー |
+| `tdd-cycle` | Red（失敗テスト）→Green（実装）→Refactor |
+
+### Movement フロー（spec-to-impl）
+
+```
+spec-reader
+  → requirements clear → rust-planner
+  → requirements unclear → ABORT
+
+rust-planner
+  → plan ready → rust-implementer
+
+rust-implementer
+  → tests pass → quality-checker
+  → compilation errors → ABORT
+  → tests failing (after 3 tries) → ABORT
+
+quality-checker
+  → all checks pass → COMPLETE
+  → issues found → rust-implementer
+```
+
+## TDD サイクル（手動）
+
+```
+1. Red Phase:
+   - テストを書く（tests/ または #[cfg(test)]）
+   - cargo nextest run で失敗を確認（Red であることを必ず確認）
+
+2. Green Phase:
+   - テストを通す最小限のコードを書く
+   - cargo nextest run で全テスト通過を確認
+
+3. Refactor Phase:
+   - テストが通ったままリファクタリング
+   - cargo clippy -- -D warnings でイディオム改善
+   - cargo fmt でフォーマット
+
+4. Commit:
+   - cargo make commit（ci チェック込み）
+```
+
+## Rust 品質ゲート
+
+コミット前に必ずすべてを通過させる：
+
+```bash
+cargo fmt --check              # フォーマット確認
+cargo clippy -- -D warnings    # 警告ゼロ
+cargo nextest run              # 全テスト通過
+cargo deny check               # 依存関係チェック
+```
+
+## conductor コマンド
+
+```bash
+/conductor:setup              # プロジェクト初期化（conductor/ を読み込む）
+/conductor:newTrack <name>    # 新トラック開始 → spec.md 作成
+/conductor:implement          # 現在のトラックを実装
+/conductor:status             # 現在の進捗確認
+/conductor:revert             # 変更を元に戻す（git ベース）
+/conductor:review             # 現在の実装をレビュー
+```
+
+## Context Management
+
+| コンテキスト量 | 推奨方法 |
+|--------------|----------|
+| 短い質問 | 直接呼び出し |
+| 設計レビュー | Codex サブエージェント |
+| クレート調査 | Gemini サブエージェント |
+| コードベース全体分析 | Gemini 直接（1M context） |
+| 並列実装/レビュー | Agent Teams |
+
+## plan.md タスク状態
+
+| 記号 | 意味 |
+|------|------|
+| `[ ]` | 未着手 |
+| `[~]` | 進行中 |
+| `[x]` | 完了（コミットハッシュ7桁を付記） |

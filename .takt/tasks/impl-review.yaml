@@ -1,0 +1,36 @@
+name: impl-review
+description: |
+  Review Rust implementation: quality checks (fmt/clippy/test),
+  code review for correctness and idiomatic patterns,
+  and conductor workflow integration.
+max_movements: 10
+initial_movement: quality-checker
+
+movements:
+  - name: quality-checker
+    persona: quality-checker
+    edit: false
+    allowed_tools:
+      - Bash
+      - Read
+    rules:
+      - condition: "All quality checks passed (fmt, clippy -D warnings, nextest run)"
+        next: rust-reviewer
+      - condition: "Quality check failures detected"
+        next: ABORT
+
+  - name: rust-reviewer
+    persona: rust-reviewer
+    edit: false
+    allowed_tools:
+      - Read
+      - Glob
+      - Grep
+      - Bash
+    rules:
+      - condition: "Code approved: correct, idiomatic, safe, all criteria met"
+        next: COMPLETE
+      - condition: "Minor issues found (style, clippy suggestions, nitpicks)"
+        next: COMPLETE
+      - condition: "Significant issues found (correctness, safety, missing tests)"
+        next: ABORT

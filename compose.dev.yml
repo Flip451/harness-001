@@ -1,0 +1,19 @@
+services:
+  app:
+    image: rust-sdd-template-dev:latest
+    build:
+      context: .
+      target: dev
+    working_dir: /workspace
+    volumes:
+      - .:/workspace
+      - cargo_registry_cache:/usr/local/cargo/registry
+      - cargo_git_cache:/usr/local/cargo/git
+      - target_cache:/workspace/target
+      - ${SCCACHE_HOST_DIR:-sccache_cache}:/opt/sccache
+    environment:
+      CARGO_TERM_COLOR: always
+      SCCACHE_DIR: /opt/sccache
+      BACON_JOB: run
+    command: bash -lc "bacon ${BACON_JOB} --headless"
+

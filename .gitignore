@@ -1,0 +1,33 @@
+# --- Rust ---
+target/
+**/*.rs.bk
+
+# Keep Cargo.lock for application projects.
+# Uncomment the next line if this template is used for a library crate.
+# Cargo.lock
+
+# --- Tooling caches / outputs ---
+.takt/runs/
+.claude/logs/
+
+# --- Environment / secrets ---
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# --- Editor / OS ---
+.DS_Store
+Thumbs.db
+*.swp
+*.swo
+.idea/
+.vscode/
+
+# --- Python cache (for local hook execution) ---
+__pycache__/
+*.pyc
+
+# --- Temp / local scratch ---
+tmp/
