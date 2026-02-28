@@ -1,7 +1,7 @@
 name: full-cycle
 description: |
   Full SDD cycle: spec reading -> planning -> TDD implementation -> quality check -> code review.
-  Use for new features defined in track/tracks/.
+  Use for new features defined in track/items/.
 max_movements: 25
 initial_movement: spec-reader
 
@@ -31,7 +31,7 @@ movements:
       - Edit
       - Bash
     rules:
-      - condition: "Plan written to track/tracks/<id>/plan.md"
+      - condition: "Plan written to track/items/<id>/plan.md"
         next: rust-implementer
 
   - name: rust-implementer

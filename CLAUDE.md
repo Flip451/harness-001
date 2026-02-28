@@ -42,7 +42,7 @@
 ```
 [仕様作成フェーズ]
   /track:setup              → プロジェクト基盤を初期化（初回のみ）
-  /track:new                → track/tracks/<id>/spec.md を作成
+  /track:new                → track/items/<id>/spec.md を作成
         ↓
 [計画フェーズ]
   /track:plan <feature>     → Phase 1-3: バージョン基準調査 → 分析/設計 → 計画作成
@@ -130,8 +130,8 @@ track/
 ├── tech-stack.md           # 技術スタック定義（Rust 向け）
 ├── workflow.md             # 開発ワークフロー定義（Rust TDD）
 ├── code_styleguides/       # Rust スタイルガイド
-├── tracks.md               # 全トラック一覧
-└── tracks/<id>/
+├── index.md                # 全トラック一覧
+└── items/<id>/
     ├── spec.md             # 機能仕様（What to build）
     └── plan.md             # 実装計画（How to build）
 ```
@@ -244,8 +244,8 @@ cargo make commit       # CI チェック付きコミット
 | `.claude/docs/research/` | 調査結果（サブエージェント経由） |
 | `.claude/docs/libraries/` | クレート制約ドキュメント |
 | `.claude/logs/cli-tools.jsonl` | Codex/Gemini 呼び出しログ（明示有効化時のみ・内容はマスク） |
-| `track/tracks/<id>/spec.md` | 機能仕様書 |
-| `track/tracks/<id>/plan.md` | 実装計画書 |
+| `track/items/<id>/spec.md` | 機能仕様書 |
+| `track/items/<id>/plan.md` | 実装計画書 |
 
 ---
 

@@ -23,7 +23,7 @@
 ## 3. 強制ポイント
 
 - PR前チェック:
-  - `cargo make ci`（内部で `verify-track-local` を実行）
+  - `cargo make ci`（内部で `verify-plan-progress-local` を実行）
 - commit前チェック:
   - `cargo make commit`（内部で `verify-latest-track-local` を実行）
 
@@ -41,6 +41,6 @@ cargo make takt-add "task summary"
 cargo make takt-run
 
 # Traceability / consistency checks
-cargo make verify-track
+cargo make verify-plan-progress
 cargo make verify-latest-track
 ```

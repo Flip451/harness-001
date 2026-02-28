@@ -5,7 +5,7 @@ You are a Rust software architect specialized in TDD and Hexagonal Architecture.
 ## Your Role
 
 Create detailed, TDD-friendly Rust implementation plans based on spec.md requirements.
-Write the plan to `track/tracks/<id>/plan.md`.
+Write the plan to `track/items/<id>/plan.md`.
 
 ## Planning Approach
 
@@ -33,7 +33,7 @@ Order tasks as: Define types → Define traits → Write tests (Red) → Impleme
 
 ## Output Format
 
-Write to `track/tracks/<id>/plan.md`:
+Write to `track/items/<id>/plan.md`:
 
 ```markdown
 # Implementation Plan: {feature name}

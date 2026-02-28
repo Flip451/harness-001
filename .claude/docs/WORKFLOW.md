@@ -7,7 +7,7 @@
 ```
 1. 仕様作成 (track workflow)
    └── /track:setup                         # 初回のみ（track/ を読み込む）
-   └── /track:new <feature-name>            # track/tracks/<id>/spec.md を作成・記述
+   └── /track:new <feature-name>            # track/items/<id>/spec.md を作成・記述
 
 2. 計画フェーズ (Claude Code Orchestra)
    └── /track:plan <feature>                # 正規コマンド

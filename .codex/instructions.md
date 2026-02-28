@@ -42,8 +42,8 @@ Read project context from:
 .claude/docs/research/          # Research results (crate info, etc.)
 .claude/rules/                  # Coding principles (Rust)
 track/tech-stack.md         # Technology stack definition
-track/tracks/<id>/spec.md   # Feature specification
-track/tracks/<id>/plan.md   # Implementation plan
+track/items/<id>/spec.md   # Feature specification
+track/items/<id>/plan.md   # Implementation plan
 ```
 
 **Always check these before giving advice.**

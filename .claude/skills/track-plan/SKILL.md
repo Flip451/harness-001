@@ -1,5 +1,5 @@
 ---
-name: startproject
+name: track-plan
 description: |
   Start a new Rust feature with multi-agent collaboration.
   Phase 1: Codebase understanding (Gemini 1M context).
@@ -9,7 +9,7 @@ metadata:
   short-description: Rust feature kickoff with Agent Teams (Plan phase)
 ---
 
-# /startproject — Rust Feature Planning Skill
+# `/track:plan` Backing Skill
 
 **Gemini の 1M コンテキストと Agent Teams を活用したRust機能計画スキル。**
 
@@ -28,9 +28,9 @@ metadata:
 Track Workflow との連携：
 
 ```
-track/tracks/<id>/spec.md が存在する場合：
+track/items/<id>/spec.md が存在する場合：
   → spec.md を Phase 1 の入力として読み込む
-  → 計画承認後、track/tracks/<id>/plan.md を更新する
+  → 計画承認後、track/items/<id>/plan.md を更新する
 ```
 
 ---
@@ -74,7 +74,7 @@ Task tool:
     - Key dependencies in Cargo.toml
     - track/tech-stack.md content if present" 2>/dev/null
 
-    Also check if track/tracks/ has a spec.md for this feature.
+    Also check if track/items/ has a spec.md for this feature.
     Save analysis to .claude/docs/research/{feature}-codebase.md
     Return concise summary (7-10 key findings).
 ```
@@ -84,7 +84,7 @@ Task tool:
 track トラックの仕様書を確認する：
 
 ```bash
-ls track/tracks/
+ls track/items/
 # spec.md が存在する場合に読み込む
 ```
 
@@ -163,7 +163,7 @@ Rust TDD を前提としたタスク順序：
 ### Step 3: Update track state（計画承認後）
 
 ```bash
-# track/tracks/<id>/plan.md を更新
+# track/items/<id>/plan.md を更新
 # タスクリスト・アーキテクチャ・クレート情報を記録
 ```
 

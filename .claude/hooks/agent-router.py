@@ -180,7 +180,7 @@ def main():
                     "hookEventName": "UserPromptSubmit",
                     "additionalContext": (
                         f"[Workflow Hint] Detected '{trigger}' — consider using the appropriate tool: "
-                        "For new feature spec: `/track:new <name>` → creates track/tracks/<id>/spec.md. "
+                        "For new feature spec: `/track:new <name>` → creates track/items/<id>/spec.md. "
                         "For planning in Claude Code: `/track:plan <feature>`. "
                         "For autonomous full cycle in Claude Code: `/track:full-cycle <task>`. "
                         "For interactive parallel implementation/review: `/track:implement` / `/track:review`. "

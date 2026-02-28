@@ -44,7 +44,7 @@ require_line "track/tech-stack.md" 'libs/infrastructure' 'tech-stack workspace m
 require_line "track/tech-stack.md" 'apps/api' 'tech-stack workspace map api'
 require_line "track/tech-stack.md" 'apps/server' 'tech-stack workspace map server'
 require_line "track/workflow.md" '`cargo make check-layers` passes' 'workflow quality gate'
-require_line "track/workflow.md" '`cargo make verify-track` passes' 'workflow track gate'
+require_line "track/workflow.md" '`cargo make verify-plan-progress` passes' 'workflow track gate'
 require_line "track/code_styleguides/rust.md" 'apps/' 'styleguide workspace section'
 require_line "track/code_styleguides/rust.md" 'libs/' 'styleguide workspace section'
 require_line "CLAUDE.md" 'apps/' 'CLAUDE workspace tree'

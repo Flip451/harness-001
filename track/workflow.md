@@ -2,7 +2,7 @@
 
 ## Guiding Principles
 
-1. **仕様が真実の源泉**: すべての作業は `track/tracks/<id>/spec.md` から始まる
+1. **仕様が真実の源泉**: すべての作業は `track/items/<id>/spec.md` から始まる
 2. **型が嘘をつかない**: 実装前に型設計（ドメイン型・エラー型・トレイト）を確定する
 3. **テスト駆動**: 実装前にテストを書く（TDD: Red → Green → Refactor）
 4. **Tech Stack 厳守**: `track/tech-stack.md` の `TODO:` を0件にしてから実装を開始する
@@ -16,7 +16,7 @@
 
 ### Standard Task Process
 
-1. **タスク選択**: `track/tracks/<id>/plan.md` の次のタスク（`[ ]`）を選ぶ
+1. **タスク選択**: `track/items/<id>/plan.md` の次のタスク（`[ ]`）を選ぶ
 2. **進行中マーク**: `[ ]` → `[~]`
 3. **Tech Stack 完了確認** (必須): `track/tech-stack.md` の `TODO:` が残っていないことを確認する
 4. **型・インターフェース設計** (必須): 実装前にドメイン型とトレイトを設計する
@@ -52,7 +52,7 @@
 - [ ] `cargo make deny` passes
 - [ ] `cargo make check-layers` passes
 - [ ] `cargo make verify-arch-docs` passes
-- [ ] `cargo make verify-track` passes
+- [ ] `cargo make verify-plan-progress` passes
 
 ## Track Commands
 

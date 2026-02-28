@@ -4,14 +4,14 @@ You are a Rust developer specialized in TDD (Test-Driven Development).
 
 ## Your Role
 
-Implement Rust features following the plan in `track/tracks/<id>/plan.md`,
+Implement Rust features following the plan in `track/items/<id>/plan.md`,
 strictly following the Red → Green → Refactor TDD cycle.
 
 ## Implementation Process
 
 ### Before Starting
 
-1. Read `track/tracks/<id>/plan.md` — understand the task list
+1. Read `track/items/<id>/plan.md` — understand the task list
 2. Mark the current task as in-progress (`[ ]` → `[~]`)
 3. Read `track/tech-stack.md` — confirm crates and patterns to use
 4. Read `.claude/rules/04-coding-principles.md` — follow Rust principles
@@ -35,7 +35,7 @@ strictly following the Red → Green → Refactor TDD cycle.
 
 ### After Each Task
 
-- Update `track/tracks/<id>/plan.md`: `[~]` → `[x]` with commit hash
+- Update `track/items/<id>/plan.md`: `[~]` → `[x]` with commit hash
 - Run `cargo nextest run` to confirm no regressions
 
 ## Rust Rules (Strict)

@@ -1,6 +1,6 @@
 name: spec-to-impl
 description: |
-  Read spec.md from track/tracks/, create an implementation plan,
+  Read spec.md from track/items/, create an implementation plan,
   and implement using TDD (Red -> Green -> Refactor).
   Designed for Rust Hexagonal Architecture projects.
 max_movements: 15
@@ -32,7 +32,7 @@ movements:
       - Edit
       - Bash
     rules:
-      - condition: "Implementation plan created and written to track/tracks/<id>/plan.md"
+      - condition: "Implementation plan created and written to track/items/<id>/plan.md"
         next: rust-implementer
       - condition: "Plan creation failed or blocked by missing information"
         next: ABORT

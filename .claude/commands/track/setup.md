@@ -6,7 +6,7 @@ Run track workflow setup for this repository.
 
 Execution rules:
 - Read `track/workflow.md`, `track/tech-stack.md`, `track/product.md`, `track/product-guidelines.md`.
-- Ensure `track/tracks.md` exists; if missing, create it with a minimal template list section.
+- Ensure `track/index.md` exists; if missing, create it with a minimal template list section.
 - Confirm required top-level docs exist (`CLAUDE.md`, `.claude/docs/WORKFLOW.md`, `.claude/docs/DESIGN.md`).
 - Do not start implementation work in this command.
 - Summarize what was initialized and what TODO items must be filled next.

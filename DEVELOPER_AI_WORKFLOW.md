@@ -111,7 +111,7 @@ flowchart TD
 ## 1. 目的
 
 - `/track:*` を入口にして、仕様から計画、実装、レビュー、コミットまでを一貫して進める
-- `track/tracks/` の `spec.md` / `plan.md` を真実の源泉として維持する
+- `track/items/` の `spec.md` / `plan.md` を真実の源泉として維持する
 - Claude Code を主操作面にしつつ、必要なときだけ内部で Codex / Gemini / takt を使う
 - ローカル実行は `docker compose` 前提で統一する
 
@@ -159,7 +159,7 @@ flowchart TD
 日常運用では、次のループを繰り返す。
 
 1. `[Claude Code]` `/track:status`
-2. Claude Code が `track/tracks.md`, `track/tracks/<id>/spec.md`, `track/tracks/<id>/plan.md` を読んで状況を整理する
+2. Claude Code が `track/index.md`, `track/items/<id>/spec.md`, `track/items/<id>/plan.md` を読んで状況を整理する
 3. Claude Code が次に使うべき `/track:*` コマンドを提案する
 4. 開発者が提案を採用するか、別の進め方を指示する
 5. Claude Code がコマンドを実行し、必要なら内部で Codex / Gemini / takt / Agent Teams を使う
@@ -200,7 +200,7 @@ cargo make test              # テストを実行
 cargo make ci                # 標準CIチェックを一括実行
 cargo make check-layers      # 層依存ルール違反を検査
 cargo make verify-arch-docs  # アーキテクチャ文書整合を検査
-cargo make verify-track  # plan.md 進捗記法を検査
+cargo make verify-plan-progress  # plan.md 進捗記法を検査
 cargo make verify-latest-track  # 最新トラックの spec.md / plan.md 非空確認
 cargo make verify-orchestra  # フック・権限・エージェント設定を検査
 ```

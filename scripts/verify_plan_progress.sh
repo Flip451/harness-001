@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-echo "--- Verify track progress consistency ---"
+echo "--- Verify plan progress consistency ---"
 
 FAILED=0
 
-mapfile -t TRACK_DIRS < <(find track/tracks -mindepth 1 -maxdepth 1 -type d | sort)
+mapfile -t TRACK_DIRS < <(find track/items -mindepth 1 -maxdepth 1 -type d | sort)
 
 if [ "${#TRACK_DIRS[@]}" -eq 0 ]; then
   echo "[OK] No track directories found. Skipping progress checks."
@@ -52,8 +52,8 @@ for dir in "${TRACK_DIRS[@]}"; do
 done
 
 if [ "$FAILED" -ne 0 ]; then
-  echo "--- verify_track_progress FAILED ---"
+  echo "--- verify_plan_progress FAILED ---"
   exit 1
 fi
 
-echo "--- verify_track_progress PASSED ---"
+echo "--- verify_plan_progress PASSED ---"

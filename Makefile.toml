@@ -132,10 +132,10 @@ description = "Verify workspace architecture docs are in sync"
 command = "bash"
 args = ["./scripts/verify_architecture_docs.sh"]
 
-[tasks.verify-track-local]
+[tasks.verify-plan-progress-local]
 description = "Verify track plan status consistency"
 command = "bash"
-args = ["./scripts/verify_track_progress.sh"]
+args = ["./scripts/verify_plan_progress.sh"]
 
 [tasks.verify-orchestra-local]
 description = "Verify orchestra hooks, delegation, and agent definitions"
@@ -149,7 +149,7 @@ args = ["./scripts/verify_latest_track_files.sh"]
 
 [tasks.ci-local]
 description = "Run local CI checks"
-dependencies = ["fmt-check-local", "clippy-local", "test-local", "check-local", "deny-local", "machete-local", "check-layers-local", "verify-arch-docs-local", "verify-track-local", "verify-orchestra-local", "verify-latest-track-local"]
+dependencies = ["fmt-check-local", "clippy-local", "test-local", "check-local", "deny-local", "machete-local", "check-layers-local", "verify-arch-docs-local", "verify-plan-progress-local", "verify-orchestra-local", "verify-latest-track-local"]
 
 # Compose wrappers
 [tasks.fmt]
@@ -207,10 +207,10 @@ description = "Verify workspace architecture docs sync (docker compose)"
 command = "docker"
 args = ["compose", "run", "--rm", "tools", "cargo", "make", "verify-arch-docs-local"]
 
-[tasks.verify-track]
+[tasks.verify-plan-progress]
 description = "Verify track plan status consistency (docker compose)"
 command = "docker"
-args = ["compose", "run", "--rm", "tools", "cargo", "make", "verify-track-local"]
+args = ["compose", "run", "--rm", "tools", "cargo", "make", "verify-plan-progress-local"]
 
 [tasks.verify-orchestra]
 description = "Verify orchestra hooks and agent definitions (docker compose)"

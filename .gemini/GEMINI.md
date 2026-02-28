@@ -64,7 +64,7 @@ Read from:
 
 ```
 track/tech-stack.md         # Tech stack (Rust version, crates in use)
-track/tracks/<id>/spec.md   # Feature specification
+track/items/<id>/spec.md   # Feature specification
 .claude/docs/research/          # Save your research results here
 .claude/docs/libraries/         # Save crate documentation here
 ```
