@@ -1,11 +1,11 @@
 ---
-description: Show current track progress from track/index.md and latest plan state.
+description: Show current track progress from track/registry.md and latest plan state.
 ---
 
 Report current progress for the track workflow.
 
 Execution rules:
-- Read `track/index.md`.
+- Read `track/registry.md`.
 - If any track exists, identify the latest active track directory under `track/items/`.
 - Read the latest track's `spec.md` and `plan.md` (if present).
 - Summarize:

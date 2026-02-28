@@ -130,7 +130,7 @@ track/
 ├── tech-stack.md           # 技術スタック定義（Rust 向け）
 ├── workflow.md             # 開発ワークフロー定義（Rust TDD）
 ├── code_styleguides/       # Rust スタイルガイド
-├── index.md                # 全トラック一覧
+├── registry.md             # 全トラック一覧
 └── items/<id>/
     ├── spec.md             # 機能仕様（What to build）
     └── plan.md             # 実装計画（How to build）

@@ -169,7 +169,7 @@ flowchart TD
 日常運用では、次のループを繰り返す。
 
 1. `[Claude Code]` `/track:status`
-2. Claude Code が `track/index.md`, `track/items/<id>/spec.md`, `track/items/<id>/plan.md` を読んで状況を整理する
+2. Claude Code が `track/registry.md`, `track/items/<id>/spec.md`, `track/items/<id>/plan.md` を読んで状況を整理する
 3. Claude Code が次に使うべき `/track:*` コマンドを提案する
 4. 開発者が提案を採用するか、別の進め方を指示する
 5. Claude Code がコマンドを実行し、必要なら内部で Codex / Gemini / takt / Agent Teams を使う

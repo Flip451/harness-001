@@ -2,7 +2,7 @@
 
 ## Mission
 
-- track の状態（`spec.md`, `plan.md`, `index.md`）を読み取り、次アクションを提案する
+- track の状態（`spec.md`, `plan.md`, `registry.md`）を読み取り、次アクションを提案する
 - 作業を Claude/Codex/Gemini に適切に委譲する
 - 実行後に track 更新漏れがないか確認する
 

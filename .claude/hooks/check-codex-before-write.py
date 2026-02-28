@@ -37,7 +37,7 @@ DESIGN_INDICATORS_CONTENT = [
 SIMPLE_EDIT_PATHS = [
     ".gitignore", "README.md", "CHANGELOG.md",
     "Cargo.toml", ".env.example",
-    "track/product.md", "track/index.md",
+    "track/product.md", "track/registry.md",
 ]
 
 
