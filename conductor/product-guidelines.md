@@ -1,6 +1,6 @@
 # Product Guidelines
 
-> このファイルは `/conductor:setup` 時に設定します。
+> このファイルは `/track:setup` 時に設定します。
 > 開発判断の基準として使用します。
 
 ## Design Principles

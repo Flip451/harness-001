@@ -100,7 +100,6 @@ FROM dev-base AS dev
 COPY --from=tools-builder /usr/local/cargo/bin/bacon /usr/local/cargo/bin/
 COPY --from=tools-builder /usr/local/cargo/bin/cargo-make /usr/local/cargo/bin/
 COPY --from=tools-builder /usr/local/cargo/bin/cargo-nextest /usr/local/cargo/bin/
-COPY --from=tools-builder /usr/local/cargo/bin/sccache /usr/local/cargo/bin/
 WORKDIR /workspace
 CMD ["bacon", "run", "--headless"]
 
@@ -110,7 +109,6 @@ COPY --from=tools-builder /usr/local/cargo/bin/cargo-make /usr/local/cargo/bin/
 COPY --from=tools-builder /usr/local/cargo/bin/cargo-nextest /usr/local/cargo/bin/
 COPY --from=tools-builder /usr/local/cargo/bin/cargo-deny /usr/local/cargo/bin/
 COPY --from=tools-builder /usr/local/cargo/bin/cargo-machete /usr/local/cargo/bin/
-COPY --from=tools-builder /usr/local/cargo/bin/sccache /usr/local/cargo/bin/
 WORKDIR /workspace
 CMD ["bash"]
 

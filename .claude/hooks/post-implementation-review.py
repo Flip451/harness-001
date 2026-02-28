@@ -12,9 +12,19 @@ import sys
 
 MAX_PATH_LENGTH = 4096
 MAX_CONTENT_LENGTH = 1_000_000
-STATE_FILE = "/tmp/claude-code-rust-impl-state.json"
 MIN_FILES_FOR_REVIEW = 3
 MIN_LINES_FOR_REVIEW = 80
+
+
+def get_state_file() -> str:
+    project_dir = os.environ.get("CLAUDE_PROJECT_DIR")
+    if project_dir:
+        logs_dir = os.path.join(project_dir, ".claude", "logs")
+    else:
+        logs_dir = os.path.join(
+            os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "logs"
+        )
+    return os.path.join(logs_dir, "post-implementation-review-state.json")
 
 
 def validate_input(file_path: str, content: str) -> bool:
@@ -29,8 +39,9 @@ def validate_input(file_path: str, content: str) -> bool:
 
 def load_state() -> dict:
     try:
-        if os.path.exists(STATE_FILE):
-            with open(STATE_FILE) as f:
+        state_file = get_state_file()
+        if os.path.exists(state_file):
+            with open(state_file) as f:
                 import json as _json
                 return _json.load(f)
     except Exception:
@@ -40,7 +51,9 @@ def load_state() -> dict:
 
 def save_state(state: dict):
     try:
-        with open(STATE_FILE, "w") as f:
+        state_file = get_state_file()
+        os.makedirs(os.path.dirname(state_file), exist_ok=True)
+        with open(state_file, "w") as f:
             import json as _json
             _json.dump(state, f)
     except Exception:

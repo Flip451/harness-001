@@ -213,9 +213,9 @@ command = "docker"
 args = ["compose", "run", "--rm", "tools", "cargo", "make", "verify-conductor-local"]
 
 [tasks.verify-orchestra]
-description = "Verify orchestra hooks and agent definitions"
-command = "cargo"
-args = ["make", "verify-orchestra-local"]
+description = "Verify orchestra hooks and agent definitions (docker compose)"
+command = "docker"
+args = ["compose", "run", "--rm", "tools", "cargo", "make", "verify-orchestra-local"]
 
 [tasks.verify-latest-track]
 description = "Verify latest conductor track files on host"

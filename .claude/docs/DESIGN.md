@@ -1,8 +1,8 @@
 # Project Design Document
 
-> **TEMPLATE STUB** — Fill in the `{...}` placeholders during the first `/startproject` run.
+> **TEMPLATE STUB** — Fill in the `{...}` placeholders during the first `/track:plan` run.
 > This document tracks architecture decisions made during development.
-> Updated by `/startproject` workflow and Codex consultations.
+> Updated by `/track:plan` workflow and Codex consultations.
 > All entries in English for Codex/Gemini compatibility.
 
 ## Overview

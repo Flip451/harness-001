@@ -9,7 +9,7 @@ When enabled, stores metadata only (no prompt/response content).
 import json
 import os
 import sys
-from datetime import datetime
+from datetime import datetime, timezone
 
 MAX_LOG_SIZE = 10 * 1024 * 1024  # 10MB
 
@@ -28,12 +28,6 @@ def get_log_path() -> str:
 def is_cli_tool_command(command: str) -> bool:
     command_lower = command.lower()
     return "codex " in command_lower or "gemini " in command_lower
-
-
-def truncate_if_large(text: str, max_len: int = 2000) -> str:
-    if len(text) > max_len:
-        return text[:max_len] + f"... [truncated {len(text) - max_len} chars]"
-    return text
 
 
 def main():
@@ -61,7 +55,7 @@ def main():
             os.replace(log_path, backup)
 
         log_entry = {
-            "timestamp": datetime.utcnow().isoformat() + "Z",
+            "timestamp": datetime.now(timezone.utc).isoformat(),
             "tool": tool_name,
             "command": "[REDACTED]",
             "output_preview": "[REDACTED]",

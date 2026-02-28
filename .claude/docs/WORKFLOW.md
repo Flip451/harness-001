@@ -5,12 +5,12 @@
 ## 仕様駆動開発サイクル
 
 ```
-1. 仕様作成 (conductor)
-   └── /conductor:setup                    # 初回のみ（conductor/ を読み込む）
-   └── /conductor:newTrack <feature-name>  # conductor/tracks/<id>/spec.md を作成・記述
+1. 仕様作成 (track workflow)
+   └── /track:setup                         # 初回のみ（conductor/ を読み込む）
+   └── /track:new <feature-name>            # conductor/tracks/<id>/spec.md を作成・記述
 
 2. 計画フェーズ (Claude Code Orchestra)
-   └── /startproject <feature>
+   └── /track:plan <feature>                # 正規コマンド
        ├── Phase 1: Gemini でバージョン基準調査（Rust/toolchain/主要crate）
        ├── Phase 1.5: Gemini でコードベース分析 + spec.md 読み込み
        ├── Phase 2: conductor/tech-stack.md の `TODO:` をユーザー対話で解消
@@ -24,19 +24,19 @@ Version Baseline（Phase 1）で必ず行うこと:
 - `conductor/tech-stack.md` のMSRVと変更履歴に反映
 
 3. 実装フェーズ（選択肢）
-   ├── cargo make takt-full-cycle "<task>"   # 自動フルサイクル（AI主導）
+   ├── /track:full-cycle <task>              # 自動フルサイクル（Claude Code 経由）
+   ├── cargo make takt-full-cycle "<task>"   # 自動フルサイクル（Terminal 直接）
    ├── cargo make takt-spec-to-impl "<task>" # 仕様→実装のみ
-   ├── /team-implement        # Agent Teams による並列実装
+   ├── /track:implement       # Agent Teams による並列実装
    └── 手動実装（TDDサイクル）
 
 4. レビューフェーズ（選択肢）
    ├── cargo make takt-impl-review "<task>"  # 自動レビューワークフロー
-   ├── /conductor:review      # conductor による品質検証
-   └── /team-review           # Agent Teams による並列レビュー
+   └── /track:review          # Agent Teams による並列レビュー
 
 5. 完了
-   └── /conductor:status で進捗確認
-   └── cargo make commit
+   └── /track:status で進捗確認
+   └── /track:commit <message>
 ```
 
 ## takt ワークフロー詳細
@@ -103,15 +103,18 @@ cargo make check-layers        # レイヤー依存違反チェック
 cargo make verify-arch-docs    # ドキュメント整合チェック
 ```
 
-## conductor コマンド
+## Track コマンド
 
 ```bash
-/conductor:setup              # プロジェクト初期化（conductor/ を読み込む）
-/conductor:newTrack <name>    # 新トラック開始 → spec.md 作成
-/conductor:implement          # 現在のトラックを実装
-/conductor:status             # 現在の進捗確認
-/conductor:revert             # 変更を元に戻す（git ベース）
-/conductor:review             # 現在の実装をレビュー
+/track:setup                  # プロジェクト初期化（conductor/ を読み込む）
+/track:new <name>             # 新トラック開始 → spec.md / plan.md 作成
+/track:plan <feature>         # 計画作成
+/track:full-cycle <task>      # 自律実装フルサイクル
+/track:implement              # 並列実装（対話型）
+/track:review                 # 実装レビュー
+/track:ci                     # 標準CIチェック
+/track:commit <message>       # ガード付きコミット
+/track:status                 # 現在の進捗確認
 ```
 
 ## Context Management

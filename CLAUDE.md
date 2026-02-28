@@ -1,6 +1,6 @@
 # Claude Code Orchestra — Rust 仕様駆動開発テンプレート
 
-**マルチエージェント協調 × takt ワークフロー × conductor 文脈管理**
+**マルチエージェント協調 × takt ワークフロー × Track 文脈管理**
 
 ---
 
@@ -11,7 +11,7 @@
 | **Claude Code（メイン）** | 全体統括 | ユーザー対話、タスク管理、簡潔な編集 |
 | **Codex CLI** | 計画・難実装・デバッグ | アーキテクチャ設計、所有権/ライフタイム設計、コンパイルエラー診断 |
 | **Gemini CLI** | 1M context 調査・分析 | クレート調査、コードベース全体分析、マルチモーダルファイル読取 |
-| **Agent Teams（サブ）** | 並列実装・レビュー | `/team-implement`, `/team-review` |
+| **Agent Teams（サブ）** | 並列実装・レビュー | `/track:implement`, `/track:review` |
 
 ### 判断フロー
 
@@ -41,11 +41,11 @@
 
 ```
 [仕様作成フェーズ]
-  /conductor:setup          → プロジェクト基盤を初期化（初回のみ）
-  /conductor:newTrack       → conductor/tracks/<id>/spec.md を作成
+  /track:setup              → プロジェクト基盤を初期化（初回のみ）
+  /track:new                → conductor/tracks/<id>/spec.md を作成
         ↓
 [計画フェーズ]
-  /startproject <feature>   → Phase 1-3: バージョン基準調査 → 分析/設計 → 計画作成
+  /track:plan <feature>     → Phase 1-3: バージョン基準調査 → 分析/設計 → 計画作成
         ※ Phase 1でGeminiに Rust/toolchain/主要crate の最新版を調査させる
         ※ 調査結果を .claude/docs/research/version-baseline-YYYY-MM-DD.md に保存
         ※ 実装前に conductor/tech-stack.md の `TODO:` を0件にする
@@ -53,17 +53,17 @@
 [実装フェーズ（選択）]
   ※ takt        → ユーザー介入なしの自律ループ（承認後に「やっておいて」の場合）
   ※ Agent Teams → ユーザーが途中で判断を挟む並列実装（対話しながら進める場合）
+  /track:full-cycle <task> → 自動フルサイクル（Claude Code 経由）
   cargo make takt-full-cycle "<task>"   → 自動フルサイクル（仕様→実装→レビュー）
   cargo make takt-spec-to-impl "<task>" → 仕様→実装のみ
-  /team-implement           → Agent Teams で並列実装
+  /track:implement          → Agent Teams で並列実装
         ↓
 [レビューフェーズ（選択）]
   cargo make takt-impl-review "<task>"  → 自動レビューワークフロー
-  /conductor:review         → conductor ワークフローで品質検証
-  /team-review              → Agent Teams で並列レビュー
+  /track:review             → Agent Teams で並列レビュー
         ↓
 [完了]
-  /conductor:status         → 進捗確認
+  /track:status             → 進捗確認
   cargo make add <files>    → ファイルをステージング（git add の代替）
   cargo make commit         → CI チェック付きコミット
 ```
@@ -96,17 +96,21 @@ takt switch <task-id>        # タスク切り替え
 
 ---
 
-## conductor 統合
+## Track Workflow 統合
 
-conductor は Gemini CLI 拡張で「文脈駆動開発」を実現する。
+このテンプレートでは、`conductor/` ディレクトリを使った Track Workflow を採用する。
+操作名は `/track:*` を正規とする。
 
 ```bash
-/conductor:setup             # プロジェクト初期化（conductor/ ディレクトリを読み込む）
-/conductor:newTrack <name>   # 新機能トラックを開始（spec.md を作成）
-/conductor:implement         # 現在のトラックを実装
-/conductor:status            # 現在の進捗確認
-/conductor:revert            # 変更を元に戻す（git ベース）
-/conductor:review            # 現在の実装をレビュー
+/track:setup                 # プロジェクト初期化（初回のみ）
+/track:new <name>            # 新機能トラックを開始（spec.md / plan.md を作成）
+/track:plan <feature>        # 計画作成
+/track:full-cycle <task>     # 自律実装フルサイクル
+/track:implement             # 並列実装（対話型）
+/track:review                # 実装レビュー
+/track:ci                    # 標準CIチェック
+/track:commit <message>      # ガード付きコミット
+/track:status                # 現在の進捗確認
 ```
 
 ファイル構成:
@@ -208,17 +212,17 @@ cargo make commit       # CI チェック付きコミット
 ## スキルパイプライン
 
 ```
-/startproject <feature>    → 計画フェーズ（Gemini分析 + Codex設計 + ユーザー承認）
+/track:plan <feature>      → 計画フェーズ（Gemini分析 + Codex設計 + ユーザー承認）
     ↓ 承認後
-cargo make takt-full-cycle "<task>"  → 自動実装・レビュー
+/track:full-cycle <task>   → 自動実装・レビュー
     または
-/team-implement            → 並列実装（Agent Teams）
+/track:implement           → 並列実装（Agent Teams）
     ↓ 完了後
-/team-review               → 並列レビュー（Agent Teams）
-/conductor:review          → conductor 品質検証
+/track:review              → 並列レビュー（Agent Teams）
+/track:status              → 進捗確認
 ```
 
-→ 詳細: `.claude/skills/startproject/SKILL.md`
+→ 詳細: `.claude/commands/track/plan.md`
 
 アーキテクチャ変更時:
 

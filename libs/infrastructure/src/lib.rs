@@ -15,7 +15,7 @@ impl InMemoryUserRepository {
 
 impl UserRepository for InMemoryUserRepository {
     fn save(&self, user: &User) -> Result<(), DomainError> {
-        let mut users = self.users.lock().map_err(|_| DomainError::InvalidUserId)?;
+        let mut users = self.users.lock().map_err(|_| DomainError::Internal)?;
         users.push(user.clone());
         Ok(())
     }

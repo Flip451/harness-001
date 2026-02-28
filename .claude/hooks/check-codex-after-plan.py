@@ -18,7 +18,7 @@ import sys
 # These keywords in the Task prompt/description indicate a planning intent.
 PLAN_INPUT_KEYWORDS = [
     "plan", "architecture", "spec",
-    "startproject", "newtrack", "track",
+    "track:plan", "track:new", "track",
     "計画", "設計", "仕様",
 ]
 

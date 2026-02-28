@@ -180,12 +180,15 @@ def main():
                     "hookEventName": "UserPromptSubmit",
                     "additionalContext": (
                         f"[Workflow Hint] Detected '{trigger}' — consider using the appropriate tool: "
-                        "For new feature spec: `/conductor:newTrack <name>` → creates conductor/tracks/<id>/spec.md. "
+                        "For new feature spec: `/track:new <name>` → creates conductor/tracks/<id>/spec.md. "
+                        "For planning in Claude Code: `/track:plan <feature>`. "
+                        "For autonomous full cycle in Claude Code: `/track:full-cycle <task>`. "
+                        "For interactive parallel implementation/review: `/track:implement` / `/track:review`. "
+                        "For validation and commit: `/track:ci` / `/track:commit <message>`. "
                         "For automated workflow: `cargo make takt-full-cycle \"<task>\"` / "
                         "`cargo make takt-spec-to-impl \"<task>\"` / "
                         "`cargo make takt-impl-review \"<task>\"` / "
-                        "`cargo make takt-tdd-cycle \"<task>\"`. "
-                        "For plan/implement/review cycle: `/startproject` → `/team-implement` → `/team-review`."
+                        "`cargo make takt-tdd-cycle \"<task>\"`."
                     )
                 }
             }

@@ -16,4 +16,3 @@ publish = false
 
 [workspace.dependencies]
 thiserror = "2"
-mockall = "0.14"

@@ -149,8 +149,6 @@
       "Bash(git checkout:*)",
       "Bash(git switch:*)",
       "Bash(git restore:*)",
-      "Bash(git stash:*)",
-      "Bash(git reset:*)",
       "Bash(git rev-parse:*)",
       "Bash(git show:*)",
       "Bash(git blame:*)",

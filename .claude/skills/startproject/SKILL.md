@@ -16,13 +16,13 @@ metadata:
 ## Overview
 
 ```
-/startproject <feature>    ← このスキル（計画フェーズ）
+/track:plan <feature>      ← このスキル（計画フェーズ）
     ↓ ユーザー承認後
-takt run full-cycle        ← 自動実装・レビュー
+/track:full-cycle <task>   ← 自動実装・レビュー
     または
-/team-implement            ← 並列実装
+/track:implement           ← 並列実装
     ↓
-/team-review               ← 並列レビュー
+/track:review              ← 並列レビュー
 ```
 
 conductor との連携：
@@ -193,5 +193,5 @@ Rust TDD を前提としたタスク順序：
 
 ### 次のステップ
 - この計画で進めてよろしいですか？
-- 承認後: `takt run full-cycle` または `/team-implement` で実装を開始
+- 承認後: `/track:full-cycle <task>` または `/track:implement` で実装を開始
 ```

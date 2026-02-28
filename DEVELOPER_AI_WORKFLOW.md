@@ -2,153 +2,238 @@
 
 この文書は、このテンプレートを使う開発者向けに、AIとの進め方を開始から運用まで一つにまとめたものです。
 
+実行場所の表記:
+
+- `[Claude Code]`: Claude Code のチャット欄で入力する
+- `[Terminal]`: シェルで実行する
+
+## 0. 初見ユーザー向け: 最小ルールセット
+
+### 0.1 前提条件
+
+- 必須: Docker + docker compose
+- 必須: Claude Code が利用可能
+- 必須: Codex CLI が利用可能
+- 必須: Gemini CLI が利用可能
+- 必須: `takt` が利用可能
+- このテンプレートの正規コマンドは `/track:*`
+- 日常導線の正規セット: `/track:setup` / `/track:new` / `/track:plan` / `/track:full-cycle` / `/track:implement` / `/track:review` / `/track:ci` / `/track:commit` / `/track:status`
+
+### 0.2 最初にやること（初回のみ）
+
+`[Terminal]`
+
+```bash
+cargo make build-tools
+```
+
+`[Claude Code]`
+
+```text
+/track:setup
+```
+
+### 0.3 開発の基本フロー（毎回）
+
+```mermaid
+flowchart TD
+    A["/track:new <feature>"] --> B["/track:plan <feature>"]
+    B --> C{実装方法を選ぶ}
+    C --> D["/track:full-cycle <task>"]
+    C --> E["/track:implement"]
+    D --> F["実装完了"]
+    E --> F
+    F --> G{"レビューする?"}
+    G -->|Yes| H["/track:review"]
+    G -->|No| I["/track:ci"]
+    H --> I
+    I --> J["/track:commit <message>"]
+```
+
+注記: `/track:status` はどの段階でも実行できる。
+
+1. `[Claude Code]` 仕様作成: `/track:new <feature>`
+2. `[Claude Code]` 計画作成: `/track:plan <feature>`
+3. 実装（どちらか）:
+   - `[Claude Code]` `/track:full-cycle <task>`（自律実行）
+   - `[Claude Code]` `/track:implement`（対話しながら並列実装）
+4. レビュー（必要に応じて）:
+   - `[Claude Code]` `/track:review`
+5. チェック:
+   - `[Claude Code]` `/track:ci`
+6. コミット:
+   - `[Claude Code]` `/track:commit <message>`
+7. 進捗確認:
+   - `[Claude Code]` `/track:status`
+
+### 0.4 `<feature>` と `<task>` の使い分け
+
+- `<feature>`: 作りたい機能名・作業名のこと
+- `<task>`: その機能の中で今回実行したい具体的な作業のこと
+
+例:
+
+- `/track:new user-auth`
+- `/track:plan user-auth`
+- `/track:full-cycle "login endpoint with JWT validation"`
+
+目安:
+
+- まず `<feature>` でトラックを作る
+- その後、実行単位ごとに `<task>` を指定する
+
+### 0.5 最低限守ること
+
+1. `git add` / `git commit` を直接使わない（`cargo make add <files>` と `/track:commit` または `cargo make commit` を使う）。
+2. `*-local` タスクをホストから直接実行しない（`/track:ci` または `cargo make ci` など通常コマンドを使う）。
+3. 本番コードで `unwrap()` を使わない（`?` または `Result` で伝播）。
+
+### 0.6 困った時の考え方
+
+- 通常は Claude Code が Codex / Gemini への委譲を自動で判断する
+- 開発者はまず `/track:*` コマンドで進めればよい
+- どのエージェントを使うかで迷ったら、Claude Code にそのまま依頼すればよい
+
+### 0.7 `track:*` コマンド比較
+
+| コマンド | 役割 | いつ使うか |
+| ------- | ---- | --------- |
+| `/track:setup` | 初期確認 | テンプレート利用開始時 |
+| `/track:new <feature>` | トラック作成 | 新機能・新作業を始める時 |
+| `/track:plan <feature>` | 調査・設計・計画 | 実装前に計画を固める時 |
+| `/track:full-cycle <task>` | 自律実装 | 承認後にまとめて進めたい時 |
+| `/track:implement` | 対話型並列実装 | 実装中に途中判断を挟みたい時 |
+| `/track:review` | 実装レビュー | 実装内容を確認したい時 |
+| `/track:ci` | 品質チェック | レビュー前・コミット前 |
+| `/track:commit <message>` | ガード付きコミット | 最終コミット時 |
+| `/track:status` | 進捗確認 | 現在地を知りたい時 |
+
 ## 1. 目的
 
-- 仕様駆動で実装を進める
-- レイヤー構成とドキュメント整合を維持する
-- ローカル開発は `docker compose` を前提に統一する
+- `/track:*` を入口にして、仕様から計画、実装、レビュー、コミットまでを一貫して進める
+- `conductor/tracks/` の `spec.md` / `plan.md` を真実の源泉として維持する
+- Claude Code を主操作面にしつつ、必要なときだけ内部で Codex / Gemini / takt を使う
+- ローカル実行は `docker compose` 前提で統一する
 
 ## 2. 役割分担
 
 - 開発者:
-  - 要件・優先度・受け入れ条件を決める
-  - AIの提案を承認/修正する
-  - 最終判断（設計・スコープ・リリース可否）を行う
+  - 何を作るかを決める
+  - 計画を承認する
+  - スコープ変更や最終コミット可否を判断する
 - AI:
-  - 仕様から計画、実装、検証、ドキュメント更新までを実行する
-  - タスク実行前に必要な前提や影響を明示する
-  - 変更後に整合チェックを実行する
+  - `/track:*` コマンドに沿って仕様、計画、実装、検証、更新を進める
+  - 必要に応じて Codex / Gemini / Agent Teams / takt を内部的に使う
+  - 実行後に関連ドキュメントと進捗状態を同期する
 
-## 3. プロジェクト開始時の流れ
+## 3. `/track:*` ベースの運用フロー
 
-1. `conductor/tech-stack.md` の `TODO:` を開発者とAIで埋める
-2. Gemini CLI で Rust/toolchain/主要クレートの最新版を調査する
-3. 調査結果を `.claude/docs/research/version-baseline-YYYY-MM-DD.md` に保存する
-4. 調査結果を `Cargo.toml` / `Dockerfile` / 関連ドキュメントへ反映する
-5. 開発者が合意したら実装フェーズへ進む
+### 3.1 標準フロー
 
-補足:
-- Rust Edition は `2024` 前提
-- `docker compose` 利用を前提とする
+基本的には次の順で進める。
 
-## 4. 日常開発ループ（ローカル）
-
-### 4.1 初回セットアップ
-
-```bash
-cargo make build-tools
-cargo make build-dev   # 任意: appイメージの事前ビルド
-```
-
-### 4.2 開発実行（標準導線）
-
-```bash
-cargo make up
-cargo make logs
-```
-
-停止:
-
-```bash
-cargo make down
-```
+1. `[Claude Code]` `/track:setup`（初回のみ）
+   - テンプレート初期状態と主要ドキュメントを確認する
+2. `[Claude Code]` `/track:new <feature>`
+   - 新しいトラックを作り、`spec.md` / `plan.md` の器を準備する
+3. `[Claude Code]` `/track:plan <feature>`
+   - 要件整理、技術調査、設計、計画作成、承認確認を行う
+4. 実装
+   - `[Claude Code]` `/track:full-cycle <task>`: 自律的にまとめて進める
+   - `[Claude Code]` `/track:implement`: 対話しながら並列実装する
+5. `[Claude Code]` `/track:review`
+   - 必要に応じてレビューを実行する
+6. `[Claude Code]` `/track:ci`
+   - 品質チェックを実行する
+7. `[Claude Code]` `/track:commit <message>`
+   - ガード付きコミットを実行する
+8. `[Claude Code]` `/track:status`
+   - 現在地と次アクションを確認する
 
 補足:
-- `tools` は常駐させず、`docker compose run --rm ...` で使い捨て利用する
 
-### 4.3 セッション運用ループ（推奨）
+- `track:status` はどの段階でも呼べる
 
-想定する基本ループは以下です。
+### 3.2 日常運用ループ
 
-1. Claude Code を起動する
-2. Claude Code に「現在の進捗確認」を依頼する
-3. Claude Code が conductor 情報（`tracks.md`, `tracks/<id>/spec.md`, `plan.md`）を読み、現状を報告する
-4. Claude Code が次アクション候補を提案する
-5. 開発者が候補を選択、または別案を提示する
-6. Claude Code が takt のガードレール（必要な piece 実行）を適用して実行する
-7. 必要に応じて 7.2 の委譲ルールで Orchestra（Codex/Gemini）を使う
-8. 実行後、進捗を conductor に記録する（`plan.md` の状態更新、関連ドキュメント同期）
-9. 2 に戻る
+日常運用では、次のループを繰り返す。
 
-進捗記録の最小ルール:
-- タスク開始時: `plan.md` を `[ ] -> [~]`
+1. `[Claude Code]` `/track:status`
+2. Claude Code が `conductor/tracks.md`, `conductor/tracks/<id>/spec.md`, `conductor/tracks/<id>/plan.md` を読んで状況を整理する
+3. Claude Code が次に使うべき `/track:*` コマンドを提案する
+4. 開発者が提案を採用するか、別の進め方を指示する
+5. Claude Code がコマンドを実行し、必要なら内部で Codex / Gemini / takt / Agent Teams を使う
+6. 実行後に `plan.md` と関連ドキュメントを更新する
+7. 1 に戻る
+
+進捗記録のルール:
+
+- 開始時: `plan.md` を `[ ] -> [~]`
 - 完了時: `[~] -> [x] <commit-hash>`
-- 方針変更時: `spec.md` / `tech-stack.md` / 関連ドキュメントを同ターンで更新
+- 方針変更時: `spec.md` / `tech-stack.md` / 関連ドキュメントを同ターンで更新する
 
-## 5. 仕様駆動の実装フロー
+## 4. Terminal で使う補助コマンド
 
-1. 仕様作成:
-   - `/conductor:newTrack <name>` で `spec.md` を作る
-2. 計画:
-   - `/startproject <feature>` または `plan.md` をAIと作成する
-3. 実装:
-   - TDD（Red → Green → Refactor）で進める
-   - 層依存ルールを維持する
-4. 検証:
-   - `cargo make ci`
-   - `cargo make check-layers`
-   - `cargo make verify-arch-docs`
-   - `cargo make verify-conductor`
-   - `cargo make verify-orchestra`
-5. コミット:
-   - `cargo make commit`
-   - 直接 `git commit` は使用しない（Claude Code の権限設定で禁止）
+通常の開発導線は `/track:*` で進めればよい。以下は補助用の Terminal コマンド。
 
-## 6. 品質チェックコマンド（AIがよく使う）
+用語:
+
+- `tools` イメージ: `fmt` / `clippy` / `test` / `ci` などの開発ツールを実行するためのコンテナイメージ
+- `app` イメージ: ローカル開発用にアプリケーション本体を起動するためのコンテナイメージ
+
+### 4.1 セットアップとローカル実行
 
 ```bash
-cargo make fmt
-cargo make fmt-check
-cargo make clippy
-cargo make test
-cargo make deny
-cargo make machete
-cargo make check-layers
-cargo make verify-arch-docs
-cargo make verify-conductor
-cargo make verify-orchestra
-cargo make verify-latest-track
-cargo make ci
+cargo make build-tools  # tools イメージをビルド
+cargo make build-dev    # app イメージを事前ビルド（任意）
+cargo make up           # 開発用 compose サービスを起動
+cargo make logs         # app ログを表示
+cargo make down         # 開発用 compose サービスを停止
 ```
 
-## 7. Orchestra運用モード
-
-このテンプレートでは、必要に応じて Claude Code Orchestra と takt を組み合わせて運用します。
-
-### 7.1 takt 実行ポイント
-
-- 仕様から実装まで一気に進める時:
+### 4.2 直接確認したい時の品質コマンド
 
 ```bash
-cargo make takt-full-cycle "実行したいタスク内容"
+cargo make fmt               # フォーマットを適用
+cargo make clippy            # 静的解析を実行
+cargo make test              # テストを実行
+cargo make ci                # 標準CIチェックを一括実行
+cargo make check-layers      # 層依存ルール違反を検査
+cargo make verify-arch-docs  # アーキテクチャ文書整合を検査
+cargo make verify-conductor  # plan.md 進捗記法を検査
+cargo make verify-latest-track  # 最新トラックの spec.md / plan.md 非空確認
+cargo make verify-orchestra  # フック・権限・エージェント設定を検査
 ```
 
-- 仕様から実装まで（レビューは別で実施）:
+### 4.3 `bacon` を使う場合
+
+- `bacon` は補助的な Terminal ツール
+- 通常の `/track:*` 導線には含めない
+- ローカルで継続的に確認したい時だけ使う
 
 ```bash
-cargo make takt-spec-to-impl "実行したいタスク内容"
+cargo make bacon       # 保存に追従して継続チェック
+cargo make bacon-test  # テスト寄りの継続チェック
 ```
 
-- 実装後レビューを集中的に回す時:
+## 5. Orchestra運用モード
 
-```bash
-cargo make takt-impl-review "レビュー対象/観点"
-```
+ユーザーは通常 `/track:*` を使えばよい。以下はその内部で使われる仕組みの整理。
 
-- 単機能のTDDサイクルを回す時:
+### 5.1 内部的な実行レイヤ
 
-```bash
-cargo make takt-tdd-cycle "対象関数やモジュール"
-```
+- `/track:plan`:
+  - 要件整理、コードベース理解、技術調査、設計、計画作成を行う
+- `/track:full-cycle`:
+  - 主に `takt full-cycle` を使う自律実行
+- `/track:implement`:
+  - 主に Agent Teams を使う対話型実装
+- `/track:review`:
+  - レビュー観点に応じて Agent Teams や品質チェックを使う
+- `/track:ci` / `/track:commit`:
+  - `cargo make ci` / `cargo make commit` を実行する
 
-- キュー運用（対話的にpiece選択して順次実行）:
-
-```bash
-cargo make takt-add "実行したいタスク内容"
-cargo make takt-run
-```
-
-### 7.2 委譲ルール（誰に何を任せるか）
+### 5.2 内部的な委譲ルール
 
 - Claude Code（メイン）:
   - ユーザー対話、タスク分解、最終統合、差分反映
@@ -156,47 +241,71 @@ cargo make takt-run
   - 難易度の高いRust実装、設計相談、コンパイルエラー解析
 - Gemini:
   - 最新バージョン調査、外部ライブラリ調査、広範囲分析
+- Agent Teams（サブエージェント）:
+  - 並列実装（`/track:implement`）・並列レビュー（`/track:review`）
+  - ユーザーが途中で判断を挟む対話型実装
 
-### 7.3 実務上の使い分け
+### 5.3 実務上の使い分け
 
-1. 仕様確定と受け入れ条件の明確化は Claude Code が主導
-2. 難所（所有権・ライフタイム・トレイト境界）は Codex に委譲
-3. 技術選定やバージョン更新判断は Gemini の調査結果を根拠化
-4. 最終的なファイル編集・整合確認・CI導線は Claude Code が完了させる
+1. まず `/track:*` で依頼する
+2. 実装をまとめて進めたい時は `/track:full-cycle`
+3. 実装途中でも判断を挟みたい時は `/track:implement`
+4. 技術調査や難実装は内部で Codex / Gemini に委譲される
+5. 最終的な整合確認とコミット導線は `/track:ci` と `/track:commit` で統一する
 
-## 8. bacon の位置づけ
-
-- `bacon` は `dev` ステージ（`app`）向け
-- 常駐開発時のログ確認は `cargo make up` + `cargo make logs` を標準とする
-- 必要なら単体で:
-
-```bash
-cargo make bacon
-cargo make bacon-test
-```
-
-## 9. アーキテクチャを変更したい場合
+## 6. アーキテクチャを変更したい場合
 
 1. `/architecture-customizer` で変更方針を決める
-2. Workspace構成・依存ルール・ドキュメントを同時に更新する
-3. `cargo make check-layers` と `cargo make verify-arch-docs` を通す
+2. Claude Code が Workspace構成・依存ルール・ドキュメントを同時に更新する
+3. Claude Code が内部で `cargo make check-layers` と `cargo make verify-arch-docs` を実行し、整合性を確認する
 
-## 10. 開発者がAIへ依頼する時のテンプレート
+## 7. AIへの依頼方法
 
-```text
-目的:
-制約:
-受け入れ条件:
-影響範囲:
-優先度:
-```
+通常は、`/track:*` コマンドを起点に依頼すればよい。
+自由文で依頼する場合も、最初から情報を完全に整理して渡す必要はない。
+Claude Code が必要に応じて次の観点を対話で確認し、要件を整理する。
 
-短い依頼でもよいですが、上記を埋めるとAIの提案精度が上がります。
+- 目的
+- 制約
+- 受け入れ条件
+- 影響範囲
+- 優先度
 
-## 11. 運用ルール（重要）
+基本的な呼び出し方:
 
-- 実装前に `conductor/tech-stack.md` の `TODO:` を解消する
-- 変更したら関連ドキュメントも同じターンで更新する
-- CI相当チェックが通っていない状態でコミットしない
-- takt 実行ログと conductor 更新の対応ルールは `TAKT_CONDUCTOR_TRACEABILITY.md` に従う
-- 補助文書は `docs/README.md` の区分に従って配置する
+- 新しい作業を始める: `/track:new <feature>`
+- 計画を作る: `/track:plan <feature>`
+- 自律的に実装を進める: `/track:full-cycle <task>`
+- 対話しながら実装する: `/track:implement`
+- レビューする: `/track:review`
+- 状況を確認する: `/track:status`
+
+依頼例:
+
+- `/track:new user-auth`
+- `/track:plan user-auth`
+- `/track:full-cycle "login endpoint with JWT validation"`
+- `/track:status`
+
+自由文の依頼例:
+
+- 「認証機能を追加したい。どの `/track:*` コマンドから始めるべきか教えて」
+- 「注文検索APIを改善したい。必要なら計画から進めて」
+- 「この設計で進めてよいか確認したい」
+
+分かる範囲だけ先に伝えればよく、不足情報は Claude Code が質問して補完する。
+
+## 8. 運用ルール（重要）
+
+1. 新しい作業は必ずトラックとして開始する。
+   `spec.md` と `plan.md` を持たない作業をそのまま実装しない。
+2. 実装前に `conductor/tech-stack.md` の `TODO:` を解消する。
+   技術選定が未確定のまま進めない。
+3. 進捗と設計を同時に更新する。
+   `plan.md` は `[ ]`, `[~]`, `[x] <7hex>` の記法に従い、方針変更時は関連ドキュメントも同じターンで更新する。
+4. 品質確認とコミットは `/track:*` 経由で行う。
+   コミット前は `/track:ci`、コミット時は `/track:commit <message>` を使う。
+5. `git add` / `git commit` や `*-local` タスクを直接使わない。
+   通常は Claude Code から実行し、必要な検証は内部の `cargo make` に委ねる。
+6. トラック更新と補助文書の整合を保つ。
+   takt 実行ログとの対応は `TAKT_CONDUCTOR_TRACEABILITY.md`、補助文書の配置は `docs/README.md` に従う。

@@ -54,15 +54,14 @@
 - [ ] `cargo make verify-arch-docs` passes
 - [ ] `cargo make verify-conductor` passes
 
-## conductor Commands
+## Track Commands
 
 ```bash
-/conductor:setup              # プロジェクト初期化（初回のみ）
-/conductor:newTrack <name>    # 新トラック開始 → spec.md 作成
-/conductor:implement          # 現在のトラックを実装
-/conductor:status             # 現在の進捗確認
-/conductor:revert             # 変更を元に戻す（git ベース）
-/conductor:review             # 現在の実装をレビュー
+/track:setup                  # プロジェクト初期化（初回のみ）
+/track:new <name>             # 新トラック開始 → spec.md / plan.md 作成
+/track:plan <feature>         # 計画作成
+/track:full-cycle <task>      # 自律実装フルサイクル
+/track:status                 # 現在の進捗確認
 ```
 
 ## plan.md Task States

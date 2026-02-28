@@ -68,7 +68,7 @@ apps/server          # composition root（api/usecase/infrastructure/domain を�
 - **時刻**: `chrono` (`features = ["serde"]`)
 - **シリアライゼーション**: `serde` + `serde_json`
 - **設定管理**: `TODO: config / dotenvy / なし`
-- **モック**: `mockall`
+- **モック**: `TODO: mockall / 手書きテストダブル / なし`
 
 ## 認証・セキュリティ
 

@@ -1,6 +1,6 @@
 # Product Overview
 
-> このファイルは `/conductor:setup` 時に設定します。
+> このファイルは `/track:setup` 時に設定します。
 > プロダクトの「真実の源泉」として使用します。
 
 ## Product Name

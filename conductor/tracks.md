@@ -1,11 +1,11 @@
 # Tracks
 
 > このファイルはすべてのトラックの進捗を管理します。
-> `/conductor:newTrack` で自動更新されます。
+> `/track:new` で自動更新されます。
 
 ## Active Tracks
 
-<!-- Tracks will be added here by /conductor:newTrack -->
+<!-- Tracks will be added here by /track:new -->
 
 ## Completed Tracks
 
@@ -13,4 +13,4 @@
 
 ---
 
-*Use `/conductor:newTrack <name>` to start a new feature or bugfix track.*
+*Use `/track:new <name>` to start a new feature or bugfix track.*

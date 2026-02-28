@@ -186,9 +186,7 @@ def main() -> None:
                 )
             }
         }
-        print(json.dumps(result), file=sys.stderr)
-    else:
-        print(f"[lint-on-save] OK: {rel_path} passed rustfmt + clippy")
+        print(json.dumps(result))
 
 
 if __name__ == "__main__":
