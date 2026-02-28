@@ -19,6 +19,11 @@
 - このテンプレートの正規コマンドは `/track:*`
 - 日常導線の正規セット: `/track:setup` / `/track:new` / `/track:plan` / `/track:full-cycle` / `/track:implement` / `/track:review` / `/track:ci` / `/track:commit` / `/track:status`
 
+用語:
+
+- `track`: `spec.md` / `plan.md` / 進捗を管理する文脈管理レイヤー
+- `takt`: 実装やレビューを進める実行ワークフロー
+
 ### 0.2 最初にやること（初回のみ）
 
 `[Terminal]`

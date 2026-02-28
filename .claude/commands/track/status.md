@@ -9,6 +9,7 @@ Execution rules:
 - If any track exists, identify the latest active track directory under `track/items/`.
 - Read the latest track's `spec.md` and `plan.md` (if present).
 - Summarize:
+  - current focus from `track/registry.md`
   - active tracks
   - latest track id/name
   - task state counts in `plan.md` (`[ ]`, `[~]`, `[x]`)

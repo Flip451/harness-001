@@ -1,16 +1,27 @@
-# Tracks
+# Track Registry
 
-> このファイルはすべてのトラックの進捗を管理します。
+> このファイルはすべてのトラックの一覧と現在地を管理します。
 > `/track:new` で自動更新されます。
+> `/track:status` はこのファイルを入口にして現在地を要約します。
+
+## Current Focus
+
+- Latest active track: `None yet`
+- Next recommended command: `/track:new <feature>`
+- Last updated: `YYYY-MM-DD`
 
 ## Active Tracks
 
-<!-- Tracks will be added here by /track:new -->
+| Track | Status | Next | Updated |
+|------|--------|------|---------|
+| _No active tracks yet_ | - | `/track:new <feature>` | - |
 
 ## Completed Tracks
 
-<!-- Tracks will be moved here upon completion -->
+| Track | Result | Updated |
+|------|--------|---------|
+| _No completed tracks yet_ | - | - |
 
 ---
 
-*Use `/track:new <name>` to start a new feature or bugfix track.*
+Use `/track:new <feature>` to start a new feature or bugfix track.
