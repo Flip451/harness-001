@@ -24,9 +24,28 @@ cargo make test         # cargo nextest でテスト
 cargo make ci           # compose内で fmt --check + clippy + test + deny
 cargo make check-layers     # レイヤー依存関係チェック（標準CIに含む）
 cargo make verify-arch-docs # ドキュメント乖離チェック（標準CIに含む）
-cargo make ci-arch      # ci のエイリアス（互換用）
+cargo make add <files>  # ファイルをステージング（git add の代替）
 cargo make commit       # ci チェック付きコミット
 ```
+
+### `-local` タスクについて
+
+`Makefile.toml` には `fmt-local`, `clippy-local`, `ci-local` などの `-local` サフィックス付きタスクがある。
+これらは **コンテナ内部から呼ばれる実装詳細** であり、ホストから直接呼び出してはならない。
+
+```
+# NG: ホストから直接呼ぶ
+cargo make fmt-local
+cargo make ci-local
+
+# OK: compose ラッパー経由で呼ぶ（内部で -local を呼ぶ）
+cargo make fmt
+cargo make ci
+```
+
+**理由**: `-local` タスクはホストの Rust ツールチェーンで実行されるため、
+コンテナ内の toolchain バージョンと一致しない可能性がある。
+再現性を保つため、常に compose ラッパー（非 `-local` タスク）を使うこと。
 
 ## Project Bootstrap (Version Research)
 

@@ -72,6 +72,23 @@ Error response from daemon: ...
 - sccache ボリュームが存在するか確認: `docker volume ls | grep sccache`
 - ボリューム削除で初期化: `docker volume rm <project>_sccache`
 
+#### 複数プロジェクト間でキャッシュを共有する（オプション）
+
+デフォルトでは sccache データは名前付きボリューム（`sccache_cache`）に保存されるため、
+プロジェクトごとにキャッシュが別れる。`SCCACHE_HOST_DIR` を指定するとホストディレクトリを
+マウントし、複数プロジェクト・複数コンテナ間でキャッシュを再利用できる。
+
+```bash
+# ~/.bashrc / ~/.zshrc などに追記して恒久設定にすることを推奨
+export SCCACHE_HOST_DIR="$HOME/.cache/sccache"
+
+# ディレクトリを作成してから compose を起動する
+mkdir -p "$SCCACHE_HOST_DIR"
+cargo make build-tools
+```
+
+設定後は `docker compose down -v` でボリュームを削除してもキャッシュが失われない。
+
 ### `cargo make ci` でテストが通らない
 
 1. ローカルでテストを確認: `cargo make test`

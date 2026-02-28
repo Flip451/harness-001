@@ -139,7 +139,7 @@ args = ["./scripts/verify_latest_track_files.sh"]
 
 [tasks.ci-local]
 description = "Run local CI checks"
-dependencies = ["fmt-check-local", "clippy-local", "test-local", "check-local", "deny-local", "machete-local", "check-layers-local", "verify-arch-docs-local", "verify-conductor-local", "verify-orchestra-local"]
+dependencies = ["fmt-check-local", "clippy-local", "test-local", "check-local", "deny-local", "machete-local", "check-layers-local", "verify-arch-docs-local", "verify-conductor-local", "verify-orchestra-local", "verify-latest-track-local"]
 
 # Compose wrappers
 [tasks.fmt]

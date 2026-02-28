@@ -195,6 +195,10 @@ cargo make add <files>  # ファイルをステージング（git add の代替�
 cargo make commit       # CI チェック付きコミット
 ```
 
+> **注意**: `fmt-local`, `clippy-local`, `ci-local` などの `-local` サフィックス付きタスクは
+> コンテナ内部用の実装詳細。ホストから直接呼び出してはならない。
+> 常に compose ラッパー（`cargo make fmt` / `cargo make ci` など）を使うこと。
+
 → 詳細: `conductor/tech-stack.md`, `.claude/rules/07-dev-environment.md`
 
 ---
