@@ -1,0 +1,45 @@
+{
+  "version": 1,
+  "usage_policy": {
+    "goal": "Keep useful long-form external guidance available with minimal context usage.",
+    "read_order": [
+      "Read this registry entry first.",
+      "Use summary, trigger keywords, and project usage notes to decide relevance.",
+      "Open the cached raw document only when the summary is insufficient."
+    ],
+    "copyright_notes": [
+      "Do not commit fetched raw documents into git.",
+      "Do not quote long passages in project documents or AI responses.",
+      "Prefer paraphrase plus source attribution.",
+      "Follow the source license terms recorded in each entry."
+    ]
+  },
+  "guides": [
+    {
+      "id": "fa-postgresql-guidelines",
+      "title": "Future Architect PostgreSQL Guidelines",
+      "source_url": "https://github.com/future-architect/arch-guidelines/blob/main/documents/forDB/postgresql_guidelines.md",
+      "raw_url": "https://raw.githubusercontent.com/future-architect/arch-guidelines/main/documents/forDB/postgresql_guidelines.md",
+      "license": "CC-BY-4.0",
+      "cache_path": ".cache/external-guides/fa-postgresql-guidelines.md",
+      "trigger_keywords": [
+        "postgres",
+        "postgresql",
+        "db schema",
+        "sql",
+        "index",
+        "migration",
+        "transaction"
+      ],
+      "summary": [
+        "Use as a deep reference for PostgreSQL schema design, SQL writing, indexing, migration, and operational conventions.",
+        "Consult when local rules are too shallow for DB naming, normalization, performance, locking, or DDL/DML review.",
+        "Treat this as an external reference, then translate the relevant points into project-specific guidance rather than copying the text."
+      ],
+      "project_usage": [
+        "Check this guide before finalizing persistent model or SQL conventions.",
+        "Prefer recording adopted conclusions in track/spec or design docs as project-local rules."
+      ]
+    }
+  ]
+}

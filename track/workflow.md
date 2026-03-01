@@ -11,6 +11,7 @@
 7. **No Panics in Production**: `unwrap()` は本番コードでは使用しない
 8. **Rust Edition 2024**: 新規コードは Rust Edition 2024 前提で作成する
 9. **Layer 強制**: workspace の層依存ルールを常に維持する
+10. **外部長文ガイドの節約参照**: 深い外部指針が必要な時は `docs/external-guides.json` と `docs/EXTERNAL_GUIDES.md` を先に確認し、必要時だけ原文キャッシュを読む
 
 ## Task Workflow
 
@@ -32,7 +33,7 @@
 
 ### Project Bootstrap Process (初回または技術選定変更時)
 
-1. `/track:setup` でトラック運用文書を確認する
+1. `/track:setup` で `python3` 前提とトラック運用文書を確認する
 2. `/track:plan <feature>` で version baseline と技術選定を確定する
 3. `track/tech-stack.md` の `TODO:` を解消する
 4. 反映内容をユーザーに確認し、合意後に実装フェーズへ進む

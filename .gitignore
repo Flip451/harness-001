@@ -25,9 +25,12 @@ Thumbs.db
 .idea/
 .vscode/
 
-# --- Python cache (for local hook execution) ---
+# --- Legacy local cache ---
 __pycache__/
 *.pyc
 
 # --- Temp / local scratch ---
 tmp/
+
+# --- Local cached external reference guides (not version-controlled) ---
+.cache/external-guides/

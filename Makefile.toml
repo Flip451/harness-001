@@ -7,325 +7,345 @@ DOCKER_BUILDKIT = "1"
 COMPOSE_DOCKER_CLI_BUILD = "1"
 
 [tasks.help]
-description = "Show available tasks"
+description = "Show available tasks with category labels: [wrapper] [fast] [gate] [internal]"
 command = "cargo"
 args = ["make", "--list-all-steps"]
 
+[tasks.guides-list]
+description = "[wrapper] List external long-form guide registry entries"
+command = "python3"
+args = ["scripts/external_guides.py", "list"]
+
+[tasks.guides-fetch]
+description = "[wrapper] Fetch external long-form guides into local cache (not git-managed)"
+command = "python3"
+args = ["scripts/external_guides.py", "fetch", "${@}"]
+
+[tasks.guides-usage]
+description = "[wrapper] Show minimal-context usage policy for external guides"
+command = "python3"
+args = ["scripts/external_guides.py", "usage"]
+
+[tasks.guides-setup]
+description = "[wrapper] Show the recommended setup flow for external long-form guides"
+command = "python3"
+args = ["scripts/external_guides.py", "setup"]
+
 [tasks.takt-add]
-description = "Add a task to takt queue (piece selected interactively)"
+description = "[wrapper] Add a task to takt queue (piece selected interactively)"
 env = { TAKT_SESSION = "1" }
 command = "takt"
 args = ["add", "${@}"]
 
 [tasks.takt-run]
-description = "Run pending tasks from .takt/tasks.yaml"
+description = "[wrapper] Run pending tasks from .takt/tasks.yaml"
 env = { TAKT_SESSION = "1" }
 command = "takt"
 args = ["run"]
 
 [tasks.takt-full-cycle]
-description = "Run full-cycle piece directly with guardrails"
+description = "[wrapper] Run full-cycle piece directly with guardrails"
 env = { TAKT_SESSION = "1" }
 command = "takt"
 args = ["--piece", "full-cycle", "--task", "${@}", "--skip-git", "--pipeline"]
 
 [tasks.takt-spec-to-impl]
-description = "Run spec-to-impl piece directly with guardrails"
+description = "[wrapper] Run spec-to-impl piece directly with guardrails"
 env = { TAKT_SESSION = "1" }
 command = "takt"
 args = ["--piece", "spec-to-impl", "--task", "${@}", "--skip-git", "--pipeline"]
 
 [tasks.takt-impl-review]
-description = "Run impl-review piece directly with guardrails"
+description = "[wrapper] Run impl-review piece directly with guardrails"
 env = { TAKT_SESSION = "1" }
 command = "takt"
 args = ["--piece", "impl-review", "--task", "${@}", "--skip-git", "--pipeline"]
 
 [tasks.takt-tdd-cycle]
-description = "Run tdd-cycle piece directly with guardrails"
+description = "[wrapper] Run tdd-cycle piece directly with guardrails"
 env = { TAKT_SESSION = "1" }
 command = "takt"
 args = ["--piece", "tdd-cycle", "--task", "${@}", "--skip-git", "--pipeline"]
 
 [tasks.build-tools]
-description = "Build tools image"
+description = "[wrapper] Build tools image"
 command = "docker"
 args = ["compose", "build", "tools"]
 
 [tasks.build-dev]
-description = "Build app image for compose.dev overlay"
+description = "[wrapper] Build app image for compose.dev overlay"
 command = "docker"
 args = ["compose", "-f", "compose.yml", "-f", "compose.dev.yml", "build", "app"]
 
 [tasks.up]
-description = "Start app with compose.dev overlay (default)"
+description = "[wrapper] Start app with compose.dev overlay (default)"
 command = "docker"
 args = ["compose", "-f", "compose.yml", "-f", "compose.dev.yml", "up", "-d", "app"]
 
 [tasks.down]
-description = "Stop compose stack with compose.dev overlay (default)"
+description = "[wrapper] Stop compose stack with compose.dev overlay (default)"
 command = "docker"
 args = ["compose", "-f", "compose.yml", "-f", "compose.dev.yml", "down"]
 
 [tasks.logs]
-description = "Show app logs with compose.dev overlay (default)"
+description = "[wrapper] Show app logs with compose.dev overlay (default)"
 command = "docker"
 args = ["compose", "-f", "compose.yml", "-f", "compose.dev.yml", "logs", "-f", "app"]
 
 [tasks.ps]
-description = "Show compose services with compose.dev overlay (default)"
+description = "[wrapper] Show compose services with compose.dev overlay (default)"
 command = "docker"
 args = ["compose", "-f", "compose.yml", "-f", "compose.dev.yml", "ps"]
 
 [tasks.shell]
-description = "Open shell in tools container"
+description = "[wrapper] Open shell in tools container"
 command = "docker"
 args = ["compose", "run", "--rm", "tools", "bash"]
 
 [tasks.tools-up]
-description = "Start resident tools-daemon container for fast lint-on-save feedback"
+description = "[fast] Start resident tools-daemon container for exec-based feedback"
 command = "docker"
 args = ["compose", "up", "-d", "tools-daemon"]
 
 [tasks.tools-down]
-description = "Stop resident tools-daemon container"
+description = "[fast] Stop resident tools-daemon container"
 command = "docker"
 args = ["compose", "stop", "tools-daemon"]
 
 # Daemon-exec wrappers (fast TDD loop — requires tools-daemon running: cargo make tools-up)
 [tasks.fmt-exec]
-description = "Run fmt via tools-daemon exec (fast, requires tools-up)"
+description = "[fast] Run fmt via tools-daemon exec (requires tools-up)"
 command = "docker"
 args = ["compose", "exec", "-T", "tools-daemon", "cargo", "make", "fmt-local"]
 
 [tasks.clippy-exec]
-description = "Run clippy via tools-daemon exec (fast, requires tools-up)"
+description = "[fast] Run clippy via tools-daemon exec (requires tools-up)"
 command = "docker"
 args = ["compose", "exec", "-T", "tools-daemon", "cargo", "make", "clippy-local"]
 
 [tasks.test-exec]
-description = "Run all tests via tools-daemon exec (fast, requires tools-up)"
+description = "[fast] Run all tests via tools-daemon exec (requires tools-up)"
 command = "docker"
 args = ["compose", "exec", "-T", "tools-daemon", "cargo", "make", "test-local"]
 
 [tasks.test-one-exec]
-description = "Run a single nextest test via tools-daemon exec (fast, requires tools-up)"
+description = "[fast] Run a single nextest test via tools-daemon exec (requires tools-up)"
 command = "docker"
 args = ["compose", "exec", "-T", "tools-daemon", "cargo", "nextest", "run", "${@}"]
 
 [tasks.check-exec]
-description = "Run cargo check via tools-daemon exec (fast, requires tools-up)"
+description = "[fast] Run cargo check via tools-daemon exec (requires tools-up)"
 command = "docker"
 args = ["compose", "exec", "-T", "tools-daemon", "cargo", "make", "check-local"]
 
 [tasks.machete-exec]
-description = "Run cargo-machete via tools-daemon exec (fast, requires tools-up)"
+description = "[fast] Run cargo-machete via tools-daemon exec (requires tools-up)"
 command = "docker"
 args = ["compose", "exec", "-T", "tools-daemon", "cargo", "make", "machete-local"]
 
 [tasks.deny-exec]
-description = "Run cargo-deny via tools-daemon exec (fast, requires tools-up)"
+description = "[fast] Run cargo-deny via tools-daemon exec (requires tools-up)"
 command = "docker"
 args = ["compose", "exec", "-T", "tools-daemon", "cargo", "make", "deny-local"]
 
 [tasks.llvm-cov-exec]
-description = "Generate HTML coverage via tools-daemon exec (fast, requires tools-up)"
+description = "[fast] Generate HTML coverage via tools-daemon exec (requires tools-up)"
 command = "docker"
 args = ["compose", "exec", "-T", "tools-daemon", "cargo", "make", "llvm-cov-local"]
 
 # Local quality tasks (executed inside container by default)
 [tasks.fmt-local]
-description = "Format all Rust code"
+description = "[internal] Format all Rust code"
 command = "cargo"
 args = ["fmt", "--all"]
 
 [tasks.fmt-check-local]
-description = "Check formatting"
+description = "[internal] Check formatting"
 command = "cargo"
 args = ["fmt", "--all", "--", "--check"]
 
 [tasks.clippy-local]
-description = "Run clippy with warnings denied"
+description = "[internal] Run clippy with warnings denied"
 command = "cargo"
 args = ["clippy", "--all-targets", "--all-features", "--", "-D", "warnings"]
 
 [tasks.test-local]
-description = "Run tests with nextest"
+description = "[internal] Run tests with nextest"
 command = "cargo"
 args = ["nextest", "run", "--all-targets", "--all-features", "--no-tests=warn"]
 
 [tasks.test-doc-local]
-description = "Run documentation tests"
+description = "[internal] Run documentation tests"
 command = "cargo"
 args = ["test", "--doc", "--all-features"]
 
 [tasks.test-nocapture-local]
-description = "Run tests with stdout/stderr shown"
+description = "[internal] Run tests with stdout/stderr shown"
 command = "cargo"
 args = ["test", "--all-features", "--", "--nocapture"]
 
 [tasks.check-local]
-description = "Run cargo check"
+description = "[internal] Run cargo check"
 command = "cargo"
 args = ["check", "--all-targets", "--all-features"]
 
 [tasks.deny-local]
-description = "Run dependency policy checks"
+description = "[internal] Run dependency policy checks"
 command = "cargo"
 args = ["deny", "check", "-D", "warnings"]
 
 [tasks.machete-local]
-description = "Find unused dependencies"
+description = "[internal] Find unused dependencies"
 command = "cargo"
 args = ["machete"]
 
 [tasks.clippy-tests-local]
-description = "Run clippy for test targets"
+description = "[internal] Run clippy for test targets"
 command = "cargo"
 args = ["clippy", "--tests", "--all-features", "--", "-D", "warnings"]
 
 [tasks.llvm-cov-local]
-description = "Generate HTML coverage report"
+description = "[internal] Generate HTML coverage report"
 command = "cargo"
 args = ["llvm-cov", "--html", "--all-features"]
 
 [tasks.check-layers-local]
-description = "Check architectural layer dependencies"
+description = "[internal] Check architectural layer dependencies"
 command = "bash"
 args = ["./scripts/check_layers.sh"]
 
 [tasks.verify-arch-docs-local]
-description = "Verify workspace architecture docs are in sync"
+description = "[internal] Verify workspace architecture docs are in sync"
 command = "bash"
 args = ["./scripts/verify_architecture_docs.sh"]
 
 [tasks.verify-plan-progress-local]
-description = "Verify track plan status consistency"
+description = "[internal] Verify track plan status consistency"
 command = "bash"
 args = ["./scripts/verify_plan_progress.sh"]
 
 [tasks.verify-orchestra-local]
-description = "Verify orchestra hooks, delegation, and agent definitions"
+description = "[internal] Verify orchestra hooks, delegation, and agent definitions"
 command = "bash"
 args = ["./scripts/verify_orchestra_guardrails.sh"]
 
 [tasks.verify-latest-track-local]
-description = "Verify latest track has spec.md and plan.md"
+description = "[internal] Verify latest track has spec.md and plan.md"
 command = "bash"
 args = ["./scripts/verify_latest_track_files.sh"]
 
 [tasks.ci-local]
-description = "Run local CI checks"
+description = "[internal] Run local CI checks"
 dependencies = ["fmt-check-local", "clippy-local", "test-local", "check-local", "deny-local", "machete-local", "check-layers-local", "verify-arch-docs-local", "verify-plan-progress-local", "verify-orchestra-local", "verify-latest-track-local"]
 
 # Compose wrappers
 [tasks.fmt]
-description = "Format all Rust code (docker compose)"
+description = "[wrapper] Format all Rust code (docker compose)"
 command = "docker"
 args = ["compose", "run", "--rm", "tools", "cargo", "make", "fmt-local"]
 
 [tasks.fmt-check]
-description = "Check formatting (docker compose)"
+description = "[gate] Check formatting (docker compose)"
 command = "docker"
 args = ["compose", "run", "--rm", "tools", "cargo", "make", "fmt-check-local"]
 
 [tasks.clippy]
-description = "Run clippy (docker compose)"
+description = "[gate] Run clippy (docker compose)"
 command = "docker"
 args = ["compose", "run", "--rm", "tools", "cargo", "make", "clippy-local"]
 
 [tasks.test]
-description = "Run tests (docker compose)"
+description = "[gate] Run tests (docker compose)"
 command = "docker"
 args = ["compose", "run", "--rm", "tools", "cargo", "make", "test-local"]
 
 [tasks.test-doc]
-description = "Run documentation tests (docker compose)"
+description = "[wrapper] Run documentation tests (docker compose)"
 command = "docker"
 args = ["compose", "run", "--rm", "tools", "cargo", "make", "test-doc-local"]
 
 [tasks.test-nocapture]
-description = "Run tests with stdout/stderr shown (docker compose)"
+description = "[wrapper] Run tests with stdout/stderr shown (docker compose)"
 command = "docker"
 args = ["compose", "run", "--rm", "tools", "cargo", "make", "test-nocapture-local"]
 
 [tasks.bacon]
-description = "Run bacon watcher (compose.dev overlay app service)"
+description = "[wrapper] Run bacon watcher (compose.dev overlay app service)"
 command = "docker"
 args = ["compose", "-f", "compose.yml", "-f", "compose.dev.yml", "run", "--rm", "app", "bacon"]
 
 [tasks.bacon-test]
-description = "Run bacon test job once (compose.dev overlay app service)"
+description = "[wrapper] Run bacon test job once (compose.dev overlay app service)"
 command = "docker"
 args = ["compose", "-f", "compose.yml", "-f", "compose.dev.yml", "run", "--rm", "app", "bacon", "test", "--headless"]
 
 [tasks.check]
-description = "Run cargo check (docker compose)"
+description = "[gate] Run cargo check (docker compose)"
 command = "docker"
 args = ["compose", "run", "--rm", "tools", "cargo", "make", "check-local"]
 
 [tasks.deny]
-description = "Run cargo-deny (docker compose)"
+description = "[gate] Run cargo-deny (docker compose)"
 command = "docker"
 args = ["compose", "run", "--rm", "tools", "cargo", "make", "deny-local"]
 
 [tasks.machete]
-description = "Run cargo-machete (docker compose)"
+description = "[gate] Run cargo-machete (docker compose)"
 command = "docker"
 args = ["compose", "run", "--rm", "tools", "cargo", "make", "machete-local"]
 
 [tasks.clippy-tests]
-description = "Run clippy for test targets (docker compose)"
+description = "[wrapper] Run clippy for test targets (docker compose)"
 command = "docker"
 args = ["compose", "run", "--rm", "tools", "cargo", "make", "clippy-tests-local"]
 
 [tasks.llvm-cov]
-description = "Generate HTML coverage report (docker compose)"
+description = "[wrapper] Generate HTML coverage report (docker compose)"
 command = "docker"
 args = ["compose", "run", "--rm", "tools", "cargo", "make", "llvm-cov-local"]
 
 [tasks.check-layers]
-description = "Check layer dependencies (docker compose)"
+description = "[gate] Check layer dependencies (docker compose)"
 command = "docker"
 args = ["compose", "run", "--rm", "tools", "cargo", "make", "check-layers-local"]
 
 [tasks.verify-arch-docs]
-description = "Verify workspace architecture docs sync (docker compose)"
+description = "[gate] Verify workspace architecture docs sync (docker compose)"
 command = "docker"
 args = ["compose", "run", "--rm", "tools", "cargo", "make", "verify-arch-docs-local"]
 
 [tasks.verify-plan-progress]
-description = "Verify track plan status consistency (docker compose)"
+description = "[gate] Verify track plan status consistency (docker compose)"
 command = "docker"
 args = ["compose", "run", "--rm", "tools", "cargo", "make", "verify-plan-progress-local"]
 
 [tasks.verify-orchestra]
-description = "Verify orchestra hooks and agent definitions (docker compose)"
+description = "[gate] Verify orchestra hooks and agent definitions (docker compose)"
 command = "docker"
 args = ["compose", "run", "--rm", "tools", "cargo", "make", "verify-orchestra-local"]
 
 [tasks.verify-latest-track]
-description = "Verify latest track files on host"
+description = "[gate] Verify latest track files on host"
 command = "cargo"
 args = ["make", "verify-latest-track-local"]
 
 [tasks.ci]
-description = "Run CI checks (docker compose)"
+description = "[gate] Run CI checks (docker compose)"
 command = "docker"
 args = ["compose", "run", "--rm", "tools", "cargo", "make", "ci-local"]
 
 [tasks.add]
-description = "Stage files for commit (use instead of git add)"
+description = "[wrapper] Stage files for commit (use instead of git add)"
 command = "git"
 args = ["add", "${@}"]
 
 [tasks.commit]
-description = "Run CI then commit"
-dependencies = ["ci", "verify-latest-track"]
+description = "[gate] Run CI then commit"
+dependencies = ["ci"]
 command = "git"
 args = ["commit", "-m", "${@}"]
 
 [tasks.clean]
-description = "Remove compose resources"
+description = "[wrapper] Remove compose resources"
 command = "docker"
 args = ["compose", "down", "--volumes", "--remove-orphans"]

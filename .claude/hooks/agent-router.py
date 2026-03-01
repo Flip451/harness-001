@@ -3,11 +3,11 @@
 UserPromptSubmit hook: Route to appropriate agent based on user intent.
 
 Routing rules (Rust project):
-- Multimodal files (PDF/video/audio/image) → Gemini CLI (HIGHEST PRIORITY)
-- Codebase understanding / large analysis   → Gemini CLI (1M context)
-- External research / crate survey          → Gemini CLI (Google Search)
-- Planning, design, complex Rust code       → Codex CLI
-- takt / track related                  → suggest appropriate workflow tool
+- Multimodal files (PDF/video/audio/image) -> Gemini CLI (HIGHEST PRIORITY)
+- Codebase understanding / large analysis  -> Gemini CLI (1M context)
+- External research / crate survey         -> Gemini CLI (Google Search)
+- Planning, design, complex Rust code      -> Codex CLI
+- takt / track related                     -> suggest appropriate workflow tool
 """
 
 import json
@@ -22,9 +22,9 @@ MULTIMODAL_EXTENSIONS = [
 ]
 
 MULTIMODAL_PATTERN = re.compile(
-    r'[\w./\\~-]+\.(?:' +
-    '|'.join(ext.lstrip('.') for ext in MULTIMODAL_EXTENSIONS) +
-    r')(?:\s|$|["\']|,)',
+    r'[\w./\\~-]+\.(?:'
+    + "|".join(ext.lstrip(".") for ext in MULTIMODAL_EXTENSIONS)
+    + r')(?:\s|$|["\']|,)',
     re.IGNORECASE,
 )
 
@@ -121,7 +121,7 @@ def detect_agent(prompt: str) -> tuple[str | None, str, bool]:
     return None, "", False
 
 
-def main():
+def main() -> None:
     try:
         data = json.load(sys.stdin)
         prompt = data.get("prompt", "")
@@ -139,7 +139,7 @@ def main():
                         f"[Multimodal File Detected] Found '{trigger}' in prompt. "
                         "**MUST** use Gemini CLI to process this file. "
                         f'`gemini -p "Extract: {{what to extract}}" < {trigger} 2>/dev/null`'
-                    )
+                    ),
                 }
             }
             print(json.dumps(output))
@@ -149,12 +149,12 @@ def main():
                 "hookSpecificOutput": {
                     "hookEventName": "UserPromptSubmit",
                     "additionalContext": (
-                        f"[Agent Routing] Detected '{trigger}' — this Rust task may benefit from "
+                        f"[Agent Routing] Detected '{trigger}' -- this Rust task may benefit from "
                         "Codex CLI for planning, design, ownership/lifetime analysis, or complex implementation. "
                         "Consider: `codex exec --model gpt-5.3-codex --sandbox read-only --full-auto "
                         '"{task description}"` for architecture decisions, planning, debugging, '
                         "or complex Rust analysis."
-                    )
+                    ),
                 }
             }
             print(json.dumps(output))
@@ -164,12 +164,12 @@ def main():
                 "hookSpecificOutput": {
                     "hookEventName": "UserPromptSubmit",
                     "additionalContext": (
-                        f"[Gemini Research] Detected '{trigger}' — use Gemini CLI (1M context) "
+                        f"[Gemini Research] Detected '{trigger}' -- use Gemini CLI (1M context) "
                         "for this task. For Rust crate research: "
                         '`gemini -p "Research Rust crate: {{name}}. Latest version, features, '
                         'idiomatic usage, known issues, alternatives" 2>/dev/null` '
                         "Save results to .claude/docs/research/."
-                    )
+                    ),
                 }
             }
             print(json.dumps(output))
@@ -179,25 +179,25 @@ def main():
                 "hookSpecificOutput": {
                     "hookEventName": "UserPromptSubmit",
                     "additionalContext": (
-                        f"[Workflow Hint] Detected '{trigger}' — consider using the appropriate tool: "
-                        "For new feature spec: `/track:new <name>` → creates track/items/<id>/spec.md. "
+                        f"[Workflow Hint] Detected '{trigger}' -- consider using the appropriate tool: "
+                        "For new feature spec: `/track:new <name>` -> creates track/items/<id>/spec.md. "
                         "For planning in Claude Code: `/track:plan <feature>`. "
                         "For autonomous full cycle in Claude Code: `/track:full-cycle <task>`. "
                         "For interactive parallel implementation/review: `/track:implement` / `/track:review`. "
                         "For validation and commit: `/track:ci` / `/track:commit <message>`. "
-                        "For automated workflow: `cargo make takt-full-cycle \"<task>\"` / "
-                        "`cargo make takt-spec-to-impl \"<task>\"` / "
-                        "`cargo make takt-impl-review \"<task>\"` / "
-                        "`cargo make takt-tdd-cycle \"<task>\"`."
-                    )
+                        'For automated workflow: `cargo make takt-full-cycle "<task>"` / '
+                        '`cargo make takt-spec-to-impl "<task>"` / '
+                        '`cargo make takt-impl-review "<task>"` / '
+                        '`cargo make takt-tdd-cycle "<task>"`.'
+                    ),
                 }
             }
             print(json.dumps(output))
 
         sys.exit(0)
 
-    except Exception as e:
-        print(f"Hook error: {e}", file=sys.stderr)
+    except Exception as err:
+        print(f"Hook error: {err}", file=sys.stderr)
         sys.exit(0)
 
 

@@ -108,7 +108,7 @@ flowchart TD
 
 | コマンド | 役割 | いつ使うか |
 | ------- | ---- | --------- |
-| `/track:setup` | 初期確認 | テンプレート利用開始時 |
+| `/track:setup` | 初期確認と前提ツール確認 | テンプレート利用開始時 |
 | `/track:new <feature>` | spec の器を作る | 新機能・新作業を始める時 |
 | `/track:plan <feature>` | 調査・設計・plan 作成 | 実装前に計画を固める時 |
 | `/track:full-cycle <task>` | 自律実装 | 承認後にまとめて進めたい時 |
@@ -143,7 +143,7 @@ flowchart TD
 基本的には次の順で進める。
 
 1. `[Claude Code]` `/track:setup`（初回のみ）
-   - テンプレート初期状態と主要ドキュメントを確認する
+   - `python3` が使えることを確認し、テンプレート初期状態と主要ドキュメントを確認する
 2. `[Claude Code]` `/track:new <feature>`
    - 新しいトラックを作り、`spec.md` / `plan.md` の器を準備する
 3. `[Claude Code]` `/track:plan <feature>`
@@ -240,6 +240,35 @@ cargo make verify-orchestra  # フック・権限・エージェント設定を�
 cargo make bacon       # 保存に追従して継続チェック
 cargo make bacon-test  # テスト寄りの継続チェック
 ```
+
+### 4.4 外部の長文ガイドを導入する場合
+
+著作権とコンテキスト消費の両方に配慮するため、外部ガイドは git に本文を含めず、
+索引だけを管理し、必要な本文だけをローカルキャッシュへ取得する。
+
+運用方針の参照先:
+
+- `docs/EXTERNAL_GUIDES.md`
+- `docs/external-guides.json`
+
+```bash
+cargo make guides-setup                 # 導入フローを表示
+cargo make guides-list                  # 利用可能な外部ガイドを一覧表示
+cargo make guides-usage                 # 最小コンテキスト参照ルールを表示
+cargo make guides-fetch <guide-id>      # 必要なガイドだけローカルに取得
+```
+
+運用ルール:
+
+- まず `guides-list` の要約とトリガー語だけを見る
+- 要約で足りない時だけローカルキャッシュ済み本文を読む
+- 原文は `.cache/external-guides/` に保存され、git 管理しない
+- プロジェクト固有の判断は原文を転載せず、`track/` や設計文書に要約して残す
+
+実装・設計フローへの反映:
+
+- DB やセキュリティなどの深い設計判断が必要な時は、まず外部ガイド索引を確認する
+- 採用した判断は `track/tech-stack.md`、`spec.md`、`plan.md`、`.claude/docs/DESIGN.md` のいずれかへ反映する
 
 ## 5. Orchestra運用モード
 

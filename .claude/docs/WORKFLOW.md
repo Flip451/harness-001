@@ -9,7 +9,7 @@
 
 ```
 1. 仕様作成 (track workflow)
-   └── /track:setup                         # 初回のみ（track/ を読み込む）
+   └── /track:setup                         # 初回のみ（track/ と Python hook 前提を確認）
    └── /track:new <feature-name>            # track/items/<id>/spec.md を作成・記述
 
 2. 計画フェーズ (Claude Code Orchestra)
@@ -35,6 +35,11 @@ Version Baseline（Phase 1）で必ず行うこと:
    ├── cargo make takt-spec-to-impl "<task>" # 仕様→実装のみ
    ├── /track:implement       # Agent Teams による並列実装
    └── 手動実装（TDDサイクル）
+
+補足:
+- DB / セキュリティ / インフラ規約のような長文外部ガイドが必要な場合は
+  `docs/external-guides.json` と `docs/EXTERNAL_GUIDES.md` を先に確認し、
+  必要なときだけ `.cache/external-guides/` の本文を読む
 
 4. レビューフェーズ（選択肢）
    ├── cargo make takt-impl-review "<task>"  # 自動レビューワークフロー
@@ -120,7 +125,7 @@ cargo make verify-arch-docs    # ドキュメント整合チェック
 ## Track コマンド
 
 ```bash
-/track:setup                  # プロジェクト初期化（track/ を読み込む）
+/track:setup                  # プロジェクト初期化（track/ と Python hook 前提を確認）
 /track:new <name>             # 新トラック開始 → spec の器を作成
 /track:plan <feature>         # 調査・設計・plan 作成
 /track:full-cycle <task>      # 自律実装フルサイクル

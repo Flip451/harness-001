@@ -3,7 +3,6 @@
 Hook: Log Codex/Gemini CLI tool invocations to .claude/logs/cli-tools.jsonl.
 
 Disabled by default. Enable only when `CLAUDE_LOG_CLI_TOOLS=1`.
-When enabled, stores metadata only (no prompt/response content).
 """
 
 import json
@@ -11,7 +10,7 @@ import os
 import sys
 from datetime import datetime, timezone
 
-MAX_LOG_SIZE = 10 * 1024 * 1024  # 10MB
+MAX_LOG_SIZE = 10 * 1024 * 1024
 
 
 def is_enabled() -> bool:
@@ -26,48 +25,44 @@ def get_log_path() -> str:
 
 
 def is_cli_tool_command(command: str) -> bool:
-    command_lower = command.lower()
-    return "codex " in command_lower or "gemini " in command_lower
+    lowered = command.lower()
+    return "codex " in lowered or "gemini " in lowered
 
 
-def main():
+def main() -> None:
     try:
         if not is_enabled():
             sys.exit(0)
 
         data = json.load(sys.stdin)
-        tool_name = data.get("tool_name", "")
-
-        if tool_name != "Bash":
+        if data.get("tool_name", "") != "Bash":
             sys.exit(0)
 
-        tool_input = data.get("tool_input", {})
-        command = tool_input.get("command", "")
-
+        command = data.get("tool_input", {}).get("command", "")
         if not is_cli_tool_command(command):
             sys.exit(0)
 
         log_path = get_log_path()
-
-        # Rotate log if too large
         if os.path.exists(log_path) and os.path.getsize(log_path) > MAX_LOG_SIZE:
-            backup = log_path + ".bak"
-            os.replace(log_path, backup)
+            os.replace(log_path, log_path + ".bak")
 
-        log_entry = {
-            "timestamp": datetime.now(timezone.utc).isoformat(),
-            "tool": tool_name,
-            "command": "[REDACTED]",
-            "output_preview": "[REDACTED]",
-        }
-
-        with open(log_path, "a") as f:
-            f.write(json.dumps(log_entry, ensure_ascii=False) + "\n")
-
+        with open(log_path, "a", encoding="utf-8") as handle:
+            handle.write(
+                json.dumps(
+                    {
+                        "timestamp": datetime.now(timezone.utc).isoformat(),
+                        "tool": "Bash",
+                        "command": "[REDACTED]",
+                        "output_preview": "[REDACTED]",
+                    },
+                    ensure_ascii=False,
+                )
+                + "\n"
+            )
         sys.exit(0)
 
-    except Exception as e:
-        print(f"Hook error: {e}", file=sys.stderr)
+    except Exception as err:
+        print(f"Hook error: {err}", file=sys.stderr)
         sys.exit(0)
 
 

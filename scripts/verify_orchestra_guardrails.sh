@@ -24,7 +24,7 @@ if [ ! -f "$SETTINGS" ]; then
   exit 1
 fi
 
-# Hook connections that were previously advisory-only.
+# Hook connections that are executed via local Python scripts.
 require_line "$SETTINGS" '.claude/hooks/agent-router.py' 'agent-router hook'
 require_line "$SETTINGS" '.claude/hooks/check-codex-before-write.py' 'codex-before-write hook'
 require_line "$SETTINGS" '.claude/hooks/suggest-gemini-research.py' 'gemini-research hook'
@@ -63,7 +63,7 @@ if [ ! -f "$BLOCK_HOOK" ]; then
   FAILED=1
 else
   if ! rg -q 'sys\.exit\(2\)' "$BLOCK_HOOK"; then
-    echo "[ERROR] $BLOCK_HOOK does not use sys.exit(2) — hard block not enforced"
+    echo "[ERROR] $BLOCK_HOOK does not use sys.exit(2) - hard block not enforced"
     FAILED=1
   else
     echo "[OK] $BLOCK_HOOK: hard block via sys.exit(2) confirmed"

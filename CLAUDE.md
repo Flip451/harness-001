@@ -31,6 +31,8 @@ Read these first before planning or implementation:
 - `TAKT_TRACK_TRACEABILITY.md`
 - `.claude/docs/DESIGN.md`
 - `.claude/rules/`
+- `docs/EXTERNAL_GUIDES.md`
+- `docs/external-guides.json`
 
 Operational split:
 
@@ -38,6 +40,8 @@ Operational split:
 - `CLAUDE.md`: maintainer/reference guide
 - `track/workflow.md`: day-to-day workflow rules
 - `TAKT_TRACK_TRACEABILITY.md`: `plan.md` state transitions and registry update rules
+- `docs/external-guides.json`: registry for long-form external guides cached outside git
+- `docs/EXTERNAL_GUIDES.md`: operating policy for external long-form guides
 
 ## 3. Canonical User Interface
 
@@ -58,7 +62,7 @@ Do not prefer older aliases or direct internal names in user-facing guidance.
 
 Meaning:
 
-- `/track:setup`: initialize the project foundation (one-time)
+- `/track:setup`: initialize the project foundation and verify local prerequisites such as `python3` (one-time)
 - `/track:new`: create the spec container for a new track
 - `/track:plan`: research, design, tech-stack confirmation, and `plan.md` creation
 - `/track:full-cycle`: delegate implementation to takt autonomously (no interaction)
@@ -105,7 +109,7 @@ If unsure:
 
 Normal flow:
 
-1. `/track:setup` (initial only)
+1. `/track:setup` (initial only, also verifies local prerequisites such as `python3`)
 2. `/track:new <feature>`
 3. `/track:plan <feature>`
 4. implementation — user's choice:
@@ -141,6 +145,7 @@ Always consider:
   - `scripts/verify_*.sh`
   - `.claude/settings.json`
   - `.claude/hooks/`
+  - `scripts/external_guides.py`
 - takt definitions:
   - `.takt/config.yaml`
   - `.takt/pieces/`
@@ -178,6 +183,7 @@ track/
 - Do not tell users to run `*-local` tasks directly
 - Keep `tools-daemon` running during `cargo make takt-*`; `lint-on-save` is suppressed in takt sessions via `TAKT_SESSION=1`
 - Prefer `*-exec` tasks for fast iterative checks when `tools-daemon` is already running
+- For external long-form references, read `docs/external-guides.json` first and open cached raw guides only when the registry summary is insufficient
 - Keep `track/tech-stack.md` free of blocking `TODO:` before implementation
 - Keep `track/registry.md`, `spec.md`, and `plan.md` synchronized
 - Keep `cargo make ci`, `cargo make deny`, and `cargo make verify-*` as reproducible final gates (`run --rm`)

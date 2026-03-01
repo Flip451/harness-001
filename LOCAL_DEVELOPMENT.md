@@ -34,6 +34,7 @@ cargo make down
 
 `up/down/logs/ps` use the dev overlay by default.
 `tools` is intended to be ephemeral and is used via `docker compose run --rm ...` wrapper tasks (`fmt`, `clippy`, `test`, `ci`, etc.).
+Claude hooks と `guides-*` タスクはホストの `python3` を使う。
 
 ### lint-on-save を有効にする（オプション）
 
@@ -65,8 +66,13 @@ cargo make tools-down
 - Fast full test suite with daemon: `cargo make test-exec`
 - Fast check/clippy/machete with daemon: `cargo make check-exec`, `cargo make clippy-exec`, `cargo make machete-exec`
 - Fast deny/coverage with daemon: `cargo make deny-exec`, `cargo make llvm-cov-exec`
+- External guide setup flow: `cargo make guides-setup`
+- External guide registry: `cargo make guides-list`
+- Fetch one external guide locally: `cargo make guides-fetch <guide-id>`
 - Run takt full-cycle directly: `cargo make takt-full-cycle "task summary"`
 - Queue a takt task interactively: `cargo make takt-add "task summary"` then `cargo make takt-run`
+
+外部長文ガイドの運用ルールは `docs/EXTERNAL_GUIDES.md` を参照する。
 
 ## Troubleshooting
 

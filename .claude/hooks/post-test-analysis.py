@@ -1,9 +1,6 @@
 #!/usr/bin/env python3
 """
 PostToolUse hook: Targeted detector for Rust test/build command failures.
-
-Unlike error-to-codex.py (broad detector), this hook only activates for
-test/build-like commands and applies stricter failure heuristics.
 """
 
 import json
@@ -58,57 +55,49 @@ def has_complex_failure(output: str) -> tuple[bool, str]:
 
     if re.search(r"error\[E\d{4}\]", output):
         return True, "Rust compiler error (with error code)"
-
     if re.search(r"thread '.*' panicked", output):
         return True, "Test panic detected"
-
     if failure_count >= 2:
         return True, f"Multiple Rust failures detected ({failure_count} issues)"
-
     return False, ""
 
 
-def main():
+def main() -> None:
     try:
         data = json.load(sys.stdin)
-        tool_name = data.get("tool_name", "")
-
-        if tool_name != "Bash":
+        if data.get("tool_name", "") != "Bash":
             sys.exit(0)
 
-        tool_input = data.get("tool_input", {})
+        command = data.get("tool_input", {}).get("command", "")
         tool_response = data.get("tool_response", {})
-        command = tool_input.get("command", "")
-        tool_output = (
-            tool_response.get("stdout", "")
-            or tool_response.get("content", "")
-            or str(tool_response)
-        )
+        tool_output = tool_response.get("stdout", "") or tool_response.get("content", "") or str(tool_response)
 
         if not is_test_or_build_command(command):
             sys.exit(0)
 
         has_failure, reason = has_complex_failure(tool_output)
-
         if has_failure:
-            output = {
-                "hookSpecificOutput": {
-                    "hookEventName": "PostToolUse",
-                    "additionalContext": (
-                        f"[Codex Debug Suggestion] {reason}. "
-                        "For Rust errors, pass the full error including error codes (E0XXX), "
-                        "file paths, and relevant code context to Codex. "
-                        "`codex exec --model gpt-5.3-codex --sandbox read-only --full-auto "
-                        "'Debug this Rust error: <full error>' 2>/dev/null`"
-                    )
-                }
-            }
-            print(json.dumps(output))
+            print(
+                json.dumps(
+                    {
+                        "hookSpecificOutput": {
+                            "hookEventName": "PostToolUse",
+                            "additionalContext": (
+                                f"[Codex Debug Suggestion] {reason}. "
+                                "For Rust errors, pass the full error including error codes (E0XXX), "
+                                "file paths, and relevant code context to Codex. "
+                                "`codex exec --model gpt-5.3-codex --sandbox read-only --full-auto "
+                                "'Debug this Rust error: <full error>' 2>/dev/null`"
+                            ),
+                        }
+                    }
+                )
+            )
 
         sys.exit(0)
 
-    except Exception as e:
-        print(f"Hook error: {e}", file=sys.stderr)
+    except Exception as err:
+        print(f"Hook error: {err}", file=sys.stderr)
         sys.exit(0)
 
 
