@@ -64,10 +64,23 @@ movements:
       - Read
     rules:
       - condition: "All checks pass: cargo make ci (fmt-check, clippy, test, check, deny, machete, check-layers, verify-arch-docs, verify-plan-progress, verify-orchestra, verify-latest-track)"
-        next: COMPLETE
+        next: note-writer
       - condition: "Formatting or clippy issues found"
         next: rust-implementer
       - condition: "Test failures found"
         next: rust-implementer
       - condition: "Verification failures (plan-progress/orchestra/latest-track)"
         next: rust-implementer
+
+  - name: note-writer
+    persona: note-writer
+    edit: true
+    allowed_tools:
+      - Read
+      - Glob
+      - Grep
+      - Write
+      - Bash
+    rules:
+      - condition: "Note written to .takt/pending-note.md"
+        next: COMPLETE

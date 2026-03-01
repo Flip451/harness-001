@@ -353,6 +353,11 @@ dependencies = ["ci"]
 command = "git"
 args = ["commit", "-m", "${@}"]
 
+[tasks.note]
+description = "[git] Attach a git note to HEAD commit (wraps git notes add -f -m)"
+command = "git"
+args = ["notes", "add", "-f", "-m", "${@}"]
+
 [tasks.clean]
 description = "[wrapper] Remove compose resources"
 command = "docker"

@@ -111,3 +111,52 @@ cargo make takt-tdd-cycle "target scope"    # TDDサイクル（単一機能）
 cargo make takt-add "task summary"
 cargo make takt-run
 ```
+
+## Git Notes (実装トレーサビリティ)
+
+コミットに構造化メモを付与することで、コミットハッシュを変えずに実装の文脈を記録できる。
+
+### 自動生成フロー（takt 経由）
+
+takt の全ピース（`full-cycle`, `spec-to-impl`, `impl-review`, `tdd-cycle`）は
+最終ステップで `note-writer` ペルソナが動作し `.takt/pending-note.md` を生成する。
+
+`/track:commit <message>` 実行時に pending-note.md が存在すれば、その内容を git note として付与し、ファイルを削除する。
+
+### 手動生成
+
+```bash
+# pending-note.md から適用（takt 経由の場合は自動）
+cargo make note "$(cat .takt/pending-note.md)"
+
+# 直接指定
+cargo make note "## Task Summary: <brief description>
+**Track:** <id>
+**Task:** <task name>
+**Date:** $(date +%Y-%m-%d)
+### Changes
+- <file>: <what changed>
+### Why
+<rationale from spec/plan>"
+```
+
+### note フォーマット
+
+```markdown
+## Task Summary: <brief task description>
+**Track:** <track-id>
+**Task:** <task name from [x] item in plan.md>
+**Date:** YYYY-MM-DD
+### Changes
+- <filename>: <what changed and why — one line per key file, max 10 bullets>
+### Why
+<1–3 sentences from spec.md or plan.md rationale>
+```
+
+### 参照コマンド
+
+```bash
+git notes list                 # note 一覧
+git notes show <commit>        # 特定 commit の note 表示
+git log --show-notes           # log に note を含めて表示
+```

@@ -52,7 +52,20 @@
 | `/track:plan <feature>` approved | Keep the track as current focus, set `Next recommended command` to `/track:full-cycle <task>` or `/track:implement`, update `Last updated` |
 | `/track:commit <message>` | Refresh the registry status/result for the current track, move finished work to `Completed Tracks` when appropriate, update `Last updated` |
 
-## 6. 参照コマンド
+## 6. Git Notes (実装トレーサビリティ補完)
+
+takt の全ピース（`full-cycle`, `spec-to-impl`, `impl-review`, `tdd-cycle`）は
+最終ステップで `note-writer` ペルソナが `.takt/pending-note.md` を生成する。
+
+`/track:commit` 実行時に pending-note.md が存在すれば自動的に git note として付与する：
+
+```bash
+cargo make note "<note text>"    # git notes add -f -m のラッパー
+```
+
+note は `track/workflow.md` の「Git Notes」セクションに定義したフォーマットに従う。
+
+## 7. 参照コマンド
 
 ```bash
 # Direct piece execution
@@ -68,4 +81,8 @@ cargo make takt-run
 # Traceability / consistency checks
 cargo make verify-plan-progress
 cargo make verify-latest-track
+
+# Git notes
+cargo make note "<note text>"
+git notes show HEAD
 ```

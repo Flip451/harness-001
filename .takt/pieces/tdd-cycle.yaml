@@ -3,7 +3,7 @@ description: |
   Test-Driven Development cycle for a single Rust function or module.
   Red (write failing test) -> Green (implement) -> Refactor.
   Use for focused, single-concern implementation tasks.
-max_movements: 12
+max_movements: 15
 initial_movement: red-phase
 
 movements:
@@ -54,6 +54,19 @@ movements:
       - Bash
     rules:
       - condition: "Code refactored, all tests pass, cargo make clippy clean, cargo make fmt applied"
-        next: COMPLETE
+        next: note-writer
       - condition: "Refactoring introduced test failures"
         next: green-phase
+
+  - name: note-writer
+    persona: note-writer
+    edit: true
+    allowed_tools:
+      - Read
+      - Glob
+      - Grep
+      - Write
+      - Bash
+    rules:
+      - condition: "Note written to .takt/pending-note.md"
+        next: COMPLETE

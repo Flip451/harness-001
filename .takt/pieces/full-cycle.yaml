@@ -77,6 +77,19 @@ movements:
       - Bash
     rules:
       - condition: "Approved or only minor nitpicks"
-        next: COMPLETE
+        next: note-writer
       - condition: "Significant issues requiring fixes"
         next: rust-implementer
+
+  - name: note-writer
+    persona: note-writer
+    edit: true
+    allowed_tools:
+      - Read
+      - Glob
+      - Grep
+      - Write
+      - Bash
+    rules:
+      - condition: "Note written to .takt/pending-note.md"
+        next: COMPLETE
