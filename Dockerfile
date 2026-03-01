@@ -28,6 +28,7 @@ ARG CARGO_MAKE_VERSION=0.37.24
 ARG CARGO_DENY_VERSION=0.19.0
 ARG CARGO_MACHETE_VERSION=0.9.1
 ARG CARGO_NEXTEST_VERSION=0.9.129
+ARG CARGO_LLVM_COV_VERSION=0.8.4
 
 RUN --mount=type=cache,target=${CARGO_HOME}/registry,sharing=locked \
     --mount=type=cache,target=/opt/sccache,sharing=shared \
@@ -38,7 +39,8 @@ RUN --mount=type=cache,target=${CARGO_HOME}/registry,sharing=locked \
     cargo binstall -y --root /usr/local/cargo cargo-make@${CARGO_MAKE_VERSION} && \
     cargo binstall -y --root /usr/local/cargo cargo-deny@${CARGO_DENY_VERSION} && \
     cargo binstall -y --root /usr/local/cargo cargo-machete@${CARGO_MACHETE_VERSION} && \
-    cargo binstall -y --root /usr/local/cargo cargo-nextest@${CARGO_NEXTEST_VERSION}
+    cargo binstall -y --root /usr/local/cargo cargo-nextest@${CARGO_NEXTEST_VERSION} && \
+    cargo binstall -y --root /usr/local/cargo cargo-llvm-cov@${CARGO_LLVM_COV_VERSION}
 
 # 3. Generate dependency recipe
 FROM chef AS planner
@@ -98,8 +100,6 @@ RUN --mount=type=cache,target=${CARGO_HOME}/registry,sharing=locked \
 # 6. App development image (optional compose.dev overlay)
 FROM dev-base AS dev
 COPY --from=tools-builder /usr/local/cargo/bin/bacon /usr/local/cargo/bin/
-COPY --from=tools-builder /usr/local/cargo/bin/cargo-make /usr/local/cargo/bin/
-COPY --from=tools-builder /usr/local/cargo/bin/cargo-nextest /usr/local/cargo/bin/
 WORKDIR /workspace
 CMD ["bacon", "run", "--headless"]
 
@@ -109,6 +109,7 @@ COPY --from=tools-builder /usr/local/cargo/bin/cargo-make /usr/local/cargo/bin/
 COPY --from=tools-builder /usr/local/cargo/bin/cargo-nextest /usr/local/cargo/bin/
 COPY --from=tools-builder /usr/local/cargo/bin/cargo-deny /usr/local/cargo/bin/
 COPY --from=tools-builder /usr/local/cargo/bin/cargo-machete /usr/local/cargo/bin/
+COPY --from=tools-builder /usr/local/cargo/bin/cargo-llvm-cov /usr/local/cargo/bin/
 WORKDIR /workspace
 CMD ["bash"]
 
