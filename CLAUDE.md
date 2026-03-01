@@ -177,9 +177,10 @@ track/
 - Do not use direct `git add` / `git commit`
 - Do not tell users to run `*-local` tasks directly
 - Keep `tools-daemon` running during `cargo make takt-*`; `lint-on-save` is suppressed in takt sessions via `TAKT_SESSION=1`
+- Prefer `*-exec` tasks for fast iterative checks when `tools-daemon` is already running
 - Keep `track/tech-stack.md` free of blocking `TODO:` before implementation
 - Keep `track/registry.md`, `spec.md`, and `plan.md` synchronized
-- Treat `cargo make ci` as the final integrity gate
+- Keep `cargo make ci`, `cargo make deny`, and `cargo make verify-*` as reproducible final gates (`run --rm`)
 
 ## 9. Key References
 

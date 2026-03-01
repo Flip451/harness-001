@@ -49,7 +49,10 @@ cargo make tools-down
 ```
 
 `tools-daemon` は `tools` サービスと同じイメージ・ボリュームを使用し、
-`sleep infinity` で常駐する。`cargo make ci` などのワンショット実行には影響しない。
+`sleep infinity` で常駐する。反復作業では `cargo make test-exec` / `test-one-exec` /
+`clippy-exec` / `fmt-exec` / `check-exec` / `machete-exec` / `deny-exec` / `llvm-cov-exec`
+を高速化できる。
+一方で `cargo make ci`、`deny`、`verify-*` などの最終ゲートは `run --rm` のまま維持される。
 
 ## Useful Commands
 
@@ -58,6 +61,10 @@ cargo make tools-down
 - Show compose services: `cargo make ps`
 - Start bacon watcher in dev app container: `cargo make bacon`
 - Run bacon test job once in dev app container: `cargo make bacon-test`
+- Fast single test with daemon: `cargo make test-one-exec <test_name>`
+- Fast full test suite with daemon: `cargo make test-exec`
+- Fast check/clippy/machete with daemon: `cargo make check-exec`, `cargo make clippy-exec`, `cargo make machete-exec`
+- Fast deny/coverage with daemon: `cargo make deny-exec`, `cargo make llvm-cov-exec`
 - Run takt full-cycle directly: `cargo make takt-full-cycle "task summary"`
 - Queue a takt task interactively: `cargo make takt-add "task summary"` then `cargo make takt-run`
 

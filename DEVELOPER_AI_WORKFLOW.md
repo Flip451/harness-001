@@ -210,9 +210,11 @@ cargo make down         # 開発用 compose サービスを停止
 `cargo make takt-*` を実行する場合は `tools-daemon` を起動したままで構わない。
 `cargo make takt-*` タスクは `TAKT_SESSION=1` を設定して takt を起動するため、
 ネストした Claude Code セッション内では `.claude/hooks/lint-on-save.py` が自動的にスキップされる。
-`tools-daemon` が動いていれば TDD ループ中に `cargo make test-exec` / `cargo make clippy-exec` /
-`cargo make fmt-exec` / `cargo make test-one-exec <name>` が使えて、
+`tools-daemon` が動いていれば TDD ループ中に `cargo make test-exec` / `cargo make test-one-exec <name>` /
+`cargo make clippy-exec` / `cargo make fmt-exec` / `cargo make check-exec` /
+`cargo make machete-exec` / `cargo make deny-exec` / `cargo make llvm-cov-exec` が使えて、
 コンテナ起動オーバーヘッドなしに高速なフィードバックが得られる。
+一方で `cargo make ci` / `cargo make deny` / `cargo make verify-*` は再現性優先で `run --rm` を維持する。
 
 ### 4.2 直接確認したい時の品質コマンド
 

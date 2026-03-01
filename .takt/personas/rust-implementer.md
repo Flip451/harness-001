@@ -81,9 +81,10 @@ container startup overhead on every iteration.
 ## Commands
 
 ```bash
-# Build
-cargo make check    # docker-backed (run --rm)
-cargo build         # host-only fallback when explicitly needed
+# Build / validation
+cargo make check-exec  # fast loop, requires tools-daemon
+cargo make check       # reproducible run --rm path
+cargo build            # host-only fallback when explicitly needed
 
 # Test — exec (fast, requires tools-daemon running)
 cargo make test-one-exec {test_name}  # single test
@@ -97,13 +98,18 @@ cargo make test-nocapture
 # Lint — exec (fast, requires tools-daemon running)
 cargo make clippy-exec
 cargo make fmt-exec
+cargo make machete-exec
+cargo make deny-exec
 
 # Lint — run --rm (no daemon needed)
 cargo make clippy
 cargo make clippy-tests
 cargo make fmt
+cargo make machete
+cargo make deny
 
-# Coverage / CI
+# Coverage / final gate
+cargo make llvm-cov-exec
 cargo make llvm-cov
 cargo make ci
 ```

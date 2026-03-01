@@ -113,6 +113,26 @@ description = "Run a single nextest test via tools-daemon exec (fast, requires t
 command = "docker"
 args = ["compose", "exec", "-T", "tools-daemon", "cargo", "nextest", "run", "${@}"]
 
+[tasks.check-exec]
+description = "Run cargo check via tools-daemon exec (fast, requires tools-up)"
+command = "docker"
+args = ["compose", "exec", "-T", "tools-daemon", "cargo", "make", "check-local"]
+
+[tasks.machete-exec]
+description = "Run cargo-machete via tools-daemon exec (fast, requires tools-up)"
+command = "docker"
+args = ["compose", "exec", "-T", "tools-daemon", "cargo", "make", "machete-local"]
+
+[tasks.deny-exec]
+description = "Run cargo-deny via tools-daemon exec (fast, requires tools-up)"
+command = "docker"
+args = ["compose", "exec", "-T", "tools-daemon", "cargo", "make", "deny-local"]
+
+[tasks.llvm-cov-exec]
+description = "Generate HTML coverage via tools-daemon exec (fast, requires tools-up)"
+command = "docker"
+args = ["compose", "exec", "-T", "tools-daemon", "cargo", "make", "llvm-cov-local"]
+
 # Local quality tasks (executed inside container by default)
 [tasks.fmt-local]
 description = "Format all Rust code"
