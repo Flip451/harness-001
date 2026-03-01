@@ -63,7 +63,7 @@ Do not prefer older aliases or direct internal names in user-facing guidance.
 
 Meaning:
 
-- `/track:setup`: initialize the project foundation and verify local prerequisites such as `python3` (one-time)
+- `/track:setup`: initialize the project foundation, align the initial state, and load key documents (one-time)
 - `/track:new`: create the spec container for a new track
 - `/track:plan`: research, design, tech-stack confirmation, and `plan.md` creation
 - `/track:full-cycle`: delegate implementation to takt autonomously (no interaction)
@@ -111,7 +111,7 @@ If unsure:
 
 Normal flow:
 
-1. `/track:setup` (initial only, also verifies local prerequisites such as `python3`)
+1. `/track:setup` (initial only, aligns the initial state and loads key documents)
 2. `/track:new <feature>`
 3. `/track:plan <feature>`
 4. implementation — user's choice:
@@ -187,11 +187,12 @@ track/
 - Prefer `/track:*` in user-facing guidance
 - Do not use direct `git add` / `git commit`
 - Do not tell users to run `*-local` tasks directly
-- Keep `tools-daemon` running during `cargo make takt-*`; `lint-on-save` is suppressed in takt sessions via `TAKT_SESSION=1`
+- Keep `tools-daemon` running during `cargo make takt-*` (use `cargo make tools-up`); `lint-on-save` is suppressed in takt sessions via `TAKT_SESSION=1`
 - Prefer `*-exec` tasks for fast iterative checks when `tools-daemon` is already running
 - For external long-form references, read `docs/external-guides.json` first and open cached raw guides only when the registry summary is insufficient
 - Keep `track/tech-stack.md` free of blocking `TODO:` before implementation
 - Keep `track/registry.md`, `spec.md`, and `plan.md` synchronized
+- Place supplementary docs under `docs/` following the organization rules in `docs/README.md`
 - Keep `cargo make ci`, `cargo make deny`, and `cargo make verify-*` as reproducible final gates (`run --rm`)
 
 ## 9. Key References

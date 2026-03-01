@@ -33,8 +33,8 @@
 
 ### Project Bootstrap Process (初回または技術選定変更時)
 
-1. `/track:setup` で `python3` 前提とトラック運用文書を確認する
-2. `/track:plan <feature>` で version baseline と技術選定を確定する
+1. `/track:setup` で初期状態を整え、トラック運用文書を読み込む
+2. `/track:plan <feature>` で技術調査・version baseline・tech-stack.md 確定を行う
 3. `track/tech-stack.md` の `TODO:` を解消する
 4. 反映内容をユーザーに確認し、合意後に実装フェーズへ進む
 

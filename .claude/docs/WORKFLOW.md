@@ -9,7 +9,7 @@
 
 ```
 1. 仕様作成 (track workflow)
-   └── /track:setup                         # 初回のみ（track/ と Python hook 前提を確認）
+   └── /track:setup                         # 初回のみ（初期状態を整え、主要ドキュメントを読み込む）
    └── /track:new <feature-name>            # track/items/<id>/spec.md を作成・記述
 
 2. 計画フェーズ (Claude Code Orchestra)
@@ -125,7 +125,7 @@ cargo make verify-arch-docs    # ドキュメント整合チェック
 ## Track コマンド
 
 ```bash
-/track:setup                  # プロジェクト初期化（track/ と Python hook 前提を確認）
+/track:setup                  # プロジェクト初期化（初期状態を整え、主要ドキュメントを読み込む）
 /track:new <name>             # 新トラック開始 → spec の器を作成
 /track:plan <feature>         # 調査・設計・plan 作成
 /track:full-cycle <task>      # 自律実装フルサイクル
@@ -153,4 +153,5 @@ cargo make verify-arch-docs    # ドキュメント整合チェック
 |------|------|
 | `[ ]` | 未着手 |
 | `[~]` | 進行中 |
-| `[x]` | 完了（コミットハッシュ7桁を付記） |
+| `[x]` | 実装完了 |
+| `[x] abc1234` | 完了（コミットハッシュ付き） |
