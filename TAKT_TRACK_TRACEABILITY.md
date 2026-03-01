@@ -60,12 +60,12 @@ takt の全ピース（`full-cycle`, `spec-to-impl`, `impl-review`, `tdd-cycle`�
 `/track:commit` 実行時に pending-note.md が存在すれば自動的に git note として付与する：
 
 ```bash
-git notes add -f -F .takt/pending-note.md HEAD   # preferred: file-based
-cargo make note /tmp/note.md                      # alias: git notes add -f -F <file> HEAD
+cargo make note .takt/pending-note.md   # from takt output (preferred)
+cargo make note /tmp/note.md            # arbitrary file
 ```
 
-**注意**: `cargo make note "<text>"` のようにテキストを直接渡すと cargo-make が引数を分割するため使用不可。
-必ずファイルパスを渡すこと。
+`cargo make note <file>` は内部で `git notes add -f -F <file> HEAD` を実行する。
+テキストの直接渡し（`cargo make note "<text>"`）は使用不可（cargo-make が引数を分割するため）。
 
 note は `track/workflow.md` の「Git Notes」セクションに定義したフォーマットに従う。
 

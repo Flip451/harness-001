@@ -127,14 +127,15 @@ takt の全ピース（`full-cycle`, `spec-to-impl`, `impl-review`, `tdd-cycle`�
 
 ```bash
 # pending-note.md から適用（takt 経由の場合は自動）
-git notes add -f -F .takt/pending-note.md HEAD
+cargo make note .takt/pending-note.md
 
 # 任意のファイルから適用
-cargo make note /tmp/my-note.md   # wraps: git notes add -f -F <file> HEAD
+cargo make note /tmp/my-note.md
 ```
 
-ノートの内容は一時ファイルに書き出してから渡すこと。
-`cargo make note "<多行テキスト>"` は cargo-make がセミコロンで引数分割するため使用不可。
+ノートの内容は一時ファイルに書き出してからファイルパスを渡すこと。
+`cargo make note` は内部で `git notes add -f -F <file> HEAD` を実行する。
+`cargo make note "<テキスト直書き>"` は使用不可（cargo-make が引数を分割するため）。
 
 ### note フォーマット
 
