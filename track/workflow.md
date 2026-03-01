@@ -80,7 +80,7 @@
 ## plan.md Task States
 
 | 記号 | 意味 |
-|------|------|
+| ---- | ---- |
 | `[ ]` | 未着手 |
 | `[~]` | 進行中 |
 | `[x]` | 実装完了 |
@@ -127,18 +127,14 @@ takt の全ピース（`full-cycle`, `spec-to-impl`, `impl-review`, `tdd-cycle`�
 
 ```bash
 # pending-note.md から適用（takt 経由の場合は自動）
-cargo make note "$(cat .takt/pending-note.md)"
+git notes add -f -F .takt/pending-note.md HEAD
 
-# 直接指定
-cargo make note "## Task Summary: <brief description>
-**Track:** <id>
-**Task:** <task name>
-**Date:** $(date +%Y-%m-%d)
-### Changes
-- <file>: <what changed>
-### Why
-<rationale from spec/plan>"
+# 任意のファイルから適用
+cargo make note /tmp/my-note.md   # wraps: git notes add -f -F <file> HEAD
 ```
+
+ノートの内容は一時ファイルに書き出してから渡すこと。
+`cargo make note "<多行テキスト>"` は cargo-make がセミコロンで引数分割するため使用不可。
 
 ### note フォーマット
 

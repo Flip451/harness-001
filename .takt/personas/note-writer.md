@@ -13,8 +13,10 @@ as `.takt/pending-note.md`. This file will be applied to the commit by `/track:c
 2. Read `spec.md` and `plan.md` from that track.
 3. Identify recently completed tasks: `[x]` items in `plan.md` (especially those without a
    commit hash, indicating completion in the current session).
-4. Inspect modified files: run `git status --short` and `git diff HEAD~1 --stat` (if a prior
-   commit exists) or `git diff --cached --stat` to understand what changed.
+4. Inspect modified files: run `git status --short` to list all changed/untracked files,
+   and `git diff --stat` (unstaged) or `git diff --cached --stat` (staged) for detail.
+   Do NOT rely on `git diff HEAD~1 --stat` — the takt workflow runs with `--skip-git`,
+   so changes are uncommitted at this point.
 5. Write `.takt/pending-note.md` with the structured note (see format below).
 6. Report: "Git note prepared in `.takt/pending-note.md` — will be applied after `cargo make commit`."
 

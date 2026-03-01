@@ -354,9 +354,9 @@ command = "git"
 args = ["commit", "-m", "${@}"]
 
 [tasks.note]
-description = "[git] Attach a git note to HEAD commit (wraps git notes add -f -m)"
+description = "[git] Attach a git note from a file to HEAD (usage: cargo make note <file>)"
 command = "git"
-args = ["notes", "add", "-f", "-m", "${@}"]
+args = ["notes", "add", "-f", "-F", "${@}"]
 
 [tasks.clean]
 description = "[wrapper] Remove compose resources"
