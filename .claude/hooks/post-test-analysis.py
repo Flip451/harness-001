@@ -7,6 +7,8 @@ import json
 import re
 import sys
 
+from _shared import load_stdin_json, print_hook_error, tool_input
+
 TEST_BUILD_COMMANDS = [
     "cargo test",
     "cargo nextest",
@@ -64,11 +66,11 @@ def has_complex_failure(output: str) -> tuple[bool, str]:
 
 def main() -> None:
     try:
-        data = json.load(sys.stdin)
+        data = load_stdin_json()
         if data.get("tool_name", "") != "Bash":
             sys.exit(0)
 
-        command = data.get("tool_input", {}).get("command", "")
+        command = tool_input(data).get("command", "")
         tool_response = data.get("tool_response", {})
         tool_output = tool_response.get("stdout", "") or tool_response.get("content", "") or str(tool_response)
 
@@ -97,7 +99,7 @@ def main() -> None:
         sys.exit(0)
 
     except Exception as err:
-        print(f"Hook error: {err}", file=sys.stderr)
+        print_hook_error(err)
         sys.exit(0)
 
 

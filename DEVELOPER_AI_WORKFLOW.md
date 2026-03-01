@@ -117,6 +117,7 @@ flowchart TD
 | `/track:ci` | 品質ゲート一括実行 | レビュー前・コミット前 |
 | `/track:commit <message>` | ガード付きコミット | 直接 `git commit` の代わりに使う時 |
 | `/track:status` | 進捗確認 | 現在地を知りたい時 |
+| `/guide:add` | 外部長文ガイド索引を対話的に追加 | 新しい外部ガイドを取り込みたい時 |
 
 ## 1. 目的
 
@@ -257,6 +258,9 @@ cargo make guides-list                  # 利用可能な外部ガイドを一�
 cargo make guides-usage                 # 最小コンテキスト参照ルールを表示
 cargo make guides-fetch <guide-id>      # 必要なガイドだけローカルに取得
 ```
+
+新しい外部ガイドを索引へ追加する時は、Claude Code から `/guide:add` を使う。
+このコマンドは不足している項目だけを質問し、`docs/external-guides.json` への登録内容を確認してから反映する。
 
 運用ルール:
 

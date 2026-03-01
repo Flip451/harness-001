@@ -31,6 +31,11 @@ description = "[wrapper] Show the recommended setup flow for external long-form 
 command = "python3"
 args = ["scripts/external_guides.py", "setup"]
 
+[tasks.guides-selftest]
+description = "[wrapper] Run self-tests for the external guides helper"
+command = "python3"
+args = ["-m", "unittest", "scripts.test_external_guides"]
+
 [tasks.takt-add]
 description = "[wrapper] Add a task to takt queue (piece selected interactively)"
 env = { TAKT_SESSION = "1" }

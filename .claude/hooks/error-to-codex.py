@@ -7,6 +7,8 @@ import json
 import re
 import sys
 
+from _shared import load_stdin_json, print_hook_error, tool_input
+
 ERROR_PATTERNS = [
     r"error\[E\d{4}\]",
     r"^error: ",
@@ -58,13 +60,13 @@ def is_rust_error(output: str) -> bool:
 
 def main() -> None:
     try:
-        data = json.load(sys.stdin)
+        data = load_stdin_json()
         if data.get("tool_name", "") != "Bash":
             sys.exit(0)
 
-        tool_input = data.get("tool_input", {})
+        tool_input_data = tool_input(data)
         tool_response = data.get("tool_response", {})
-        command = tool_input.get("command", "")
+        command = tool_input_data.get("command", "")
         tool_output = tool_response.get("stdout", "") or tool_response.get("content", "") or str(tool_response)
 
         if not command or not tool_output or len(tool_output) < MIN_OUTPUT_LENGTH or should_ignore_command(command):
@@ -94,7 +96,7 @@ def main() -> None:
         sys.exit(0)
 
     except Exception as err:
-        print(f"Hook error: {err}", file=sys.stderr)
+        print_hook_error(err)
         sys.exit(0)
 
 

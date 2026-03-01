@@ -50,6 +50,10 @@ cargo make guides-usage
 cargo make guides-fetch <guide-id>
 ```
 
+新しい外部ガイドを索引へ追加する場合は、Claude Code から `/guide:add` を使う。
+不足している項目だけを確認し、正規化した `id` / `raw_url` / `cache_path` を提案した上で
+`docs/external-guides.json` を更新する想定とする。
+
 ### 利用時
 
 1. `docs/external-guides.json` の要約・トリガー語・用途を見る

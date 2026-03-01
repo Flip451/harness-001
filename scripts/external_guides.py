@@ -11,6 +11,7 @@ import sys
 import urllib.error
 import urllib.request
 from pathlib import Path
+from urllib.parse import urlparse
 
 
 def project_root() -> Path:
@@ -26,8 +27,106 @@ def load_registry() -> dict:
         return json.load(handle)
 
 
+def save_registry(registry: dict) -> None:
+    with open(registry_path(), "w", encoding="utf-8") as handle:
+        json.dump(registry, handle, ensure_ascii=False, indent=2)
+        handle.write("\n")
+
+
 def cache_abspath(guide: dict) -> Path:
     return project_root() / guide["cache_path"]
+
+
+def derive_raw_url(source_url: str) -> str:
+    marker = "github.com/"
+    blob = "/blob/"
+    if marker in source_url and blob in source_url:
+        prefix, rest = source_url.split(marker, 1)
+        repo_path = rest.split(blob, 1)
+        if len(repo_path) == 2:
+            repo, tail = repo_path
+            return f"{prefix}raw.githubusercontent.com/{repo}/{tail}"
+    return source_url
+
+
+def derive_cache_path(guide_id: str, source_url: str) -> str:
+    suffix = Path(urlparse(source_url).path).suffix or ".md"
+    return f".cache/external-guides/{guide_id}{suffix}"
+
+
+def add_guide(registry: dict, argv: list[str]) -> int:
+    args = argv[2:]
+    entry = {
+        "trigger_keywords": [],
+        "summary": [],
+        "project_usage": [],
+    }
+    current_key: str | None = None
+
+    flag_map = {
+        "--id": "id",
+        "--title": "title",
+        "--source-url": "source_url",
+        "--raw-url": "raw_url",
+        "--license": "license",
+        "--cache-path": "cache_path",
+        "--trigger": "trigger_keywords",
+        "--summary": "summary",
+        "--project-usage": "project_usage",
+    }
+
+    for token in args:
+        if token in flag_map:
+            current_key = flag_map[token]
+            if current_key in {"trigger_keywords", "summary", "project_usage"}:
+                continue
+            entry.setdefault(current_key, "")
+            continue
+
+        if current_key is None:
+            print(f"[ERROR] Unexpected argument: {token}", file=sys.stderr)
+            return 1
+
+        if current_key in {"trigger_keywords", "summary", "project_usage"}:
+            entry[current_key].append(token)
+        else:
+            entry[current_key] = token
+            current_key = None
+
+    required = ["id", "title", "source_url", "license"]
+    missing = [name for name in required if not entry.get(name)]
+    if missing:
+        print(f"[ERROR] Missing required fields: {', '.join(missing)}", file=sys.stderr)
+        return 1
+
+    if any(guide["id"] == entry["id"] for guide in registry["guides"]):
+        print(f"[ERROR] Guide id already exists: {entry['id']}", file=sys.stderr)
+        return 1
+
+    entry["raw_url"] = entry.get("raw_url") or derive_raw_url(entry["source_url"])
+    entry["cache_path"] = entry.get("cache_path") or derive_cache_path(entry["id"], entry["source_url"])
+
+    registry["guides"].append(
+        {
+            "id": entry["id"],
+            "title": entry["title"],
+            "source_url": entry["source_url"],
+            "raw_url": entry["raw_url"],
+            "license": entry["license"],
+            "cache_path": entry["cache_path"],
+            "trigger_keywords": entry["trigger_keywords"],
+            "summary": entry["summary"],
+            "project_usage": entry["project_usage"],
+        }
+    )
+    registry["guides"].sort(key=lambda guide: guide["id"])
+    save_registry(registry)
+
+    print(f"[OK] Added guide entry: {entry['id']}")
+    print("Next steps:")
+    print("1. cargo make guides-list")
+    print(f"2. cargo make guides-fetch {entry['id']}")
+    return 0
 
 
 def list_guides(registry: dict) -> int:
@@ -115,6 +214,10 @@ def show_help() -> int:
     print("  cargo make guides-fetch <guide-id ...>")
     print("  cargo make guides-usage")
     print("  cargo make guides-setup")
+    print("  python3 scripts/external_guides.py add --id <id> --title <title> --source-url <url> --license <license> [--raw-url <url>] [--cache-path <path>] [--trigger <kw>]... [--summary <text>]... [--project-usage <text>]...")
+    print()
+    print("Example:")
+    print('  python3 scripts/external_guides.py add --id pg-guide --title "PostgreSQL Guide" --source-url "https://github.com/example/repo/blob/main/docs/postgres.md" --license "CC-BY-4.0" --trigger postgres --summary "Use for schema review" --project-usage "Check before changing SQL conventions"')
     return 0
 
 
@@ -126,6 +229,8 @@ def main(argv: list[str]) -> int:
         return list_guides(registry)
     if command == "fetch":
         return fetch_guides(registry, argv[2:])
+    if command == "add":
+        return add_guide(registry, argv)
     if command == "usage":
         return show_usage(registry)
     if command == "setup":

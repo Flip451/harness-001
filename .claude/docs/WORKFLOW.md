@@ -134,6 +134,7 @@ cargo make verify-arch-docs    # ドキュメント整合チェック
 /track:ci                     # 標準CIチェック
 /track:commit <message>       # ガード付きコミット
 /track:status                 # 現在の進捗確認
+/guide:add                    # 外部長文ガイド索引を対話的に追加
 ```
 
 ## Context Management

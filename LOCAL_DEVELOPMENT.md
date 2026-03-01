@@ -2,6 +2,12 @@
 
 ## Quick Start
 
+## Host Requirements
+
+- `python3` is required on the host machine.
+- Claude hooks in `.claude/hooks/` run via `python3`.
+- `cargo make guides-*` also uses `python3 scripts/external_guides.py`.
+
 1. Build tool image:
 
 ```bash
@@ -34,7 +40,6 @@ cargo make down
 
 `up/down/logs/ps` use the dev overlay by default.
 `tools` is intended to be ephemeral and is used via `docker compose run --rm ...` wrapper tasks (`fmt`, `clippy`, `test`, `ci`, etc.).
-Claude hooks と `guides-*` タスクはホストの `python3` を使う。
 
 ### lint-on-save を有効にする（オプション）
 

@@ -1,0 +1,155 @@
+import io
+import json
+import tempfile
+import unittest
+from contextlib import redirect_stderr, redirect_stdout
+from pathlib import Path
+from unittest import mock
+
+import scripts.external_guides as external_guides
+
+
+class ExternalGuidesTest(unittest.TestCase):
+    def setUp(self) -> None:
+        self.registry = {
+            "usage_policy": {
+                "goal": "Goal text",
+                "read_order": ["step 1", "step 2"],
+                "copyright_notes": ["note 1"],
+            },
+            "guides": [
+                {
+                    "id": "guide-a",
+                    "title": "Guide A",
+                    "source_url": "https://example.com/source",
+                    "raw_url": "https://example.com/raw",
+                    "license": "CC-BY-4.0",
+                    "cache_path": ".cache/external-guides/guide-a.md",
+                    "trigger_keywords": ["alpha", "beta"],
+                    "summary": ["summary"],
+                    "project_usage": ["usage"],
+                }
+            ],
+        }
+
+    def test_list_guides(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            root = Path(tmp_dir)
+            with mock.patch.object(external_guides, "project_root", return_value=root):
+                stdout = io.StringIO()
+                with redirect_stdout(stdout):
+                    code = external_guides.list_guides(self.registry)
+
+        output = stdout.getvalue()
+        self.assertEqual(code, 0)
+        self.assertIn("External Guide Registry", output)
+        self.assertIn("- guide-a", output)
+        self.assertIn("status: missing", output)
+
+    def test_show_usage(self) -> None:
+        stdout = io.StringIO()
+        with redirect_stdout(stdout):
+            code = external_guides.show_usage(self.registry)
+
+        output = stdout.getvalue()
+        self.assertEqual(code, 0)
+        self.assertIn("Usage Policy", output)
+        self.assertIn("Goal text", output)
+        self.assertIn("- step 1", output)
+
+    def test_show_setup(self) -> None:
+        stdout = io.StringIO()
+        with redirect_stdout(stdout):
+            code = external_guides.show_setup(self.registry)
+
+        output = stdout.getvalue()
+        self.assertEqual(code, 0)
+        self.assertIn("External Guide Setup", output)
+        self.assertIn("cargo make guides-fetch <guide-id>", output)
+        self.assertIn("- guide-a", output)
+
+    def test_fetch_unknown_guide_id(self) -> None:
+        stderr = io.StringIO()
+        with redirect_stderr(stderr):
+            code = external_guides.fetch_guides(self.registry, ["missing-guide"])
+
+        self.assertEqual(code, 1)
+        self.assertIn("Unknown guide ids: missing-guide", stderr.getvalue())
+
+    def test_main_dispatches_help(self) -> None:
+        stdout = io.StringIO()
+        with mock.patch.object(external_guides, "load_registry", return_value=self.registry):
+            with redirect_stdout(stdout):
+                code = external_guides.main(["external_guides.py", "help"])
+
+        self.assertEqual(code, 0)
+        self.assertIn("cargo make guides-list", stdout.getvalue())
+
+    def test_add_guide_derives_raw_url_and_cache_path(self) -> None:
+        registry = json.loads(json.dumps(self.registry))
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            root = Path(tmp_dir)
+            docs_dir = root / "docs"
+            docs_dir.mkdir(parents=True, exist_ok=True)
+            registry_file = docs_dir / "external-guides.json"
+            registry_file.write_text(json.dumps(registry, ensure_ascii=False, indent=2), encoding="utf-8")
+
+            with mock.patch.object(external_guides, "project_root", return_value=root):
+                stdout = io.StringIO()
+                with redirect_stdout(stdout):
+                    code = external_guides.main(
+                        [
+                            "external_guides.py",
+                            "add",
+                            "--id",
+                            "new-guide",
+                            "--title",
+                            "New Guide",
+                            "--source-url",
+                            "https://github.com/example/repo/blob/main/docs/guide.md",
+                            "--license",
+                            "MIT",
+                            "--trigger",
+                            "sql",
+                            "--summary",
+                            "Use for SQL design",
+                            "--project-usage",
+                            "Check before schema changes",
+                        ]
+                    )
+
+            updated = json.loads(registry_file.read_text(encoding="utf-8"))
+
+        self.assertEqual(code, 0)
+        self.assertIn("[OK] Added guide entry: new-guide", stdout.getvalue())
+        added = next(guide for guide in updated["guides"] if guide["id"] == "new-guide")
+        self.assertEqual(added["raw_url"], "https://raw.githubusercontent.com/example/repo/main/docs/guide.md")
+        self.assertEqual(added["cache_path"], ".cache/external-guides/new-guide.md")
+        self.assertEqual(added["trigger_keywords"], ["sql"])
+
+    def test_add_guide_rejects_duplicate_id(self) -> None:
+        registry = json.loads(json.dumps(self.registry))
+        stderr = io.StringIO()
+        with redirect_stderr(stderr):
+            code = external_guides.add_guide(
+                registry,
+                [
+                    "external_guides.py",
+                    "add",
+                    "--id",
+                    "guide-a",
+                    "--title",
+                    "Guide A",
+                    "--source-url",
+                    "https://example.com/guide-a.md",
+                    "--license",
+                    "CC-BY-4.0",
+                ],
+            )
+
+        self.assertEqual(code, 1)
+        self.assertIn("Guide id already exists: guide-a", stderr.getvalue())
+
+
+if __name__ == "__main__":
+    unittest.main()

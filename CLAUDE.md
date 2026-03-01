@@ -58,6 +58,7 @@ Do not prefer older aliases or direct internal names in user-facing guidance.
 /track:ci
 /track:commit <message>
 /track:status
+/guide:add
 ```
 
 Meaning:
@@ -71,6 +72,7 @@ Meaning:
 - `/track:ci`: run the quality gate bundle (`cargo make ci` equivalent)
 - `/track:commit`: guarded alternative to direct `git commit`
 - `/track:status`: show current track progress
+- `/guide:add`: interactively register a new external long-form guide entry
 
 ## 4. Delegation Rules
 
@@ -129,6 +131,10 @@ State rules:
 ## 6. Maintainer Checklist
 
 When changing workflow or architecture, update all affected layers together.
+
+Host prerequisite:
+
+- `python3` is required for `.claude/hooks/*.py` and `scripts/external_guides.py`
 
 Always consider:
 

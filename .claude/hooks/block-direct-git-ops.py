@@ -7,6 +7,8 @@ import json
 import re
 import sys
 
+from _shared import load_stdin_json, print_hook_error, tool_input
+
 GIT_ADD_PATTERN = re.compile(
     r"(?:^|[;&|()\s])"
     r"(?:[A-Za-z_][A-Za-z0-9_]*=\S+\s+)*"
@@ -53,11 +55,11 @@ def check_command(command: str) -> tuple[bool, str]:
 
 def main() -> None:
     try:
-        data = json.load(sys.stdin)
+        data = load_stdin_json()
         if data.get("tool_name", "") != "Bash":
             sys.exit(0)
 
-        command = data.get("tool_input", {}).get("command", "")
+        command = tool_input(data).get("command", "")
         should_block, message = check_command(command)
         if not should_block:
             sys.exit(0)
@@ -66,7 +68,7 @@ def main() -> None:
         sys.exit(2)
 
     except Exception as err:
-        print(f"Hook error: {err}", file=sys.stderr)
+        print_hook_error(err)
         sys.exit(0)
 
 

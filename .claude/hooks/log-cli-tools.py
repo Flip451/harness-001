@@ -10,6 +10,8 @@ import os
 import sys
 from datetime import datetime, timezone
 
+from _shared import load_stdin_json, print_hook_error, project_dir, tool_input
+
 MAX_LOG_SIZE = 10 * 1024 * 1024
 
 
@@ -18,8 +20,7 @@ def is_enabled() -> bool:
 
 
 def get_log_path() -> str:
-    project_dir = os.environ.get("CLAUDE_PROJECT_DIR", os.getcwd())
-    log_dir = os.path.join(project_dir, ".claude", "logs")
+    log_dir = os.path.join(project_dir(), ".claude", "logs")
     os.makedirs(log_dir, exist_ok=True)
     return os.path.join(log_dir, "cli-tools.jsonl")
 
@@ -34,11 +35,11 @@ def main() -> None:
         if not is_enabled():
             sys.exit(0)
 
-        data = json.load(sys.stdin)
+        data = load_stdin_json()
         if data.get("tool_name", "") != "Bash":
             sys.exit(0)
 
-        command = data.get("tool_input", {}).get("command", "")
+        command = tool_input(data).get("command", "")
         if not is_cli_tool_command(command):
             sys.exit(0)
 
@@ -62,7 +63,7 @@ def main() -> None:
         sys.exit(0)
 
     except Exception as err:
-        print(f"Hook error: {err}", file=sys.stderr)
+        print_hook_error(err)
         sys.exit(0)
 
 

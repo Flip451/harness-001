@@ -7,6 +7,8 @@ import json
 import os
 import sys
 
+from _shared import load_stdin_json, print_hook_error, tool_input
+
 MAX_PATH_LENGTH = 4096
 MAX_CONTENT_LENGTH = 1_000_000
 MIN_FILES_FOR_REVIEW = 3
@@ -79,13 +81,13 @@ def should_suggest_review(state: dict) -> tuple[bool, str]:
 
 def main() -> None:
     try:
-        data = json.load(sys.stdin)
+        data = load_stdin_json()
         if data.get("tool_name", "") not in ["Write", "Edit"]:
             sys.exit(0)
 
-        tool_input = data.get("tool_input", {})
-        file_path = tool_input.get("file_path", "")
-        content = tool_input.get("content", "") or tool_input.get("new_string", "")
+        tool_input_data = tool_input(data)
+        file_path = tool_input_data.get("file_path", "")
+        content = tool_input_data.get("content", "") or tool_input_data.get("new_string", "")
         if not validate_input(file_path, content):
             sys.exit(0)
         if not any(file_path.endswith(ext) for ext in [".rs", ".toml"]):
@@ -122,7 +124,7 @@ def main() -> None:
         sys.exit(0)
 
     except Exception as err:
-        print(f"Hook error: {err}", file=sys.stderr)
+        print_hook_error(err)
         sys.exit(0)
 
 

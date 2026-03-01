@@ -6,6 +6,8 @@ PreToolUse hook: Check if Codex consultation is recommended before Write/Edit.
 import json
 import sys
 
+from _shared import load_stdin_json, print_hook_error, tool_input
+
 MAX_PATH_LENGTH = 4096
 MAX_CONTENT_LENGTH = 1_000_000
 
@@ -71,10 +73,10 @@ def should_suggest_codex(file_path: str, content: str | None = None) -> tuple[bo
 
 def main() -> None:
     try:
-        data = json.load(sys.stdin)
-        tool_input = data.get("tool_input", {})
-        file_path = tool_input.get("file_path", "")
-        content = tool_input.get("content", "") or tool_input.get("new_string", "")
+        data = load_stdin_json()
+        tool_input_data = tool_input(data)
+        file_path = tool_input_data.get("file_path", "")
+        content = tool_input_data.get("content", "") or tool_input_data.get("new_string", "")
 
         if not validate_input(file_path, content):
             sys.exit(0)
@@ -99,7 +101,7 @@ def main() -> None:
         sys.exit(0)
 
     except Exception as err:
-        print(f"Hook error: {err}", file=sys.stderr)
+        print_hook_error(err)
         sys.exit(0)
 
 

@@ -8,6 +8,8 @@ import os
 import subprocess
 from pathlib import Path
 
+from _shared import load_stdin_json, print_hook_error, project_dir, tool_input
+
 MAX_PATH_LENGTH = 4096
 TOOLS_DAEMON_SERVICE = "tools-daemon"
 CONTAINER_WORKSPACE = "/workspace"
@@ -19,7 +21,7 @@ def validate_path(file_path: str) -> bool:
 
 def get_file_path() -> str | None:
     try:
-        return json.load(__import__("sys").stdin).get("tool_input", {}).get("file_path")
+        return tool_input(load_stdin_json()).get("file_path")
     except Exception:
         return None
 
@@ -91,19 +93,19 @@ def main() -> None:
     if not file_path or not validate_path(file_path) or not is_rust_file(file_path):
         return
 
-    project_dir = os.environ.get("CLAUDE_PROJECT_DIR", os.getcwd())
-    if not is_daemon_running(project_dir):
+    current_project_dir = project_dir()
+    if not is_daemon_running(current_project_dir):
         return
 
-    crate_dir = find_cargo_manifest(file_path) or project_dir
-    rel_path = os.path.relpath(file_path, project_dir) if file_path.startswith(project_dir) else file_path
-    container_file_path = host_to_container_path(file_path, project_dir)
+    crate_dir = find_cargo_manifest(file_path) or current_project_dir
+    rel_path = os.path.relpath(file_path, current_project_dir) if file_path.startswith(current_project_dir) else file_path
+    container_file_path = host_to_container_path(file_path, current_project_dir)
     issues: list[str] = []
 
     ret, stdout, stderr = run_in_daemon(
         ["rustfmt", "--edition", "2024", container_file_path],
         workdir=crate_dir,
-        project_dir=project_dir,
+        project_dir=current_project_dir,
     )
     if ret != 0:
         issues.append(f"rustfmt failed: {stderr or stdout}")
@@ -111,7 +113,7 @@ def main() -> None:
     ret, stdout, stderr = run_in_daemon(
         ["cargo", "clippy", "--", "-D", "warnings"],
         workdir=crate_dir,
-        project_dir=project_dir,
+        project_dir=current_project_dir,
     )
     if ret != 0 and (stderr or stdout).strip():
         issues.append(f"clippy: {(stderr or stdout)[:1500]}")

@@ -14,6 +14,8 @@ import json
 import re
 import sys
 
+from _shared import load_stdin_json, print_hook_error
+
 MULTIMODAL_EXTENSIONS = [
     ".pdf",
     ".mp4", ".mov", ".avi", ".mkv", ".webm",
@@ -123,7 +125,7 @@ def detect_agent(prompt: str) -> tuple[str | None, str, bool]:
 
 def main() -> None:
     try:
-        data = json.load(sys.stdin)
+        data = load_stdin_json()
         prompt = data.get("prompt", "")
 
         if len(prompt) < 10:
@@ -197,7 +199,7 @@ def main() -> None:
         sys.exit(0)
 
     except Exception as err:
-        print(f"Hook error: {err}", file=sys.stderr)
+        print_hook_error(err)
         sys.exit(0)
 
 

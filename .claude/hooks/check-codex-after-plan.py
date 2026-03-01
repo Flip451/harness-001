@@ -6,6 +6,8 @@ PostToolUse hook: Suggest Codex design validation after Task tool (planning).
 import json
 import sys
 
+from _shared import load_stdin_json, print_hook_error, tool_input
+
 PLAN_INPUT_KEYWORDS = [
     "plan", "architecture", "spec",
     "track:plan", "track:new", "track",
@@ -43,13 +45,13 @@ def looks_like_plan_task(tool_input: dict, tool_response: dict) -> bool:
 
 def main() -> None:
     try:
-        data = json.load(sys.stdin)
+        data = load_stdin_json()
         if data.get("tool_name", "") != "Task":
             sys.exit(0)
 
-        tool_input = data.get("tool_input", {})
+        tool_input_data = tool_input(data)
         tool_response = data.get("tool_response", {})
-        if not looks_like_plan_task(tool_input, tool_response):
+        if not looks_like_plan_task(tool_input_data, tool_response):
             sys.exit(0)
 
         output = {
@@ -69,7 +71,7 @@ def main() -> None:
         sys.exit(0)
 
     except Exception as err:
-        print(f"Hook error: {err}", file=sys.stderr)
+        print_hook_error(err)
         sys.exit(0)
 
 
