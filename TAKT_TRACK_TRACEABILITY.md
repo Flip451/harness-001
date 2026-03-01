@@ -86,7 +86,8 @@ cargo make takt-run
 cargo make verify-plan-progress
 cargo make verify-latest-track
 
-# Git notes
-cargo make note "<note text>"
+# Git notes (always use file-based: cargo make note <file>)
+git notes add -f -F .takt/pending-note.md HEAD  # from takt output
+cargo make note /tmp/note.md                     # arbitrary file
 git notes show HEAD
 ```
