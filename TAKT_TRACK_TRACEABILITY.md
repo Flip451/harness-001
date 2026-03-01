@@ -33,7 +33,17 @@
 - commit前チェック:
   - `cargo make commit`（内部で `verify-latest-track-local` を実行）
 
-## 4. `track/registry.md` Update Rules
+## 4. Interactive Implementation Contract
+
+`/track:implement` でも、`/track:full-cycle` と同じ `plan.md` 状態遷移を維持する。
+
+1. 実装開始時に対象タスクを `[ ] -> [~]` に更新する
+2. 実装完了時に対象タスクを `[~] -> [x]` に更新する
+3. ブロック時は `[~]` を維持し、理由を明記する
+4. 完了報告には更新した `plan.md` 項目を含める
+5. 完了扱いにする前に `cargo make ci` 相当の品質ゲートを通す
+
+## 5. `track/registry.md` Update Rules
 
 | Trigger | Required updates |
 |---------|------------------|
@@ -41,7 +51,7 @@
 | `/track:plan <feature>` approved | Keep the track as current focus, set `Next recommended command` to `/track:full-cycle <task>` or `/track:implement`, update `Last updated` |
 | `/track:commit <message>` | Refresh the registry status/result for the current track, move finished work to `Completed Tracks` when appropriate, update `Last updated` |
 
-## 5. 参照コマンド
+## 6. 参照コマンド
 
 ```bash
 # Direct piece execution
