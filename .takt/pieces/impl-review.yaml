@@ -14,7 +14,7 @@ movements:
       - Bash
       - Read
     rules:
-      - condition: "All quality checks passed (cargo make ci-local including check-layers and verify-arch-docs)"
+      - condition: "All quality checks passed (cargo make ci including check-layers, verify-arch-docs, verify-plan-progress, verify-orchestra, verify-latest-track)"
         next: rust-reviewer
       - condition: "Quality check failures detected"
         next: ABORT

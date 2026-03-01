@@ -128,6 +128,11 @@ def run_in_daemon(
 
 
 def main() -> None:
+    # Skip inside takt sessions to prevent double Docker exec
+    # (takt sets TAKT_SESSION=1 via Makefile env before spawning claude)
+    if os.environ.get("TAKT_SESSION"):
+        return
+
     file_path = get_file_path()
     if not file_path:
         return

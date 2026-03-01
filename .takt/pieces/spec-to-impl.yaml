@@ -49,7 +49,7 @@ movements:
       - Edit
       - Bash
     rules:
-      - condition: "All tests pass (cargo make test-local succeeded with 0 failures)"
+      - condition: "All tests pass (cargo make test succeeded with 0 failures)"
         next: quality-checker
       - condition: "Compilation errors that cannot be resolved after analysis"
         next: ABORT
@@ -63,9 +63,11 @@ movements:
       - Bash
       - Read
     rules:
-      - condition: "All checks pass: cargo make ci-local (fmt-check, clippy, test, check, deny, machete, check-layers, verify-arch-docs)"
+      - condition: "All checks pass: cargo make ci (fmt-check, clippy, test, check, deny, machete, check-layers, verify-arch-docs, verify-plan-progress, verify-orchestra, verify-latest-track)"
         next: COMPLETE
       - condition: "Formatting or clippy issues found"
         next: rust-implementer
       - condition: "Test failures found"
+        next: rust-implementer
+      - condition: "Verification failures (plan-progress/orchestra/latest-track)"
         next: rust-implementer

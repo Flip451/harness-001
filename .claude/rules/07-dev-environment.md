@@ -67,9 +67,9 @@ Include source links." 2>/dev/null
 
 ```bash
 rustfmt --edition 2024 src/main.rs
-cargo fmt -- --check         # CI用（修正なし確認のみ）
-cargo clippy -- -D warnings
-cargo clippy --tests -- -D warnings
+cargo make fmt-check         # CI用（修正なし確認のみ）
+cargo make clippy            # 標準 lint
+cargo make clippy-tests      # テスト対象のみ個別確認したい時
 ```
 
 ### rustfmt.toml
@@ -83,27 +83,26 @@ use_small_heuristics = "Max"
 ## Testing
 
 ```bash
-cargo test                      # 標準テスト
-cargo nextest run               # nextest（高速、並列）
-cargo nextest run test_name     # 特定テスト
-cargo llvm-cov --html           # カバレッジ
-cargo test -- --nocapture       # 出力表示
+cargo make test                 # 標準テスト
+cargo make test-one-exec test_name  # 特定テスト
+cargo make llvm-cov             # カバレッジ
+cargo make test-nocapture       # 出力表示（必要時のみ）
 ```
 
 ## Dependency Auditing
 
 ```bash
 cargo audit          # セキュリティ脆弱性
-cargo deny check     # ライセンス・禁止クレート
-cargo machete        # 未使用依存の検出
+cargo make deny      # ライセンス・禁止クレート
+cargo make machete   # 未使用依存の検出
 ```
 
 ## Pre-commit Checklist
 
-- [ ] `cargo fmt --check` passes
-- [ ] `cargo clippy -- -D warnings` passes
-- [ ] `cargo nextest run` passes
-- [ ] `cargo deny check` passes
+- [ ] `cargo make fmt-check` passes
+- [ ] `cargo make clippy` passes
+- [ ] `cargo make test` passes
+- [ ] `cargo make deny` passes
 
 ## Package Management
 

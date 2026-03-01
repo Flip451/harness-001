@@ -11,7 +11,7 @@ Execution rules:
 - Create a new directory under `track/items/` using a safe slug and timestamp/id as needed to avoid collisions.
 - Create `spec.md` and `plan.md` in the new track directory.
 - Initialize `spec.md` with feature goal, scope, constraints, and acceptance criteria sections.
-- Initialize `plan.md` with a task checklist using track state format: `[ ]`, `[~]`, `[x] <7hex>`.
+- Initialize `plan.md` with a task checklist using track state format: `[ ]`, `[~]`, `[x]`, `[x] <7hex>`.
 - Update `track/registry.md`:
   - add or refresh the active track row
   - set `Current Focus`

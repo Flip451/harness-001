@@ -70,12 +70,11 @@ pub trait UserRepository: Send + Sync {
 ## Commands
 
 ```bash
-cargo test                      # 標準テスト
-cargo nextest run               # nextest（高速、並列）
-cargo nextest run test_name     # 特定テスト
-cargo test --doc                # ドキュメントテスト
-cargo llvm-cov --html           # カバレッジ（HTML レポート）
-cargo test -- --nocapture       # テスト出力表示
+cargo make test                 # 標準の全体テスト
+cargo make test-one-exec test_name  # 単一テストの高速確認
+cargo make test-doc             # ドキュメントテスト（必要時のみ）
+cargo make llvm-cov             # カバレッジ（HTML レポート）
+cargo make test-nocapture       # テスト出力表示（必要時のみ）
 ```
 
 ## Checklist

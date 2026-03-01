@@ -69,8 +69,8 @@ Write to `track/items/<id>/plan.md`:
 - [ ] Implement `{TraitName}` for `{AdapterName}`
 
 ### Phase 4: Refactor & Quality
-- [ ] Run `cargo clippy -- -D warnings`, fix all issues
-- [ ] Run `cargo fmt`
+- [ ] Run `cargo make clippy`, fix all issues
+- [ ] Run `cargo make fmt`
 - [ ] All tests still pass
 
 ### Phase 5: Integration

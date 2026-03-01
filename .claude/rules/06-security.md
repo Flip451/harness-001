@@ -59,7 +59,7 @@ Err(AppError::Internal("Service unavailable".to_string()))
 
 ```bash
 cargo audit          # セキュリティ脆弱性チェック
-cargo deny check     # ライセンス・禁止クレートチェック
+cargo make deny      # ライセンス・禁止クレートチェック
 ```
 
 ## Code Review Checklist
@@ -70,4 +70,4 @@ cargo deny check     # ライセンス・禁止クレートチェック
 - [ ] エラーメッセージは内部情報を漏らさない
 - [ ] ログに機密情報が含まれていない
 - [ ] `unsafe` コードは最小限かつコメント付き
-- [ ] `cargo deny check` が通っている
+- [ ] `cargo make deny` が通っている

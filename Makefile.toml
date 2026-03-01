@@ -13,31 +13,37 @@ args = ["make", "--list-all-steps"]
 
 [tasks.takt-add]
 description = "Add a task to takt queue (piece selected interactively)"
+env = { TAKT_SESSION = "1" }
 command = "takt"
 args = ["add", "${@}"]
 
 [tasks.takt-run]
 description = "Run pending tasks from .takt/tasks.yaml"
+env = { TAKT_SESSION = "1" }
 command = "takt"
 args = ["run"]
 
 [tasks.takt-full-cycle]
 description = "Run full-cycle piece directly with guardrails"
+env = { TAKT_SESSION = "1" }
 command = "takt"
 args = ["--piece", "full-cycle", "--task", "${@}", "--skip-git", "--pipeline"]
 
 [tasks.takt-spec-to-impl]
 description = "Run spec-to-impl piece directly with guardrails"
+env = { TAKT_SESSION = "1" }
 command = "takt"
 args = ["--piece", "spec-to-impl", "--task", "${@}", "--skip-git", "--pipeline"]
 
 [tasks.takt-impl-review]
 description = "Run impl-review piece directly with guardrails"
+env = { TAKT_SESSION = "1" }
 command = "takt"
 args = ["--piece", "impl-review", "--task", "${@}", "--skip-git", "--pipeline"]
 
 [tasks.takt-tdd-cycle]
 description = "Run tdd-cycle piece directly with guardrails"
+env = { TAKT_SESSION = "1" }
 command = "takt"
 args = ["--piece", "tdd-cycle", "--task", "${@}", "--skip-git", "--pipeline"]
 
@@ -86,6 +92,27 @@ description = "Stop resident tools-daemon container"
 command = "docker"
 args = ["compose", "stop", "tools-daemon"]
 
+# Daemon-exec wrappers (fast TDD loop — requires tools-daemon running: cargo make tools-up)
+[tasks.fmt-exec]
+description = "Run fmt via tools-daemon exec (fast, requires tools-up)"
+command = "docker"
+args = ["compose", "exec", "-T", "tools-daemon", "cargo", "make", "fmt-local"]
+
+[tasks.clippy-exec]
+description = "Run clippy via tools-daemon exec (fast, requires tools-up)"
+command = "docker"
+args = ["compose", "exec", "-T", "tools-daemon", "cargo", "make", "clippy-local"]
+
+[tasks.test-exec]
+description = "Run all tests via tools-daemon exec (fast, requires tools-up)"
+command = "docker"
+args = ["compose", "exec", "-T", "tools-daemon", "cargo", "make", "test-local"]
+
+[tasks.test-one-exec]
+description = "Run a single nextest test via tools-daemon exec (fast, requires tools-up)"
+command = "docker"
+args = ["compose", "exec", "-T", "tools-daemon", "cargo", "nextest", "run", "${@}"]
+
 # Local quality tasks (executed inside container by default)
 [tasks.fmt-local]
 description = "Format all Rust code"
@@ -107,6 +134,16 @@ description = "Run tests with nextest"
 command = "cargo"
 args = ["nextest", "run", "--all-targets", "--all-features", "--no-tests=warn"]
 
+[tasks.test-doc-local]
+description = "Run documentation tests"
+command = "cargo"
+args = ["test", "--doc", "--all-features"]
+
+[tasks.test-nocapture-local]
+description = "Run tests with stdout/stderr shown"
+command = "cargo"
+args = ["test", "--all-features", "--", "--nocapture"]
+
 [tasks.check-local]
 description = "Run cargo check"
 command = "cargo"
@@ -121,6 +158,16 @@ args = ["deny", "check", "-D", "warnings"]
 description = "Find unused dependencies"
 command = "cargo"
 args = ["machete"]
+
+[tasks.clippy-tests-local]
+description = "Run clippy for test targets"
+command = "cargo"
+args = ["clippy", "--tests", "--all-features", "--", "-D", "warnings"]
+
+[tasks.llvm-cov-local]
+description = "Generate HTML coverage report"
+command = "cargo"
+args = ["llvm-cov", "--html", "--all-features"]
 
 [tasks.check-layers-local]
 description = "Check architectural layer dependencies"
@@ -172,6 +219,16 @@ description = "Run tests (docker compose)"
 command = "docker"
 args = ["compose", "run", "--rm", "tools", "cargo", "make", "test-local"]
 
+[tasks.test-doc]
+description = "Run documentation tests (docker compose)"
+command = "docker"
+args = ["compose", "run", "--rm", "tools", "cargo", "make", "test-doc-local"]
+
+[tasks.test-nocapture]
+description = "Run tests with stdout/stderr shown (docker compose)"
+command = "docker"
+args = ["compose", "run", "--rm", "tools", "cargo", "make", "test-nocapture-local"]
+
 [tasks.bacon]
 description = "Run bacon watcher (compose.dev overlay app service)"
 command = "docker"
@@ -196,6 +253,16 @@ args = ["compose", "run", "--rm", "tools", "cargo", "make", "deny-local"]
 description = "Run cargo-machete (docker compose)"
 command = "docker"
 args = ["compose", "run", "--rm", "tools", "cargo", "make", "machete-local"]
+
+[tasks.clippy-tests]
+description = "Run clippy for test targets (docker compose)"
+command = "docker"
+args = ["compose", "run", "--rm", "tools", "cargo", "make", "clippy-tests-local"]
+
+[tasks.llvm-cov]
+description = "Generate HTML coverage report (docker compose)"
+command = "docker"
+args = ["compose", "run", "--rm", "tools", "cargo", "make", "llvm-cov-local"]
 
 [tasks.check-layers]
 description = "Check layer dependencies (docker compose)"

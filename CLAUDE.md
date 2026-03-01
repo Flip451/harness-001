@@ -118,7 +118,7 @@ Normal flow:
 
 State rules:
 
-- `plan.md`: `[ ]`, `[~]`, `[x] <hash>`
+- `plan.md`: `[ ]`, `[~]`, `[x]`, `[x] <hash>`
 - registry updates: follow `TAKT_TRACK_TRACEABILITY.md`
 - implementation must not start while `track/tech-stack.md` still has unresolved `TODO:` entries
 
@@ -176,6 +176,7 @@ track/
 - Prefer `/track:*` in user-facing guidance
 - Do not use direct `git add` / `git commit`
 - Do not tell users to run `*-local` tasks directly
+- Keep `tools-daemon` running during `cargo make takt-*`; `lint-on-save` is suppressed in takt sessions via `TAKT_SESSION=1`
 - Keep `track/tech-stack.md` free of blocking `TODO:` before implementation
 - Keep `track/registry.md`, `spec.md`, and `plan.md` synchronized
 - Treat `cargo make ci` as the final integrity gate

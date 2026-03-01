@@ -78,19 +78,25 @@ quality-checker
 
 ## TDD サイクル（手動）
 
+tools-daemon 起動中（`cargo make tools-up`）は exec 経由で高速実行できる。
+
 ```
 1. Red Phase:
    - テストを書く（tests/ または #[cfg(test)]）
-   - cargo nextest run で失敗を確認（Red であることを必ず確認）
+   - 単一テスト確認（高速）:
+     cargo make test-one-exec {test_name}
+   - Red であることを必ず確認
 
 2. Green Phase:
    - テストを通す最小限のコードを書く
-   - cargo nextest run で全テスト通過を確認
+   - 単一テスト確認: cargo make test-one-exec {test_name}
+   - 全スイート確認: cargo make test-exec
 
 3. Refactor Phase:
    - テストが通ったままリファクタリング
-   - cargo clippy -- -D warnings でイディオム改善
-   - cargo fmt でフォーマット
+   - cargo make clippy-exec でイディオム改善
+   - cargo make fmt-exec でフォーマット
+   - cargo make test-exec で全テスト確認
 
 4. Commit:
    - cargo make commit（ci チェック込み）
@@ -103,7 +109,9 @@ quality-checker
 ```bash
 cargo make fmt-check           # フォーマット確認
 cargo make clippy              # 警告ゼロ
+cargo make clippy-tests        # テスト対象 lint
 cargo make test                # 全テスト通過
+cargo make test-doc            # doctest
 cargo make deny                # 依存関係チェック
 cargo make check-layers        # レイヤー依存違反チェック
 cargo make verify-arch-docs    # ドキュメント整合チェック

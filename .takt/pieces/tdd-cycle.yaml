@@ -19,7 +19,7 @@ movements:
       - Edit
       - Bash
     rules:
-      - condition: "Failing test written and confirmed FAILING (cargo nextest run shows this test as FAILED)"
+      - condition: "Failing test written and confirmed FAILING (cargo make test shows the target test as FAILED)"
         next: green-phase
       - condition: "Cannot write a meaningful test (requirements unclear)"
         next: ABORT
@@ -53,7 +53,7 @@ movements:
       - Edit
       - Bash
     rules:
-      - condition: "Code refactored, all tests pass, cargo clippy -D warnings clean, cargo fmt applied"
+      - condition: "Code refactored, all tests pass, cargo make clippy clean, cargo make fmt applied"
         next: COMPLETE
       - condition: "Refactoring introduced test failures"
         next: green-phase

@@ -18,25 +18,50 @@ strictly following the Red → Green → Refactor TDD cycle.
 
 ### TDD Cycle
 
+Use `cargo make *-exec` commands during the TDD loop. These run inside the
+already-running `tools-daemon` container via `docker compose exec`, skipping
+container startup overhead on every iteration.
+
+> **Prerequisite**: `tools-daemon` must be running (`cargo make tools-up`).
+> The `lint-on-save` hook is suppressed inside takt sessions automatically.
+
 **Red Phase** (MANDATORY):
+
 - Write the test FIRST
-- Run `cargo nextest run {test_name}` and CONFIRM it FAILS
+- Confirm only the target test fails (fast single-test check):
+
+  ```bash
+  cargo make test-one-exec {test_name}
+  ```
+
 - Do NOT proceed to Green if the test passes already (it means the test is wrong)
 
 **Green Phase**:
+
 - Write MINIMUM code to make the test pass
-- Run `cargo nextest run {test_name}` and confirm it PASSES
-- All previous tests must still pass
+- Confirm the target test passes:
+
+  ```bash
+  cargo make test-one-exec {test_name}
+  ```
+
+- Then confirm no regressions across the full suite:
+
+  ```bash
+  cargo make test-exec
+  ```
 
 **Refactor Phase**:
-- Run `cargo clippy -- -D warnings` and fix ALL issues
-- Run `cargo fmt`
-- Confirm all tests still pass with `cargo nextest run`
+
+- Run `cargo make clippy-exec` and fix ALL issues
+- Run `cargo make fmt-exec`
+- Confirm all tests still pass: `cargo make test-exec`
 
 ### After Each Task
 
-- Update `track/items/<id>/plan.md`: `[~]` → `[x]` with commit hash
-- Run `cargo nextest run` to confirm no regressions
+- Update `track/items/<id>/plan.md`: `[~]` → `[x]`
+- If a real git commit exists later, append its short hash to the completed `[x]` entry
+- Run `cargo make test-exec` to confirm no regressions
 
 ## Rust Rules (Strict)
 
@@ -57,18 +82,28 @@ strictly following the Red → Green → Refactor TDD cycle.
 
 ```bash
 # Build
-cargo build
-cargo check         # faster than build
+cargo make check    # docker-backed (run --rm)
+cargo build         # host-only fallback when explicitly needed
 
-# Test
-cargo nextest run
-cargo nextest run {test_name}    # specific test
-cargo test -- --nocapture       # with output
+# Test — exec (fast, requires tools-daemon running)
+cargo make test-one-exec {test_name}  # single test
+cargo make test-exec                  # full suite
 
-# Lint
-cargo clippy -- -D warnings
-cargo fmt
+# Test — run --rm (no daemon needed)
+cargo make test
+cargo make test-doc
+cargo make test-nocapture
 
-# Full CI check
+# Lint — exec (fast, requires tools-daemon running)
+cargo make clippy-exec
+cargo make fmt-exec
+
+# Lint — run --rm (no daemon needed)
+cargo make clippy
+cargo make clippy-tests
+cargo make fmt
+
+# Coverage / CI
+cargo make llvm-cov
 cargo make ci
 ```

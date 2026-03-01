@@ -14,11 +14,14 @@
 ## 2. 対応付けルール
 
 1. takt で実装を開始したら、対象トラック `plan.md` の着手タスクを `[ ] -> [~]` に更新する
-2. takt 実行で完了したタスクは `[~] -> [x] <commit-hash>` へ更新する
-3. takt 実行中に仕様変更が必要になった場合、`spec.md` と `plan.md` を同ターンで更新する
-4. `commit` 前に最新トラックの `spec.md` / `plan.md` の存在と非空を確認する
-5. PR 前に `plan.md` の状態記法整合（`[ ]`, `[~]`, `[x] <7hex>`）を確認する
-6. コミットは `cargo make commit` のみを使う（直接 `git commit` は禁止）
+2. `--skip-git` 付きの takt 実行で完了したタスクは `[~] -> [x]` に更新する
+3. `cargo make commit` 実行後、対応する完了タスクに実際の短縮コミットハッシュを追記してよい
+4. takt 実行中に仕様変更が必要になった場合、`spec.md` と `plan.md` を同ターンで更新する
+5. `commit` 前に最新トラックの `spec.md` / `plan.md` の存在と非空を確認する
+6. PR 前に `plan.md` の状態記法整合（`[ ]`, `[~]`, `[x]`, `[x] <7hex>`）を確認する
+7. コミットは `cargo make commit` のみを使う（直接 `git commit` は禁止）
+
+`[x]` は実装完了、`[x] <7hex>` はコミット紐付け済みの完了を表す。
 
 この文書は state transition と検証ルールだけを扱う。
 日常の作業手順と品質ゲートの全体像は `track/workflow.md` を参照する。

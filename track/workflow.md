@@ -21,11 +21,11 @@
 3. **型・インターフェース設計**: 実装前にドメイン型とトレイトを設計する
 4. **テスト作成（Red）**: テストを書き、失敗を確認する
 5. **実装（Green）**: テストを通す最小限のコードを書く
-6. **リファクタリング**: `cargo fmt` と `cargo clippy` を適用する
+6. **リファクタリング**: `cargo make fmt` と `cargo make clippy` を適用する
 7. **品質ゲート**: `cargo make ci` を通す
 8. **コミット**: `cargo make commit`
 
-`plan.md` の状態記法（`[ ]`, `[~]`, `[x] <hash>`）や takt 実行との対応は
+`plan.md` の状態記法（`[ ]`, `[~]`, `[x]`, `[x] <hash>`）や takt 実行との対応は
 `TAKT_TRACK_TRACEABILITY.md` を参照する。
 
 `track/registry.md` の更新タイミングも `TAKT_TRACK_TRACEABILITY.md` に従う。
@@ -77,6 +77,7 @@
 |------|------|
 | `[ ]` | 未着手 |
 | `[~]` | 進行中 |
+| `[x]` | 実装完了 |
 | `[x] abc1234` | 完了（コミットハッシュ付き） |
 
 詳細な更新タイミングと commit 前チェックは `TAKT_TRACK_TRACEABILITY.md` を参照する。

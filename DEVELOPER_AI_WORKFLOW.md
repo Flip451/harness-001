@@ -184,7 +184,8 @@ flowchart TD
 進捗記録のルール:
 
 - 開始時: `plan.md` を `[ ] -> [~]`
-- 完了時: `[~] -> [x] <commit-hash>`
+- 完了時: `[~] -> [x]`
+- コミット後: 必要なら `[x] -> [x] <commit-hash>`
 - 方針変更時: `spec.md` / `tech-stack.md` / 関連ドキュメントを同ターンで更新する
 
 ## 4. Terminal で使う補助コマンド
@@ -205,6 +206,13 @@ cargo make up           # 開発用 compose サービスを起動
 cargo make logs         # app ログを表示
 cargo make down         # 開発用 compose サービスを停止
 ```
+
+`cargo make takt-*` を実行する場合は `tools-daemon` を起動したままで構わない。
+`cargo make takt-*` タスクは `TAKT_SESSION=1` を設定して takt を起動するため、
+ネストした Claude Code セッション内では `.claude/hooks/lint-on-save.py` が自動的にスキップされる。
+`tools-daemon` が動いていれば TDD ループ中に `cargo make test-exec` / `cargo make clippy-exec` /
+`cargo make fmt-exec` / `cargo make test-one-exec <name>` が使えて、
+コンテナ起動オーバーヘッドなしに高速なフィードバックが得られる。
 
 ### 4.2 直接確認したい時の品質コマンド
 
@@ -317,7 +325,7 @@ Claude Code が必要に応じて次の観点を対話で確認し、要件を�
 2. 実装前に `track/tech-stack.md` の `TODO:` を解消する。
    技術選定が未確定のまま進めない。
 3. 進捗と設計を同時に更新する。
-   `plan.md` は `[ ]`, `[~]`, `[x] <7hex>` の記法に従い、方針変更時は関連ドキュメントも同じターンで更新する。
+   `plan.md` は `[ ]`, `[~]`, `[x]`, `[x] <7hex>` の記法に従い、方針変更時は関連ドキュメントも同じターンで更新する。
 4. 品質確認とコミットは `/track:*` 経由で行う。
    コミット前は `/track:ci`、コミット時は `/track:commit <message>` を使う。
 5. `git add` / `git commit` や `*-local` タスクを直接使わない。
