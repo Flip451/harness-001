@@ -152,6 +152,7 @@
       "Bash(git remote:*)",
       "Bash(git ls-files:*)",
       "Bash(git tag:*)",
+      "Bash(git notes:*)",
       "Bash(cargo:*)",
       "Bash(rustup:*)",
       "Bash(rustfmt:*)",
