@@ -56,7 +56,6 @@ Example (Hexagonal Architecture):
 
 | Crate | Version | Role | Notes |
 |-------|---------|------|-------|
-| tokio | 1.x | Async runtime | full features |
 | {crate} | {ver} | {role} | {notes} |
 
 ## Open Questions

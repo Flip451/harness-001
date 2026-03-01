@@ -329,8 +329,11 @@ description = "[gate] Verify orchestra hooks and agent definitions (docker compo
 command = "docker"
 args = ["compose", "run", "--rm", "tools", "cargo", "make", "verify-orchestra-local"]
 
+# Note: unlike verify-orchestra (docker compose), this task runs directly on the
+# host because it only uses bash/find and needs no Rust toolchain. When called via
+# ci-local, it already runs inside the Docker container that ci-local executes in.
 [tasks.verify-latest-track]
-description = "[gate] Verify latest track files on host"
+description = "[gate] Verify latest track files (host, no docker; uses bash/find only)"
 command = "cargo"
 args = ["make", "verify-latest-track-local"]
 

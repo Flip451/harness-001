@@ -31,6 +31,8 @@ require_line "$SETTINGS" '.claude/hooks/suggest-gemini-research.py' 'gemini-rese
 require_line "$SETTINGS" '.claude/hooks/block-direct-git-ops.py' 'direct git ops block hook'
 require_line "$SETTINGS" '.claude/hooks/error-to-codex.py' 'error-to-codex hook'
 require_line "$SETTINGS" '.claude/hooks/post-test-analysis.py' 'post-test-analysis hook'
+require_line "$SETTINGS" '.claude/hooks/check-codex-after-plan.py' 'codex-after-plan hook'
+require_line "$SETTINGS" '.claude/hooks/log-cli-tools.py' 'log-cli-tools hook'
 require_line "$SETTINGS" '.claude/hooks/lint-on-save.py' 'lint-on-save hook'
 require_line "$SETTINGS" '.claude/hooks/post-implementation-review.py' 'post-implementation-review hook'
 

@@ -64,7 +64,6 @@ flowchart TD
 | `/track:ci` | 品質ゲート一括実行 | レビュー前・コミット前 |
 | `/track:commit <message>` | ガード付きコミット | 直接 `git commit` の代わりに使う時 |
 | `/track:status` | 進捗確認 | 現在地を知りたい時 |
-| `/guide:add` | 外部長文ガイド索引を対話的に追加 | 新しい外部ガイドを取り込みたい時 |
 
 注: `<feature>` は作りたい機能名・作業名、`<task>` はその機能内で今回実行する具体的な作業のこと。まず `<feature>` でトラックを作り、その後実行単位ごとに `<task>` を指定する（例: `/track:new user-auth` → `/track:full-cycle "login endpoint with JWT validation"`）。
 
@@ -261,6 +260,9 @@ cargo make guides-fetch <guide-id>      # 必要なガイドだけローカル�
 1. `/architecture-customizer` で変更方針を決める
 2. Claude Code が Workspace構成・依存ルール・ドキュメントを同時に更新する
 3. Claude Code が内部で `cargo make check-layers` と `cargo make verify-arch-docs` を実行し、整合性を確認する
+
+補足:
+- `/architecture-customizer` はアーキテクチャ変更専用の入口であり、crate map、依存方向、検証コマンドまでまとめて扱う
 
 ## 7. AIへの依頼方法
 

@@ -57,6 +57,10 @@
 - [ ] `cargo make check-layers` passes
 - [ ] `cargo make verify-arch-docs` passes
 - [ ] `cargo make verify-plan-progress` passes
+- [ ] `cargo make verify-orchestra` passes
+- [ ] `cargo make verify-latest-track` passes
+
+`cargo make commit` は `cargo make ci`（上記すべてを含む）を通したあと `git commit` を実行する。
 
 ## Track Commands
 
@@ -70,6 +74,7 @@
 /track:ci                     # 標準CIチェック
 /track:commit <message>       # ガード付きコミット
 /track:status                 # 現在の進捗確認
+/architecture-customizer      # アーキテクチャ変更専用入口（/track:* とは別系列）
 ```
 
 ## plan.md Task States

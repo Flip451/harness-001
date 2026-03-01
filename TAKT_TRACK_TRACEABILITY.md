@@ -28,10 +28,11 @@
 
 ## 3. 強制ポイント
 
-- PR前チェック:
-  - `cargo make ci`（内部で `verify-plan-progress-local` を実行）
-- commit前チェック:
-  - `cargo make commit`（内部で `verify-latest-track-local` を実行）
+- `cargo make ci` が実行するゲート（`ci-local` 経由）:
+  - `verify-plan-progress-local` — plan.md 記法・状態検証
+  - `verify-orchestra-local` — hooks・権限・agent定義検証
+  - `verify-latest-track-local` — 最新トラックの spec.md / plan.md 非空確認
+- `cargo make commit` = `cargo make ci` + `git commit`（追加の独立ゲートなし）
 
 ## 4. Interactive Implementation Contract
 
@@ -46,7 +47,7 @@
 ## 5. `track/registry.md` Update Rules
 
 | Trigger | Required updates |
-|---------|------------------|
+| ------- | ---------------- |
 | `/track:new <feature>` | Add or refresh the active track row, set `Current Focus`, set `Next recommended command` to `/track:plan <feature>`, update `Last updated` |
 | `/track:plan <feature>` approved | Keep the track as current focus, set `Next recommended command` to `/track:full-cycle <task>` or `/track:implement`, update `Last updated` |
 | `/track:commit <message>` | Refresh the registry status/result for the current track, move finished work to `Completed Tracks` when appropriate, update `Last updated` |

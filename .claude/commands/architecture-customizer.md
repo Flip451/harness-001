@@ -1,0 +1,43 @@
+---
+description: Customize or migrate the workspace architecture safely.
+---
+
+Canonical wrapper for workspace architecture changes in this template.
+
+Execution:
+- Clarify the target architecture in Japanese with a concrete crate map before any edits.
+- Translate the target architecture into explicit dependency rules.
+- Update enforcement first, then crate layout, then documentation.
+- Run the architecture validation gates in order and stop if any gate fails.
+
+Required workflow:
+1. Define the target crate map under `apps/` and `libs/`.
+2. Define which crates may depend on which crates.
+3. Update architecture enforcement:
+   - `Cargo.toml`
+   - `deny.toml`
+   - `scripts/check_layers.sh`
+   - `Makefile.toml`
+4. Update crates and dependency edges.
+5. Update architecture-facing documents:
+   - `track/tech-stack.md`
+   - `track/workflow.md`
+   - `track/code_styleguides/rust.md`
+   - `CLAUDE.md` when the file tree changes
+6. Run:
+   - `bash -n scripts/check_layers.sh`
+   - `cargo fmt --all -- --check`
+   - `cargo make check-layers`
+   - `cargo make verify-arch-docs`
+   - `cargo deny check -D warnings`
+
+Behavior:
+- Treat this command as the single entry point for layered architecture migration.
+- Do not edit implementation crates before enforcement rules are updated.
+- Do not leave architecture docs behind the actual crate map.
+
+Output format:
+1. New crate map
+2. Enforced dependency rules
+3. Files changed
+4. Validation results

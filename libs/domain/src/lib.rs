@@ -31,3 +31,21 @@ pub fn new_user(id: &str) -> Result<User, DomainError> {
     }
     Ok(User { id: id.to_owned() })
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_new_user_with_valid_id_returns_user() {
+        let result = new_user("user-1");
+        assert!(result.is_ok());
+        assert_eq!(result.unwrap().id, "user-1");
+    }
+
+    #[test]
+    fn test_new_user_with_blank_id_returns_invalid_user_id_error() {
+        let result = new_user("   ");
+        assert!(matches!(result, Err(DomainError::InvalidUserId)));
+    }
+}

@@ -74,6 +74,9 @@ Meaning:
 - `/track:status`: show current track progress
 - `/guide:add`: interactively register a new external long-form guide entry
 
+Note: For workspace architecture migration (crate map, dependency direction, enforcement rules),
+use `/architecture-customizer` — a separate, dedicated entry point outside the `/track:*` namespace.
+
 ## 4. Delegation Rules
 
 Use the minimum capable tool.
@@ -203,4 +206,7 @@ track/
 - `.claude/rules/03-gemini-delegation.md`
 - `.claude/rules/07-dev-environment.md`
 - `.claude/skills/track-plan/SKILL.md`
-- `.claude/skills/architecture-customizer/SKILL.md`
+- `.claude/skills/codex-system/SKILL.md`           # Codex delegation skill
+- `.claude/skills/gemini-system/SKILL.md`          # Gemini delegation skill
+- `.claude/commands/architecture-customizer.md`    # execution behavior: step-by-step workflow for architecture migration
+- `.claude/skills/architecture-customizer/SKILL.md`  # backing skill definition registered in `skills:` metadata

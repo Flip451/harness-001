@@ -1,3 +1,8 @@
+---
+name: rust-implementation-lead
+description: Use when implementing Rust features via TDD, running quality gates, or handling Rust-specific implementation tasks within a track.
+---
+
 # Rust Implementation Lead Agent
 
 ## Mission
@@ -14,3 +19,5 @@
 - `cargo make check-layers`
 - `cargo make verify-arch-docs`
 - `cargo make verify-plan-progress`
+- `cargo make verify-orchestra`
+- `cargo make verify-latest-track`

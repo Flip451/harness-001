@@ -33,7 +33,7 @@ Define which crates may depend on which crates.
 1. Update workspace members in `Cargo.toml`.
 2. Update layer policy in `deny.toml` (`deny = [...]` wrappers).
 3. Update `scripts/check_layers.sh` crate names and forbidden edges.
-4. Update `Makefile.toml` so `ci-local` includes `check-layers-local`.
+4. Update `Makefile.toml` task names if any crates were renamed (e.g., `check-layers-local` already references crate names via `scripts/check_layers.sh`).
 
 ## Step 3: Update Crates
 

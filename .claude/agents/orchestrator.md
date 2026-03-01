@@ -1,3 +1,8 @@
+---
+name: orchestrator
+description: Use when coordinating multi-step track workflows, delegating to Claude/Codex/Gemini, or managing track state across spec/plan/registry.
+---
+
 # Orchestrator Agent
 
 ## Mission

@@ -20,6 +20,9 @@
        ├── Phase 2.5: Agent Teams（Researcher ↔ Architect）
        └── Phase 3: 計画作成 → ユーザー承認 → plan.md 更新
 
+アーキテクチャ変更が主題の場合:
+   └── /architecture-customizer             # crate map・依存方向・検証ルールをまとめて更新
+
 `/track:new` は spec の器を作る段階、
 `/track:plan` はその spec を前提に調査・設計・plan 作成を行う段階。
 
@@ -109,17 +112,25 @@ tools-daemon 起動中（`cargo make tools-up`）は exec 経由で高速実行�
 
 ## Rust 品質ゲート
 
-コミット前に必ずすべてを通過させる：
+`cargo make ci`（= `cargo make commit` の前提）が実行するゲート：
 
 ```bash
 cargo make fmt-check           # フォーマット確認
 cargo make clippy              # 警告ゼロ
-cargo make clippy-tests        # テスト対象 lint
 cargo make test                # 全テスト通過
-cargo make test-doc            # doctest
 cargo make deny                # 依存関係チェック
 cargo make check-layers        # レイヤー依存違反チェック
 cargo make verify-arch-docs    # ドキュメント整合チェック
+cargo make verify-plan-progress  # plan.md 状態検証
+cargo make verify-orchestra      # settings.json hooks・権限・agent定義チェック
+cargo make verify-latest-track   # 最新トラックの spec.md + plan.md 非空確認
+```
+
+以下はオプション（`cargo make ci` には含まれない）：
+
+```bash
+cargo make clippy-tests        # テスト対象のみ個別確認
+cargo make test-doc            # doctest（docコメントの例示コード確認）
 ```
 
 ## Track コマンド
@@ -134,6 +145,7 @@ cargo make verify-arch-docs    # ドキュメント整合チェック
 /track:ci                     # 標準CIチェック
 /track:commit <message>       # ガード付きコミット
 /track:status                 # 現在の進捗確認
+/architecture-customizer      # アーキテクチャ変更専用入口
 /guide:add                    # 外部長文ガイド索引を対話的に追加
 ```
 

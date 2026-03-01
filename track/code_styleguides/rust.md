@@ -82,6 +82,9 @@ pub async fn register_user(email: &str) -> Result<User, DomainError> {
 
 ## Trait Design
 
+> **Note**: The async examples below apply when an async runtime (e.g., tokio) is chosen.
+> Confirm `track/tech-stack.md` runtime decision before adopting `async_trait`.
+
 ```rust
 use async_trait::async_trait;
 
