@@ -32,12 +32,12 @@ DESIGN_REVIEW_MESSAGE = (
 )
 
 
-def looks_like_plan_task(tool_input: dict, tool_response: dict) -> bool:
-    subagent_type = (tool_input.get("subagent_type") or "").lower()
+def looks_like_plan_task(task_input: dict, tool_response: dict) -> bool:
+    subagent_type = (task_input.get("subagent_type") or "").lower()
     if subagent_type in EXCLUDED_SUBAGENT_TYPES:
         return False
 
-    combined_input = ((tool_input.get("prompt") or "") + " " + (tool_input.get("description") or "")).lower()
+    combined_input = ((task_input.get("prompt") or "") + " " + (task_input.get("description") or "")).lower()
     response_text = tool_response_text(tool_response).lower()
 
     input_match = any(keyword in combined_input for keyword in PLAN_INPUT_KEYWORDS)

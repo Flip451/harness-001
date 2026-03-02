@@ -163,11 +163,11 @@ track/
 ├── workflow.md             # workflow rules
 ├── code_styleguides/       # style guides
 ├── registry.md             # track registry
-	└── items/<id>/
-	    ├── spec.md             # what to build
-	    ├── plan.md             # how to build
-	    ├── verification.md     # manual verification record
-	    └── metadata.json       # track metadata
+└── items/<id>/
+    ├── spec.md             # what to build
+    ├── plan.md             # how to build
+    ├── verification.md     # manual verification record
+    └── metadata.json       # track metadata
 ```
 
 ## 8. Guardrails

@@ -19,6 +19,7 @@ PY
 
 if [ -z "${latest_track:-}" ]; then
   echo "[OK] No tracks yet. Skipping latest-track file check."
+  echo "--- verify_latest_track_files PASSED ---"
   exit 0
 fi
 
@@ -57,3 +58,4 @@ if [ ! -s "$verification_file" ]; then
 fi
 
 echo "[OK] Latest track has non-empty spec.md, plan.md, and verification.md: $latest_track"
+echo "--- verify_latest_track_files PASSED ---"
