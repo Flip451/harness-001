@@ -1,0 +1,101 @@
+import importlib.util
+import sys
+import unittest
+from pathlib import Path
+
+
+def load_agent_router_module():
+    hooks_dir = Path(__file__).resolve().parent
+    module_path = hooks_dir / "agent-router.py"
+    sys.path.insert(0, str(hooks_dir))
+    spec = importlib.util.spec_from_file_location("agent_router", module_path)
+    assert spec is not None
+    assert spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+agent_router = load_agent_router_module()
+
+
+class AgentRouterTest(unittest.TestCase):
+    def test_workflow_trigger_wins_over_generic_review(self) -> None:
+        agent, trigger, is_multimodal = agent_router.detect_agent("/track:review current change")
+        self.assertEqual(agent, "workflow")
+        self.assertEqual(trigger, "track")
+        self.assertFalse(is_multimodal)
+
+    def test_gemini_research_wins_over_codex_analysis_words(self) -> None:
+        agent, trigger, is_multimodal = agent_router.detect_agent(
+            "Please analyze the codebase and compare the latest crate options"
+        )
+        self.assertEqual(agent, "gemini-research")
+        self.assertEqual(trigger, "latest")
+        self.assertFalse(is_multimodal)
+
+    def test_codex_used_for_design_prompt_without_research_signal(self) -> None:
+        agent, trigger, is_multimodal = agent_router.detect_agent(
+            "Help me design the ownership model for this trait"
+        )
+        self.assertEqual(agent, "codex")
+        self.assertEqual(trigger, "design")
+        self.assertFalse(is_multimodal)
+
+    def test_multimodal_file_keeps_highest_priority(self) -> None:
+        agent, trigger, is_multimodal = agent_router.detect_agent(
+            "Review docs/design.pdf and analyze the architecture"
+        )
+        self.assertEqual(agent, "gemini-multimodal")
+        self.assertEqual(trigger, "docs/design.pdf")
+        self.assertTrue(is_multimodal)
+
+    def test_codex_message_uses_template_constant(self) -> None:
+        message = agent_router.build_codex_message("design")
+        self.assertEqual(
+            message,
+            agent_router.CODEX_TEMPLATE.format(
+                prefix=agent_router.CODEX_PREFIX,
+                trigger="design",
+            ),
+        )
+
+    def test_workflow_message_uses_template_constant(self) -> None:
+        message = agent_router.build_workflow_message("track")
+        self.assertEqual(
+            message,
+            agent_router.WORKFLOW_TEMPLATE.format(
+                prefix=agent_router.WORKFLOW_PREFIX,
+                trigger="track",
+            ),
+        )
+
+    def test_workflow_trigger_does_not_match_specific_word_fragment(self) -> None:
+        agent, trigger, is_multimodal = agent_router.detect_agent(
+            "Please make this specific review tighter"
+        )
+        self.assertNotEqual(agent, "workflow")
+        self.assertEqual((agent, trigger, is_multimodal), ("codex", "review", False))
+
+    def test_workflow_trigger_does_not_match_tracking_word_fragment(self) -> None:
+        agent, trigger, is_multimodal = agent_router.detect_agent(
+            "We are tracking a bug in production"
+        )
+        self.assertNotEqual(agent, "workflow")
+        self.assertEqual((agent, trigger, is_multimodal), ("codex", "bug", False))
+
+    def test_codex_design_beats_generic_track_workflow_hint(self) -> None:
+        agent, trigger, is_multimodal = agent_router.detect_agent(
+            "track の設計をレビューして"
+        )
+        self.assertEqual((agent, trigger, is_multimodal), ("codex", "設計", False))
+
+    def test_gemini_research_beats_generic_spec_workflow_hint(self) -> None:
+        agent, trigger, is_multimodal = agent_router.detect_agent(
+            "spec を調べて設計方針を考えて"
+        )
+        self.assertEqual((agent, trigger, is_multimodal), ("gemini-research", "調べて", False))
+
+
+if __name__ == "__main__":
+    unittest.main()

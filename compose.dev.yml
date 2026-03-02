@@ -1,5 +1,6 @@
 services:
   app:
+    # This service is a local bacon watcher, not the production runtime server.
     image: rust-sdd-template-dev:latest
     build:
       context: .
@@ -16,4 +17,3 @@ services:
       SCCACHE_DIR: /opt/sccache
       BACON_JOB: run
     command: bash -lc "bacon ${BACON_JOB} --headless"
-

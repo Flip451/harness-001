@@ -90,12 +90,54 @@ WORKFLOW_TRIGGERS = {
     ],
 }
 
+MULTIMODAL_PREFIX = "[Multimodal File Detected]"
+MULTIMODAL_TEMPLATE = (
+    "{prefix} Found '{trigger}' in prompt. "
+    "**MUST** use Gemini CLI to process this file. "
+    '`gemini -p "Extract: {{what to extract}}" < {trigger} 2>/dev/null`'
+)
+CODEX_PREFIX = "[Agent Routing]"
+CODEX_TEMPLATE = (
+    "{prefix} Detected '{trigger}' -- this Rust task may benefit from "
+    "Codex CLI for planning, design, ownership/lifetime analysis, or complex implementation. "
+    'Consider: `codex exec --model gpt-5.3-codex --sandbox read-only --full-auto "{{task description}}"` '
+    "for architecture decisions, planning, debugging, or complex Rust analysis."
+)
+GEMINI_RESEARCH_PREFIX = "[Gemini Research]"
+GEMINI_RESEARCH_TEMPLATE = (
+    "{prefix} Detected '{trigger}' -- use Gemini CLI (1M context) "
+    "for this task. For Rust crate research: "
+    '`gemini -p "Research Rust crate: {{name}}. Latest version, features, '
+    'idiomatic usage, known issues, alternatives" 2>/dev/null` '
+    "Save results to .claude/docs/research/."
+)
+WORKFLOW_PREFIX = "[Workflow Hint]"
+WORKFLOW_TEMPLATE = (
+    "{prefix} Detected '{trigger}' -- consider using the appropriate tool: "
+    "For new feature spec: `/track:new <name>` -> creates track/items/<id>/spec.md. "
+    "For planning in Claude Code: `/track:plan <feature>`. "
+    "For autonomous full cycle in Claude Code: `/track:full-cycle <task>`. "
+    "For interactive parallel implementation/review: `/track:implement` / `/track:review`. "
+    "For validation and commit: `/track:ci` / `/track:commit <message>`. "
+    'For automated workflow: `cargo make takt-full-cycle "<task>"` / '
+    '`cargo make takt-spec-to-impl "<task>"` / '
+    '`cargo make takt-impl-review "<task>"` / '
+    '`cargo make takt-tdd-cycle "<task>"`.'
+)
+
 
 def detect_multimodal_file(prompt: str) -> str | None:
     match = MULTIMODAL_PATTERN.search(prompt)
     if match:
         return match.group(0).strip().rstrip('"\',')
     return None
+
+
+def trigger_matches(prompt_lower: str, trigger: str) -> bool:
+    if re.search(r"[a-z0-9]", trigger):
+        pattern = rf"(?<![a-z0-9_]){re.escape(trigger)}(?![a-z0-9_])"
+        return re.search(pattern, prompt_lower) is not None
+    return trigger in prompt_lower
 
 
 def detect_agent(prompt: str) -> tuple[str | None, str, bool]:
@@ -105,22 +147,45 @@ def detect_agent(prompt: str) -> tuple[str | None, str, bool]:
     if multimodal_file:
         return "gemini-multimodal", multimodal_file, True
 
-    for triggers in CODEX_TRIGGERS.values():
-        for trigger in triggers:
-            if trigger in prompt_lower:
-                return "codex", trigger, False
+    # Explicit slash commands should always surface workflow guidance first.
+    if "/track:" in prompt_lower or "/architecture-customizer" in prompt_lower:
+        for triggers in WORKFLOW_TRIGGERS.values():
+            for trigger in triggers:
+                if trigger_matches(prompt_lower, trigger):
+                    return "workflow", trigger, False
 
     for triggers in GEMINI_RESEARCH_TRIGGERS.values():
         for trigger in triggers:
-            if trigger in prompt_lower:
+            if trigger_matches(prompt_lower, trigger):
                 return "gemini-research", trigger, False
+
+    for triggers in CODEX_TRIGGERS.values():
+        for trigger in triggers:
+            if trigger_matches(prompt_lower, trigger):
+                return "codex", trigger, False
 
     for triggers in WORKFLOW_TRIGGERS.values():
         for trigger in triggers:
-            if trigger in prompt_lower:
+            if trigger_matches(prompt_lower, trigger):
                 return "workflow", trigger, False
 
     return None, "", False
+
+
+def build_multimodal_message(trigger: str) -> str:
+    return MULTIMODAL_TEMPLATE.format(prefix=MULTIMODAL_PREFIX, trigger=trigger)
+
+
+def build_codex_message(trigger: str) -> str:
+    return CODEX_TEMPLATE.format(prefix=CODEX_PREFIX, trigger=trigger)
+
+
+def build_gemini_research_message(trigger: str) -> str:
+    return GEMINI_RESEARCH_TEMPLATE.format(prefix=GEMINI_RESEARCH_PREFIX, trigger=trigger)
+
+
+def build_workflow_message(trigger: str) -> str:
+    return WORKFLOW_TEMPLATE.format(prefix=WORKFLOW_PREFIX, trigger=trigger)
 
 
 def main() -> None:
@@ -137,11 +202,7 @@ def main() -> None:
             output = {
                 "hookSpecificOutput": {
                     "hookEventName": "UserPromptSubmit",
-                    "additionalContext": (
-                        f"[Multimodal File Detected] Found '{trigger}' in prompt. "
-                        "**MUST** use Gemini CLI to process this file. "
-                        f'`gemini -p "Extract: {{what to extract}}" < {trigger} 2>/dev/null`'
-                    ),
+                    "additionalContext": build_multimodal_message(trigger),
                 }
             }
             print(json.dumps(output))
@@ -150,13 +211,7 @@ def main() -> None:
             output = {
                 "hookSpecificOutput": {
                     "hookEventName": "UserPromptSubmit",
-                    "additionalContext": (
-                        f"[Agent Routing] Detected '{trigger}' -- this Rust task may benefit from "
-                        "Codex CLI for planning, design, ownership/lifetime analysis, or complex implementation. "
-                        "Consider: `codex exec --model gpt-5.3-codex --sandbox read-only --full-auto "
-                        '"{task description}"` for architecture decisions, planning, debugging, '
-                        "or complex Rust analysis."
-                    ),
+                    "additionalContext": build_codex_message(trigger),
                 }
             }
             print(json.dumps(output))
@@ -165,13 +220,7 @@ def main() -> None:
             output = {
                 "hookSpecificOutput": {
                     "hookEventName": "UserPromptSubmit",
-                    "additionalContext": (
-                        f"[Gemini Research] Detected '{trigger}' -- use Gemini CLI (1M context) "
-                        "for this task. For Rust crate research: "
-                        '`gemini -p "Research Rust crate: {{name}}. Latest version, features, '
-                        'idiomatic usage, known issues, alternatives" 2>/dev/null` '
-                        "Save results to .claude/docs/research/."
-                    ),
+                    "additionalContext": build_gemini_research_message(trigger),
                 }
             }
             print(json.dumps(output))
@@ -180,18 +229,7 @@ def main() -> None:
             output = {
                 "hookSpecificOutput": {
                     "hookEventName": "UserPromptSubmit",
-                    "additionalContext": (
-                        f"[Workflow Hint] Detected '{trigger}' -- consider using the appropriate tool: "
-                        "For new feature spec: `/track:new <name>` -> creates track/items/<id>/spec.md. "
-                        "For planning in Claude Code: `/track:plan <feature>`. "
-                        "For autonomous full cycle in Claude Code: `/track:full-cycle <task>`. "
-                        "For interactive parallel implementation/review: `/track:implement` / `/track:review`. "
-                        "For validation and commit: `/track:ci` / `/track:commit <message>`. "
-                        'For automated workflow: `cargo make takt-full-cycle "<task>"` / '
-                        '`cargo make takt-spec-to-impl "<task>"` / '
-                        '`cargo make takt-impl-review "<task>"` / '
-                        '`cargo make takt-tdd-cycle "<task>"`.'
-                    ),
+                    "additionalContext": build_workflow_message(trigger),
                 }
             }
             print(json.dumps(output))

@@ -13,6 +13,8 @@ from _shared import load_stdin_json, print_hook_error, project_dir, tool_input
 MAX_PATH_LENGTH = 4096
 TOOLS_DAEMON_SERVICE = "tools-daemon"
 CONTAINER_WORKSPACE = "/workspace"
+LINT_ON_SAVE_PREFIX = "[lint-on-save]"
+LINT_ON_SAVE_SUFFIX = "Run `cargo make clippy` for full details."
 
 
 def validate_path(file_path: str) -> bool:
@@ -85,6 +87,10 @@ def run_in_daemon(cmd: list[str], workdir: str, project_dir: str) -> tuple[int, 
         return 1, "", str(err)
 
 
+def build_lint_message(rel_path: str, issues: list[str]) -> str:
+    return f"{LINT_ON_SAVE_PREFIX} Issues in {rel_path}: " + " | ".join(issues[:2]) + f" {LINT_ON_SAVE_SUFFIX}"
+
+
 def main() -> None:
     if os.environ.get("TAKT_SESSION"):
         return
@@ -123,11 +129,7 @@ def main() -> None:
             json.dumps(
                 {
                     "hookSpecificOutput": {
-                        "additionalContext": (
-                            f"[lint-on-save] Issues in {rel_path}: "
-                            + " | ".join(issues[:2])
-                            + " Run `cargo make clippy` for full details."
-                        )
+                        "additionalContext": build_lint_message(rel_path, issues)
                     }
                 }
             )

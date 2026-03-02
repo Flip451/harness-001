@@ -31,6 +31,7 @@ __pycache__/
 
 # --- Temp / local scratch ---
 tmp/
+.track-template-dev
 
 # --- Local cached external reference guides (not version-controlled) ---
 .cache/external-guides/

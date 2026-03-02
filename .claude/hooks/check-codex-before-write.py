@@ -6,7 +6,7 @@ PreToolUse hook: Check if Codex consultation is recommended before Write/Edit.
 import json
 import sys
 
-from _shared import load_stdin_json, print_hook_error, tool_input
+from _shared import load_stdin_json, print_hook_error, tool_input, tool_input_text
 
 MAX_PATH_LENGTH = 4096
 MAX_CONTENT_LENGTH = 1_000_000
@@ -38,6 +38,10 @@ SIMPLE_EDIT_PATHS = [
     "track/product.md", "track/registry.md",
 ]
 
+CONTENT_REASON_TEMPLATE = "Content contains '{indicator}' -- Rust ownership/trait/async design pattern"
+LONG_SOURCE_REASON = "New Rust source file -- consider architecture review before writing"
+PATH_REASON_TEMPLATE = "File path contains '{indicator}' -- likely a Rust design/domain file"
+
 
 def validate_input(file_path: str, content: str) -> bool:
     if not file_path or len(file_path) > MAX_PATH_LENGTH:
@@ -56,17 +60,17 @@ def should_suggest_codex(file_path: str, content: str | None = None) -> tuple[bo
         if pattern.lower() in filepath_lower:
             return False, ""
 
-    for indicator in DESIGN_INDICATORS_PATH:
-        if indicator.lower() in filepath_lower:
-            return True, f"File path contains '{indicator}' -- likely a Rust design/domain file"
-
     if content:
         for indicator in DESIGN_INDICATORS_CONTENT:
             if indicator in content:
-                return True, f"Content contains '{indicator}' -- Rust ownership/trait/async design pattern"
+                return True, CONTENT_REASON_TEMPLATE.format(indicator=indicator)
 
         if file_path.endswith(".rs") and ("/src/" in file_path or file_path.startswith("src/")) and len(content) > 200:
-            return True, "New Rust source file -- consider architecture review before writing"
+            return True, LONG_SOURCE_REASON
+
+    for indicator in DESIGN_INDICATORS_PATH:
+        if indicator.lower() in filepath_lower:
+            return True, PATH_REASON_TEMPLATE.format(indicator=indicator)
 
     return False, ""
 
@@ -76,7 +80,7 @@ def main() -> None:
         data = load_stdin_json()
         tool_input_data = tool_input(data)
         file_path = tool_input_data.get("file_path", "")
-        content = tool_input_data.get("content", "") or tool_input_data.get("new_string", "")
+        content = tool_input_text(tool_input_data, "content", "new_string")
 
         if not validate_input(file_path, content):
             sys.exit(0)

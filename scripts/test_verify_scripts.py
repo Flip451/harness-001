@@ -1,0 +1,226 @@
+import json
+import os
+import subprocess
+import tempfile
+import unittest
+from pathlib import Path
+
+
+PROJECT_ROOT = Path(__file__).resolve().parent.parent
+
+
+class VerifyScriptsTest(unittest.TestCase):
+    def run_script(self, script_name: str, setup) -> subprocess.CompletedProcess[str]:
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            root = Path(tmp_dir)
+            scripts_dir = root / "scripts"
+            scripts_dir.mkdir(parents=True, exist_ok=True)
+            target_script = scripts_dir / script_name
+            target_script.write_text(
+                (PROJECT_ROOT / "scripts" / script_name).read_text(encoding="utf-8"),
+                encoding="utf-8",
+            )
+            setup(root)
+            return subprocess.run(
+                ["bash", str(target_script)],
+                cwd=root,
+                text=True,
+                capture_output=True,
+                check=False,
+            )
+
+    def test_verify_plan_progress_allows_zero_in_progress_tasks(self) -> None:
+        def setup(root: Path) -> None:
+            track_dir = root / "track" / "items" / "demo"
+            track_dir.mkdir(parents=True, exist_ok=True)
+            (track_dir / "spec.md").write_text("# spec\n", encoding="utf-8")
+            (track_dir / "plan.md").write_text("- [x] done\n- [ ] next\n", encoding="utf-8")
+
+        result = self.run_script("verify_plan_progress.sh", setup)
+
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn("In-progress task count is acceptable: 0", result.stdout)
+
+    def test_verify_plan_progress_rejects_invalid_task_state(self) -> None:
+        def setup(root: Path) -> None:
+            track_dir = root / "track" / "items" / "demo"
+            track_dir.mkdir(parents=True, exist_ok=True)
+            (track_dir / "spec.md").write_text("# spec\n", encoding="utf-8")
+            (track_dir / "plan.md").write_text("- [/] invalid state\n", encoding="utf-8")
+
+        result = self.run_script("verify_plan_progress.sh", setup)
+
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("Invalid task state format", result.stdout)
+        self.assertIn("- [/] invalid state", result.stdout)
+
+    def test_verify_track_metadata_rejects_invalid_json(self) -> None:
+        def setup(root: Path) -> None:
+            track_dir = root / "track" / "items" / "demo"
+            track_dir.mkdir(parents=True, exist_ok=True)
+            (track_dir / "metadata.json").write_text(
+                '{"id":"demo", broken, "title":"x", "status":"todo"}\n',
+                encoding="utf-8",
+            )
+
+        result = self.run_script("verify_track_metadata.sh", setup)
+
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("Invalid JSON", result.stdout)
+
+    def test_verify_track_metadata_accepts_valid_json(self) -> None:
+        def setup(root: Path) -> None:
+            track_dir = root / "track" / "items" / "demo"
+            track_dir.mkdir(parents=True, exist_ok=True)
+            (track_dir / "metadata.json").write_text(
+                json.dumps(
+                    {
+                        "id": "demo",
+                        "title": "Demo",
+                        "status": "planned",
+                        "created_at": "2026-03-02",
+                        "updated_at": "2026-03-02",
+                    }
+                )
+                + "\n",
+                encoding="utf-8",
+            )
+
+        result = self.run_script("verify_track_metadata.sh", setup)
+
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn("verify_track_metadata PASSED", result.stdout)
+
+    def test_verify_track_metadata_rejects_non_string_and_invalid_status_values(self) -> None:
+        def setup(root: Path) -> None:
+            track_dir = root / "track" / "items" / "demo"
+            track_dir.mkdir(parents=True, exist_ok=True)
+            (track_dir / "metadata.json").write_text(
+                json.dumps(
+                    {
+                        "id": None,
+                        "title": "",
+                        "status": "todo",
+                        "created_at": 1,
+                        "updated_at": [],
+                    }
+                )
+                + "\n",
+                encoding="utf-8",
+            )
+
+        result = self.run_script("verify_track_metadata.sh", setup)
+
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("Key 'id' must be a non-empty string", result.stdout)
+        self.assertIn("Key 'title' must be a non-empty string", result.stdout)
+        self.assertIn("Key 'created_at' must be a non-empty string", result.stdout)
+        self.assertIn("Key 'updated_at' must be a non-empty string", result.stdout)
+
+    def test_verify_track_metadata_rejects_directory_id_mismatch(self) -> None:
+        def setup(root: Path) -> None:
+            track_dir = root / "track" / "items" / "demo"
+            track_dir.mkdir(parents=True, exist_ok=True)
+            (track_dir / "metadata.json").write_text(
+                json.dumps(
+                    {
+                        "id": "other",
+                        "title": "Demo",
+                        "status": "planned",
+                        "created_at": "2026-03-02",
+                        "updated_at": "2026-03-02",
+                    }
+                )
+                + "\n",
+                encoding="utf-8",
+            )
+
+        result = self.run_script("verify_track_metadata.sh", setup)
+
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("metadata id 'other' does not match directory 'demo'", result.stdout)
+
+    def test_verify_track_metadata_rejects_unknown_status(self) -> None:
+        def setup(root: Path) -> None:
+            track_dir = root / "track" / "items" / "demo"
+            track_dir.mkdir(parents=True, exist_ok=True)
+            (track_dir / "metadata.json").write_text(
+                json.dumps(
+                    {
+                        "id": "demo",
+                        "title": "Demo",
+                        "status": "todo",
+                        "created_at": "2026-03-02",
+                        "updated_at": "2026-03-02",
+                    }
+                )
+                + "\n",
+                encoding="utf-8",
+            )
+
+        result = self.run_script("verify_track_metadata.sh", setup)
+
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("Invalid status 'todo'", result.stdout)
+
+    def test_verify_latest_track_checks_newest_directory(self) -> None:
+        def setup(root: Path) -> None:
+            older = root / "track" / "items" / "old"
+            newer = root / "track" / "items" / "new"
+            older.mkdir(parents=True, exist_ok=True)
+            newer.mkdir(parents=True, exist_ok=True)
+
+            for path in ("spec.md", "plan.md", "verification.md"):
+                (older / path).write_text("ok\n", encoding="utf-8")
+
+            (newer / "spec.md").write_text("ok\n", encoding="utf-8")
+            (newer / "plan.md").write_text("ok\n", encoding="utf-8")
+
+            os.utime(older, (1, 1))
+            os.utime(newer, (2, 2))
+
+        result = self.run_script("verify_latest_track_files.sh", setup)
+
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("Latest track is missing verification.md: track/items/new/verification.md", result.stdout)
+
+    def test_verify_tech_stack_fails_by_default_without_tracks(self) -> None:
+        def setup(root: Path) -> None:
+            track_dir = root / "track"
+            track_dir.mkdir(parents=True, exist_ok=True)
+            (track_dir / "tech-stack.md").write_text("- **DB**: `TODO: PostgreSQL / SQLite / MySQL / なし`\n", encoding="utf-8")
+
+        result = self.run_script("verify_tech_stack_ready.sh", setup)
+
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("Unresolved tech stack TODOs found", result.stdout)
+
+    def test_verify_tech_stack_enforces_todos_even_with_marker_when_tracks_exist(self) -> None:
+        def setup(root: Path) -> None:
+            track_dir = root / "track"
+            track_dir.mkdir(parents=True, exist_ok=True)
+            (track_dir / "tech-stack.md").write_text("- **DB**: `TODO: PostgreSQL / SQLite / MySQL / なし`\n", encoding="utf-8")
+            (root / ".track-template-dev").write_text("", encoding="utf-8")
+            (root / "track" / "items" / "a").mkdir(parents=True, exist_ok=True)
+            (root / "track" / "items" / "b").mkdir(parents=True, exist_ok=True)
+
+        result = self.run_script("verify_tech_stack_ready.sh", setup)
+
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("Unresolved tech stack TODOs found", result.stdout)
+
+    def test_verify_tech_stack_skips_in_template_dev_mode_without_tracks(self) -> None:
+        def setup(root: Path) -> None:
+            track_dir = root / "track"
+            track_dir.mkdir(parents=True, exist_ok=True)
+            (track_dir / "tech-stack.md").write_text("- **DB**: `TODO: PostgreSQL / SQLite / MySQL / なし`\n", encoding="utf-8")
+            (root / ".track-template-dev").write_text("", encoding="utf-8")
+
+        result = self.run_script("verify_tech_stack_ready.sh", setup)
+
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn("Template development mode is enabled", result.stdout)
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -6,7 +6,6 @@ Manage external long-form guide metadata and local cache.
 from __future__ import annotations
 
 import json
-import os
 import sys
 import urllib.error
 import urllib.request
@@ -34,7 +33,11 @@ def save_registry(registry: dict) -> None:
 
 
 def cache_abspath(guide: dict) -> Path:
-    return project_root() / guide["cache_path"]
+    return validate_cache_path(guide["cache_path"])
+
+
+def is_supported_remote_url(url: str) -> bool:
+    return urlparse(url).scheme == "https"
 
 
 def derive_raw_url(source_url: str) -> str:
@@ -52,6 +55,17 @@ def derive_raw_url(source_url: str) -> str:
 def derive_cache_path(guide_id: str, source_url: str) -> str:
     suffix = Path(urlparse(source_url).path).suffix or ".md"
     return f".cache/external-guides/{guide_id}{suffix}"
+
+
+def validate_cache_path(cache_path: str) -> Path:
+    cache_root = (project_root() / ".cache" / "external-guides").resolve()
+    candidate = Path(cache_path)
+    if candidate.is_absolute():
+        raise ValueError("cache_path must be relative to .cache/external-guides")
+
+    resolved = (project_root() / candidate).resolve()
+    resolved.relative_to(cache_root)
+    return resolved
 
 
 def add_guide(registry: dict, argv: list[str]) -> int:
@@ -106,6 +120,24 @@ def add_guide(registry: dict, argv: list[str]) -> int:
     entry["raw_url"] = entry.get("raw_url") or derive_raw_url(entry["source_url"])
     entry["cache_path"] = entry.get("cache_path") or derive_cache_path(entry["id"], entry["source_url"])
 
+    invalid_urls = [
+        name
+        for name in ("source_url", "raw_url")
+        if not is_supported_remote_url(entry[name])
+    ]
+    if invalid_urls:
+        print(
+            f"[ERROR] Unsupported URL scheme for: {', '.join(invalid_urls)}. Only https URLs are allowed.",
+            file=sys.stderr,
+        )
+        return 1
+
+    try:
+        validate_cache_path(entry["cache_path"])
+    except ValueError as err:
+        print(f"[ERROR] Invalid cache_path: {err}", file=sys.stderr)
+        return 1
+
     registry["guides"].append(
         {
             "id": entry["id"],
@@ -133,7 +165,10 @@ def list_guides(registry: dict) -> int:
     print("External Guide Registry")
     print("=======================")
     for guide in registry["guides"]:
-        status = "cached" if cache_abspath(guide).exists() else "missing"
+        try:
+            status = "cached" if cache_abspath(guide).exists() else "missing"
+        except ValueError:
+            status = "invalid-cache-path"
         print(f"- {guide['id']}")
         print(f"  title: {guide['title']}")
         print(f"  status: {status}")
@@ -158,10 +193,22 @@ def fetch_guides(registry: dict, ids: list[str]) -> int:
 
     failed = 0
     for guide in selected:
+        if not is_supported_remote_url(guide["raw_url"]):
+            print(
+                f"[ERROR] Unsupported URL scheme for {guide['id']}: {guide['raw_url']}",
+                file=sys.stderr,
+            )
+            failed = 1
+            continue
+        try:
+            target = cache_abspath(guide)
+        except ValueError as err:
+            print(f"[ERROR] Invalid cache_path for {guide['id']}: {err}", file=sys.stderr)
+            failed = 1
+            continue
         try:
             with urllib.request.urlopen(guide["raw_url"], timeout=30) as response:
                 body = response.read()
-            target = cache_abspath(guide)
             target.parent.mkdir(parents=True, exist_ok=True)
             target.write_bytes(body)
             print(f"[OK] Cached {guide['id']} -> {guide['cache_path']}")
@@ -223,6 +270,10 @@ def show_help() -> int:
 
 def main(argv: list[str]) -> int:
     command = argv[1] if len(argv) > 1 else "help"
+
+    if command in {"help", "--help", "-h"}:
+        return show_help()
+
     registry = load_registry()
 
     if command == "list":
@@ -235,8 +286,6 @@ def main(argv: list[str]) -> int:
         return show_usage(registry)
     if command == "setup":
         return show_setup(registry)
-    if command in {"help", "--help", "-h"}:
-        return show_help()
 
     print(f"[ERROR] Unknown command: {command}", file=sys.stderr)
     return 1

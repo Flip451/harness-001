@@ -3,7 +3,19 @@ set -euo pipefail
 
 echo "--- Verify latest track files ---"
 
-latest_track="$(find track/items -mindepth 1 -maxdepth 1 -type d -printf '%T@ %p\n' 2>/dev/null | sort -nr | head -n1 | awk '{print $2}')"
+latest_track="$(
+  python3 - <<'PY'
+from pathlib import Path
+
+track_root = Path("track/items")
+dirs = [path for path in track_root.iterdir() if path.is_dir()] if track_root.exists() else []
+if not dirs:
+    raise SystemExit(0)
+
+latest = max(dirs, key=lambda path: path.stat().st_mtime)
+print(latest.as_posix())
+PY
+)"
 
 if [ -z "${latest_track:-}" ]; then
   echo "[OK] No tracks yet. Skipping latest-track file check."
@@ -12,6 +24,7 @@ fi
 
 spec_file="$latest_track/spec.md"
 plan_file="$latest_track/plan.md"
+verification_file="$latest_track/verification.md"
 
 if [ ! -f "$spec_file" ]; then
   echo "[ERROR] Latest track is missing spec.md: $spec_file"
@@ -20,6 +33,11 @@ fi
 
 if [ ! -f "$plan_file" ]; then
   echo "[ERROR] Latest track is missing plan.md: $plan_file"
+  exit 1
+fi
+
+if [ ! -f "$verification_file" ]; then
+  echo "[ERROR] Latest track is missing verification.md: $verification_file"
   exit 1
 fi
 
@@ -33,4 +51,9 @@ if [ ! -s "$plan_file" ]; then
   exit 1
 fi
 
-echo "[OK] Latest track has non-empty spec.md and plan.md: $latest_track"
+if [ ! -s "$verification_file" ]; then
+  echo "[ERROR] Latest track verification.md is empty: $verification_file"
+  exit 1
+fi
+
+echo "[OK] Latest track has non-empty spec.md, plan.md, and verification.md: $latest_track"

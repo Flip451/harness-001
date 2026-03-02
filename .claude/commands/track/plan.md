@@ -19,4 +19,4 @@ Behavior:
 - After planning, present:
   1. Plan summary
   2. Approval status
-  3. Recommended next command (`/track:full-cycle <task>` or `/track:implement`)
+  3. Recommended next command (`/track:new <feature>` once tech-stack TODOs are resolved)

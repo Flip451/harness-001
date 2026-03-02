@@ -36,6 +36,29 @@ description = "[wrapper] Run self-tests for the external guides helper"
 command = "python3"
 args = ["-m", "unittest", "scripts.test_external_guides"]
 
+[tasks.scripts-selftest-local]
+description = "[internal] Run verify script regression tests"
+command = "python3"
+args = ["-m", "unittest", "scripts.test_verify_scripts"]
+
+[tasks.scripts-selftest]
+description = "[wrapper] Run verify script regression tests"
+command = "docker"
+args = ["compose", "run", "--rm", "tools", "cargo", "make", "scripts-selftest-local"]
+
+[tasks.hooks-selftest-local]
+description = "[internal] Run Claude hook Python self-tests"
+command = "python3"
+args = [
+  "-m",
+  "unittest",
+  "discover",
+  "-s",
+  ".claude/hooks",
+  "-p",
+  "test_*.py",
+]
+
 [tasks.takt-add]
 description = "[wrapper] Add a task to takt queue (piece selected interactively)"
 env = { TAKT_SESSION = "1" }
@@ -78,12 +101,12 @@ command = "docker"
 args = ["compose", "build", "tools"]
 
 [tasks.build-dev]
-description = "[wrapper] Build app image for compose.dev overlay"
+description = "[wrapper] Build dev watcher image for compose.dev overlay"
 command = "docker"
 args = ["compose", "-f", "compose.yml", "-f", "compose.dev.yml", "build", "app"]
 
 [tasks.up]
-description = "[wrapper] Start app with compose.dev overlay (default)"
+description = "[wrapper] Start dev watcher with compose.dev overlay (default)"
 command = "docker"
 args = ["compose", "-f", "compose.yml", "-f", "compose.dev.yml", "up", "-d", "app"]
 
@@ -93,7 +116,7 @@ command = "docker"
 args = ["compose", "-f", "compose.yml", "-f", "compose.dev.yml", "down"]
 
 [tasks.logs]
-description = "[wrapper] Show app logs with compose.dev overlay (default)"
+description = "[wrapper] Show dev watcher logs with compose.dev overlay (default)"
 command = "docker"
 args = ["compose", "-f", "compose.yml", "-f", "compose.dev.yml", "logs", "-f", "app"]
 
@@ -229,19 +252,34 @@ description = "[internal] Verify track plan status consistency"
 command = "bash"
 args = ["./scripts/verify_plan_progress.sh"]
 
+[tasks.verify-track-metadata-local]
+description = "[internal] Verify each track has required metadata.json keys"
+command = "bash"
+args = ["./scripts/verify_track_metadata.sh"]
+
+[tasks.verify-tech-stack-local]
+description = "[internal] Verify tech stack decisions are fully resolved"
+command = "bash"
+args = ["./scripts/verify_tech_stack_ready.sh"]
+
 [tasks.verify-orchestra-local]
 description = "[internal] Verify orchestra hooks, delegation, and agent definitions"
 command = "bash"
 args = ["./scripts/verify_orchestra_guardrails.sh"]
 
 [tasks.verify-latest-track-local]
-description = "[internal] Verify latest track has spec.md and plan.md"
+description = "[internal] Verify latest track has spec.md, plan.md, and verification.md"
 command = "bash"
 args = ["./scripts/verify_latest_track_files.sh"]
 
+[tasks.hooks-selftest]
+description = "[wrapper] Run Claude hook Python self-tests (docker compose)"
+command = "docker"
+args = ["compose", "run", "--rm", "tools", "cargo", "make", "hooks-selftest-local"]
+
 [tasks.ci-local]
 description = "[internal] Run local CI checks"
-dependencies = ["fmt-check-local", "clippy-local", "test-local", "check-local", "deny-local", "machete-local", "check-layers-local", "verify-arch-docs-local", "verify-plan-progress-local", "verify-orchestra-local", "verify-latest-track-local"]
+dependencies = ["fmt-check-local", "clippy-local", "test-local", "deny-local", "machete-local", "scripts-selftest-local", "hooks-selftest-local", "check-layers-local", "verify-arch-docs-local", "verify-plan-progress-local", "verify-track-metadata-local", "verify-tech-stack-local", "verify-orchestra-local", "verify-latest-track-local"]
 
 # Compose wrappers
 [tasks.fmt]
@@ -324,6 +362,16 @@ description = "[gate] Verify track plan status consistency (docker compose)"
 command = "docker"
 args = ["compose", "run", "--rm", "tools", "cargo", "make", "verify-plan-progress-local"]
 
+[tasks.verify-track-metadata]
+description = "[gate] Verify track metadata.json presence and required keys (docker compose)"
+command = "docker"
+args = ["compose", "run", "--rm", "tools", "cargo", "make", "verify-track-metadata-local"]
+
+[tasks.verify-tech-stack]
+description = "[gate] Verify tech stack TODOs are fully resolved (docker compose)"
+command = "docker"
+args = ["compose", "run", "--rm", "tools", "cargo", "make", "verify-tech-stack-local"]
+
 [tasks.verify-orchestra]
 description = "[gate] Verify orchestra hooks and agent definitions (docker compose)"
 command = "docker"
@@ -350,13 +398,13 @@ args = ["add", "${@}"]
 [tasks.commit]
 description = "[gate] Run CI then commit"
 dependencies = ["ci"]
-command = "git"
-args = ["commit", "-m", "${@}"]
+script_runner = "@shell"
+script = ['git commit -m "$CARGO_MAKE_TASK_ARGS"']
 
 [tasks.note]
-description = "[git] Attach a git note from a file to HEAD (usage: cargo make note <file>)"
-command = "git"
-args = ["notes", "add", "-f", "-F", "${@}"]
+description = "[git] Attach a git note to HEAD (usage: cargo make note '<note text>')"
+script_runner = "@shell"
+script = ['git notes add -f -m "$CARGO_MAKE_TASK_ARGS" HEAD']
 
 [tasks.clean]
 description = "[wrapper] Remove compose resources"

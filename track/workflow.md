@@ -24,7 +24,7 @@
 5. **実装（Green）**: テストを通す最小限のコードを書く
 6. **リファクタリング**: `cargo make fmt` と `cargo make clippy` を適用する
 7. **品質ゲート**: `cargo make ci` を通す
-8. **コミット**: `cargo make commit`
+8. **コミット**: `/track:commit <message>` を使う
 
 `plan.md` の状態記法（`[ ]`, `[~]`, `[x]`, `[x] <hash>`）や takt 実行との対応は
 `TAKT_TRACK_TRACEABILITY.md` を参照する。
@@ -38,10 +38,18 @@
 3. `track/tech-stack.md` の `TODO:` を解消する
 4. 反映内容をユーザーに確認し、合意後に実装フェーズへ進む
 
+### `/track:new` の扱い
+
+- `/track:new <feature>` は `track/items/<id>/spec.md` / `plan.md` / `metadata.json` / `verification.md` を作る
+- `cargo make ci` は `verify-track-metadata` と `verify-tech-stack` を実行する
+- そのため、テンプレート例として空のサンプルトラックをコミットしてはいけない
+- `track/tech-stack.md` の `TODO:` を解消した後に、実作業用の `/track:new` を実行する
+
 ### Phase Checkpoint (必要に応じて)
 
 - `cargo make ci`（docker compose内実行）で全チェック通過を確認する
 - ユーザーに手動検証手順を提示して確認を求める
+- 結果を `track/items/<id>/verification.md` に追記する
 - チェックポイントコミットを作成: `track(checkpoint): End of Phase X`
 
 ## Quality Gates
@@ -57,10 +65,14 @@
 - [ ] `cargo make check-layers` passes
 - [ ] `cargo make verify-arch-docs` passes
 - [ ] `cargo make verify-plan-progress` passes
+- [ ] `cargo make verify-track-metadata` passes
+- [ ] `cargo make verify-tech-stack` passes
 - [ ] `cargo make verify-orchestra` passes
 - [ ] `cargo make verify-latest-track` passes
 
-`cargo make commit` は `cargo make ci`（上記すべてを含む）を通したあと `git commit` を実行する。
+`/track:commit <message>` はユーザー向けの正規コミット経路で、必要なら git note 適用まで含めて処理する。
+
+`cargo make commit` は terminal 直実行用の低レベル代替で、`cargo make ci`（上記すべてを含む）を通したあと `git commit` を実行するが、git note の自動適用は行わない。
 
 ## Track Commands
 
@@ -71,6 +83,7 @@
 /track:full-cycle <task>      # 自律実装フルサイクル
 /track:implement              # 並列実装（対話型）
 /track:review                 # 実装レビュー
+/track:revert                 # 直近変更の安全な取り消し計画
 /track:ci                     # 標準CIチェック
 /track:commit <message>       # ガード付きコミット
 /track:status                 # 現在の進捗確認
@@ -87,6 +100,16 @@
 | `[x] abc1234` | 完了（コミットハッシュ付き） |
 
 詳細な更新タイミングと commit 前チェックは `TAKT_TRACK_TRACEABILITY.md` を参照する。
+
+## verification.md
+
+各トラックは `verification.md` を持ち、少なくとも次を記録する。
+
+- 手動検証したスコープ
+- 実施手順
+- 結果（pass / fail / unresolved）
+- 未解決事項
+- 検証日時
 
 ## Mermaid Diagram Convention
 
@@ -121,21 +144,24 @@ cargo make takt-run
 takt の全ピース（`full-cycle`, `spec-to-impl`, `impl-review`, `tdd-cycle`）は
 最終ステップで `note-writer` ペルソナが動作し `.takt/pending-note.md` を生成する。
 
-`/track:commit <message>` 実行時に pending-note.md が存在すれば、その内容を git note として付与し、ファイルを削除する。
+`/track:commit <message>` フローでは、pending-note.md が存在すれば
+その内容を git note として付与し、適用後にファイルを削除する。
 
 ### 手動生成
 
 ```bash
-# pending-note.md から適用（takt 経由の場合は自動）
-cargo make note .takt/pending-note.md
+# pending-note.md の内容をそのまま適用（takt 経由の場合は /track:commit 内で実施）
+cargo make note "$(cat .takt/pending-note.md)"
 
-# 任意のファイルから適用
-cargo make note /tmp/my-note.md
+# 任意のテキストを直接適用
+cargo make note "note text here"
 ```
 
-ノートの内容は一時ファイルに書き出してからファイルパスを渡すこと。
-`cargo make note` は内部で `git notes add -f -F <file> HEAD` を実行する。
-`cargo make note "<テキスト直書き>"` は使用不可（cargo-make が引数を分割するため）。
+`cargo make note` は内部で `git notes add -f -m "<text>" HEAD` を実行する。
+`"$CARGO_MAKE_TASK_ARGS"` をシェルで二重引用符付きのまま渡すため、
+セミコロンや改行を含むノート本文も 1 つのメッセージとして安全に扱える。
+
+`cargo make commit` を terminal から直接実行した場合は、必要に応じて `cargo make note ...` を別途実行する。
 
 ### note フォーマット
 

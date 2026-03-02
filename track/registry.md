@@ -3,6 +3,7 @@
 > このファイルはすべてのトラックの一覧と現在地を管理します。
 > `/track:new` で自動更新されます。
 > `/track:status` はこのファイルを入口にして現在地を要約します。
+> 各トラックは `spec.md` / `plan.md` / `metadata.json` / `verification.md` を持つ前提です。
 
 ## Current Focus
 

@@ -8,6 +8,19 @@ import sys
 
 from _shared import load_stdin_json, print_hook_error, tool_input
 
+RESEARCH_SUGGESTION_PREFIX = "[Gemini Research Suggestion]"
+RESEARCH_SUGGESTION_TEMPLATE = (
+    "{prefix} For '{query}', "
+    "consider using Gemini CLI instead of WebSearch/WebFetch. "
+    "Gemini CLI has Google Search grounding and 1M context for better research results. "
+    'Example: `gemini -p "Research: {query}" 2>/dev/null` '
+    "Save research results to .claude/docs/research/."
+)
+
+
+def build_research_suggestion(query: str) -> str:
+    return RESEARCH_SUGGESTION_TEMPLATE.format(prefix=RESEARCH_SUGGESTION_PREFIX, query=query)
+
 
 def main() -> None:
     try:
@@ -24,13 +37,7 @@ def main() -> None:
                 {
                     "hookSpecificOutput": {
                         "hookEventName": "PreToolUse",
-                        "additionalContext": (
-                            f"[Gemini Research Suggestion] For '{query}', "
-                            "consider using Gemini CLI instead of WebSearch/WebFetch. "
-                            "Gemini CLI has Google Search grounding and 1M context for better research results. "
-                            'Example: `gemini -p "Research: {query}" 2>/dev/null` '
-                            "Save research results to .claude/docs/research/."
-                        ),
+                        "additionalContext": build_research_suggestion(query),
                     }
                 }
             )

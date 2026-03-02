@@ -85,6 +85,15 @@ class ExternalGuidesTest(unittest.TestCase):
         self.assertEqual(code, 0)
         self.assertIn("cargo make guides-list", stdout.getvalue())
 
+    def test_main_help_does_not_require_registry(self) -> None:
+        stdout = io.StringIO()
+        with mock.patch.object(external_guides, "load_registry", side_effect=AssertionError("should not load")):
+            with redirect_stdout(stdout):
+                code = external_guides.main(["external_guides.py", "--help"])
+
+        self.assertEqual(code, 0)
+        self.assertIn("cargo make guides-setup", stdout.getvalue())
+
     def test_add_guide_derives_raw_url_and_cache_path(self) -> None:
         registry = json.loads(json.dumps(self.registry))
         with tempfile.TemporaryDirectory() as tmp_dir:
@@ -149,6 +158,78 @@ class ExternalGuidesTest(unittest.TestCase):
 
         self.assertEqual(code, 1)
         self.assertIn("Guide id already exists: guide-a", stderr.getvalue())
+
+    def test_add_guide_rejects_non_https_urls(self) -> None:
+        registry = json.loads(json.dumps(self.registry))
+        stderr = io.StringIO()
+        with redirect_stderr(stderr):
+            code = external_guides.add_guide(
+                registry,
+                [
+                    "external_guides.py",
+                    "add",
+                    "--id",
+                    "local-guide",
+                    "--title",
+                    "Local Guide",
+                    "--source-url",
+                    "file:///tmp/local.md",
+                    "--license",
+                    "MIT",
+                ],
+            )
+
+        self.assertEqual(code, 1)
+        self.assertIn("Only https URLs are allowed", stderr.getvalue())
+
+    def test_add_guide_rejects_absolute_cache_path(self) -> None:
+        registry = json.loads(json.dumps(self.registry))
+        stderr = io.StringIO()
+        with redirect_stderr(stderr):
+            code = external_guides.add_guide(
+                registry,
+                [
+                    "external_guides.py",
+                    "add",
+                    "--id",
+                    "bad-cache",
+                    "--title",
+                    "Bad Cache",
+                    "--source-url",
+                    "https://example.com/guide.md",
+                    "--license",
+                    "MIT",
+                    "--cache-path",
+                    "/tmp/bad-cache.md",
+                ],
+            )
+
+        self.assertEqual(code, 1)
+        self.assertIn("Invalid cache_path", stderr.getvalue())
+
+    def test_fetch_guides_rejects_cache_path_outside_cache_directory(self) -> None:
+        registry = json.loads(json.dumps(self.registry))
+        registry["guides"][0]["cache_path"] = "../guide-a.md"
+        stderr = io.StringIO()
+        with mock.patch("urllib.request.urlopen") as urlopen:
+            with redirect_stderr(stderr):
+                code = external_guides.fetch_guides(registry, ["guide-a"])
+
+        self.assertEqual(code, 1)
+        self.assertIn("Invalid cache_path for guide-a", stderr.getvalue())
+        urlopen.assert_not_called()
+
+    def test_fetch_guides_rejects_non_https_raw_url(self) -> None:
+        registry = json.loads(json.dumps(self.registry))
+        registry["guides"][0]["raw_url"] = "file:///etc/passwd"
+        stderr = io.StringIO()
+        with mock.patch("urllib.request.urlopen") as urlopen:
+            with redirect_stderr(stderr):
+                code = external_guides.fetch_guides(registry, ["guide-a"])
+
+        self.assertEqual(code, 1)
+        self.assertIn("Unsupported URL scheme for guide-a", stderr.getvalue())
+        urlopen.assert_not_called()
 
 
 if __name__ == "__main__":

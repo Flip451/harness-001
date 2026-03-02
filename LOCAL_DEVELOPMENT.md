@@ -14,19 +14,19 @@
 cargo make build-tools
 ```
 
-Optional (pre-build app image only):
+Optional (pre-build dev watcher image only):
 
 ```bash
 cargo make build-dev
 ```
 
-2. Start compose services:
+2. Start the dev watcher service:
 
 ```bash
 cargo make up
 ```
 
-3. Watch app logs:
+3. Watch dev watcher logs:
 
 ```bash
 cargo make logs
@@ -39,7 +39,10 @@ cargo make down
 ```
 
 `up/down/logs/ps` use the dev overlay by default.
+The `app` service in that overlay is a `bacon`-based watcher container for local feedback,
+not a long-running HTTP server.
 `tools` is intended to be ephemeral and is used via `docker compose run --rm ...` wrapper tasks (`fmt`, `clippy`, `test`, `ci`, etc.).
+The runtime image built from `Dockerfile` starts the minimal `apps/server` HTTP server, while the compose.dev `app` service remains a watcher-only container.
 
 ### lint-on-save を有効にする（オプション）
 
@@ -65,8 +68,8 @@ cargo make tools-down
 - List tasks: `cargo make help`
 - Open tools shell: `cargo make shell`
 - Show compose services: `cargo make ps`
-- Start bacon watcher in dev app container: `cargo make bacon`
-- Run bacon test job once in dev app container: `cargo make bacon-test`
+- Start bacon watcher in dev watcher container: `cargo make bacon`
+- Run bacon test job once in dev watcher container: `cargo make bacon-test`
 - Fast single test with daemon: `cargo make test-one-exec <test_name>`
 - Fast full test suite with daemon: `cargo make test-exec`
 - Fast check/clippy/machete with daemon: `cargo make check-exec`, `cargo make clippy-exec`, `cargo make machete-exec`
@@ -100,6 +103,11 @@ Error response from daemon: ...
 - ログを確認: `cargo make logs`
 - コンテナを再作成: `cargo make down && cargo make build-tools && cargo make up`
 - ボリュームをリセット（キャッシュ削除）: `docker compose down -v`
+
+注:
+
+- `cargo make up` は `compose.dev.yml` の `app` サービスを起動する
+- この `app` は `bacon` ウォッチャーであり、HTTP ポートを公開する本番サーバではない
 
 ### sccache が効かない / ビルドが遅い
 

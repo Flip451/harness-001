@@ -36,17 +36,18 @@ cargo make build-tools
 
 ```mermaid
 flowchart TD
-    A["/track:new <feature>"] --> B["/track:plan <feature>"]
-    B --> C{実装方法を選ぶ}
-    C --> D["/track:full-cycle <task>"]
-    C --> E["/track:implement"]
-    D --> F["実装完了"]
-    E --> F
-    F --> G{"レビューする?"}
-    G -->|Yes| H["/track:review"]
-    G -->|No| I["/track:ci"]
-    H --> I
-    I --> J["/track:commit <message>"]
+    A["/track:setup"] --> B["/track:plan <feature>"]
+    B --> C["/track:new <feature>"]
+    C --> D{実装方法を選ぶ}
+    D --> E["/track:full-cycle <task>"]
+    D --> F["/track:implement"]
+    E --> G["実装完了"]
+    F --> G
+    G --> H{"レビューする?"}
+    H -->|Yes| I["/track:review"]
+    H -->|No| J["/track:ci"]
+    I --> J
+    J --> K["/track:commit <message>"]
 ```
 
 注記: `/track:status` はどの段階でも実行できる。各コマンドの役割は §0.4、詳細な進め方は §3.1 参照。
@@ -56,16 +57,16 @@ flowchart TD
 | コマンド | 役割 | いつ使うか |
 | ------- | ---- | --------- |
 | `/track:setup` | 初期状態を整えて主要ドキュメントを読み込む | テンプレート利用開始時 |
-| `/track:new <feature>` | spec の器を作る | 新機能・新作業を始める時 |
-| `/track:plan <feature>` | 調査・設計・plan 作成 | 実装前に計画を固める時 |
+| `/track:plan <feature>` | 調査・設計・plan 作成 | 実装前に tech-stack と計画を固める時 |
+| `/track:new <feature>` | 実装用トラックの器を作る | tech-stack 合意後に track/items を作る時 |
 | `/track:full-cycle <task>` | 自律実装 | 承認後にまとめて進めたい時 |
 | `/track:implement` | 対話型並列実装 | 実装中に途中判断を挟みたい時 |
 | `/track:review` | 実装レビュー | 実装内容を確認したい時 |
 | `/track:ci` | 品質ゲート一括実行 | レビュー前・コミット前 |
-| `/track:commit <message>` | ガード付きコミット | 直接 `git commit` の代わりに使う時 |
+| `/track:commit <message>` | ガード付きコミット + 必要時の note 適用 | ユーザー向けの正規コミット経路として使う時 |
 | `/track:status` | 進捗確認 | 現在地を知りたい時 |
 
-注: `<feature>` は作りたい機能名・作業名、`<task>` はその機能内で今回実行する具体的な作業のこと。まず `<feature>` でトラックを作り、その後実行単位ごとに `<task>` を指定する（例: `/track:new user-auth` → `/track:full-cycle "login endpoint with JWT validation"`）。
+注: `<feature>` は作りたい機能名・作業名、`<task>` はその機能内で今回実行する具体的な作業のこと。まず `/track:plan <feature>` で技術方針を固め、その後 `/track:new <feature>` で実装トラックを作り、実行単位ごとに `<task>` を指定する（例: `/track:plan user-auth` → `/track:new user-auth` → `/track:full-cycle "login endpoint with JWT validation"`）。
 
 ### 0.5 守るべきルール
 
@@ -74,7 +75,7 @@ flowchart TD
 ## 1. 目的
 
 - `/track:*` を入口にして、仕様から計画、実装、レビュー、コミットまでを一貫して進める
-- `track/items/` の `spec.md` / `plan.md` を常に最新の正式な状態に保つ
+- `track/items/` の `spec.md` / `plan.md` / `verification.md` を常に最新の正式な状態に保つ
 - Claude Code を主操作面にしつつ、必要なときだけ内部で Codex / Gemini / takt を使う
 - ローカル実行は `docker compose` 前提で統一する
 
@@ -97,10 +98,13 @@ flowchart TD
 
 1. `[Claude Code]` `/track:setup`（初回のみ）
    - テンプレートの初期状態を整え、主要ドキュメントを読み込む
-2. `[Claude Code]` `/track:new <feature>`
-   - トラックを作り、仕様を書き始める入口。`spec.md` / `plan.md` の器を準備する
-3. `[Claude Code]` `/track:plan <feature>`
+2. `[Claude Code]` `/track:plan <feature>`
    - 仕様を前提に、実装前の調査と計画確定を行う入口。要件整理、技術調査、設計、計画作成、承認確認を行う
+   - `track/tech-stack.md` の `TODO:` を解消し、version baseline を確定してから実装へ進む
+3. `[Claude Code]` `/track:new <feature>`
+   - 実装対象トラックを作り、`spec.md` / `plan.md` / `metadata.json` / `verification.md` の器を準備する
+   - `cargo make ci` は `verify-track-metadata` と `verify-tech-stack` を通して track 状態と tech-stack の整合を検証する
+   - そのため、tech stack 未確定のままサンプルトラックをテンプレートへ残してはいけない
 
 4. 実装
    - 以下のいずれかを選択して進める
@@ -115,13 +119,18 @@ flowchart TD
 8. `[Claude Code]` `/track:status`
    - 現在地と次アクションを確認する。どの段階でも呼べる
 
+手動検証:
+
+- 実装やレビューの区切りごとに、Claude Code は手動検証手順を提示する
+- 実施結果は `track/items/<id>/verification.md` に残す
+
 ### 3.2 日常運用ループ
 
-この節は、すでに `track/items/<id>/spec.md` と `plan.md` が存在する状態から、
+この節は、すでに `track/items/<id>/spec.md` / `plan.md` / `verification.md` が存在する状態から、
 次に何をするかを日常的に判断するためのループを示す。
 
 1. `[Claude Code]` `/track:status`
-2. Claude Code が `track/registry.md`, `track/items/<id>/spec.md`, `track/items/<id>/plan.md` を読んで状況を整理し、次に使うべきコマンドを提案する
+2. Claude Code が `track/registry.md`, `track/items/<id>/spec.md`, `track/items/<id>/plan.md`, `track/items/<id>/verification.md` を読んで状況を整理し、次に使うべきコマンドを提案する
    - 例: `/track:plan`, `/track:implement`, `/track:review`, `/track:ci`
 3. 開発者が提案を採用するか、別の進め方を指示する
 4. Claude Code がコマンドを実行し、必要なら内部で Codex / Gemini / takt / Agent Teams を使う
@@ -136,7 +145,7 @@ flowchart TD
 
 - `tools` イメージ: `fmt` / `clippy` / `test` / `ci` などの開発ツールを実行するためのコンテナイメージ
 - `tools-daemon`: `tools` イメージを常駐起動したサービス。`*-exec` タスクの実行先となり、コンテナ起動オーバーヘッドを省く
-- `app` イメージ: ローカル開発用にアプリケーション本体を起動するためのコンテナイメージ
+- `app` イメージ: ローカル開発用の `bacon` ウォッチャーを起動するコンテナイメージ
 
 ### 4.1 セットアップとローカル実行
 
@@ -144,13 +153,18 @@ flowchart TD
 
 ```bash
 cargo make build-tools  # tools イメージをビルド
-cargo make build-dev    # app イメージを事前ビルド（任意）
-cargo make up           # 開発用 compose サービスを起動（app）
-cargo make logs         # app ログを表示
+cargo make build-dev    # dev watcher イメージを事前ビルド（任意）
+cargo make up           # 開発用 compose サービスを起動（bacon watcher）
+cargo make logs         # dev watcher ログを表示
 cargo make down         # 開発用 compose サービスを停止
 cargo make tools-up     # tools-daemon を起動（exec 系タスク・takt 用）
 cargo make tools-down   # tools-daemon を停止
 ```
+
+注:
+
+- `compose.dev.yml` の `app` サービスは `bacon` を実行する監視用コンテナで、HTTP サーバ常駐用途ではない
+- `apps/server` の runtime バイナリは現状、配線確認用のプレースホルダ実装で、正常終了すると即プロセスを終える
 
 #### takt-* コマンド（`/track:full-cycle` の内部でも使われる）
 
@@ -198,9 +212,13 @@ cargo make ci                # 標準CIチェックを一括実行
 cargo make check-layers      # 層依存ルール違反を検査
 cargo make verify-arch-docs  # アーキテクチャ文書整合を検査
 cargo make verify-plan-progress  # plan.md 進捗記法を検査
-cargo make verify-latest-track  # 最新トラックの spec.md / plan.md 非空確認
+cargo make verify-track-metadata  # track metadata.json の必須項目を検査
+cargo make verify-tech-stack  # tech-stack.md の TODO 解消を検査
+cargo make verify-latest-track  # 最新トラックの spec.md / plan.md / verification.md 非空確認
 cargo make verify-orchestra  # フック・権限・エージェント設定を検査
 ```
+
+補足: `cargo make check` はローカルでの高速なコンパイル確認用。`cargo make ci` には含まれない。
 
 ### 4.3 `bacon` を使う場合
 
@@ -279,7 +297,7 @@ cargo make guides-fetch <guide-id>      # 必要なガイドだけローカル�
 
 ## 8. 運用ルール（重要）
 
-1. `git add` / `git commit` を直接使わない（`cargo make add <files>` と `/track:commit` または `cargo make commit` を使う）。
+1. `git add` / `git commit` を直接使わない（`cargo make add <files>` と `/track:commit` を使う。terminal 直実行時のみ低レベル代替として `cargo make commit` を使う）。
 2. `*-local` タスクをホストから直接実行しない（`/track:ci` または `cargo make ci` など通常コマンドを使う）。
 3. 新しい作業は必ずトラックとして開始する。
    `spec.md` と `plan.md` を持たない作業をそのまま実装しない。

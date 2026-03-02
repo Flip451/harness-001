@@ -15,11 +15,11 @@
 
 1. takt で実装を開始したら、対象トラック `plan.md` の着手タスクを `[ ] -> [~]` に更新する
 2. `--skip-git` 付きの takt 実行で完了したタスクは `[~] -> [x]` に更新する
-3. `cargo make commit` 実行後、対応する完了タスクに実際の短縮コミットハッシュを追記してよい
+3. `/track:commit <message>` または `cargo make commit` 実行後、対応する完了タスクに実際の短縮コミットハッシュを追記してよい
 4. takt 実行中に仕様変更が必要になった場合、`spec.md` と `plan.md` を同ターンで更新する
 5. `commit` 前に最新トラックの `spec.md` / `plan.md` の存在と非空を確認する
 6. PR 前に `plan.md` の状態記法整合（`[ ]`, `[~]`, `[x]`, `[x] <7hex>`）を確認する
-7. コミットは `cargo make commit` のみを使う（直接 `git commit` は禁止）
+7. ユーザー向けのコミットは `/track:commit <message>` を使う（直接 `git commit` は禁止）。terminal 直実行時のみ低レベル代替として `cargo make commit` を使ってよい
 
 `[x]` は実装完了、`[x] <7hex>` はコミット紐付け済みの完了を表す。
 
@@ -32,7 +32,8 @@
   - `verify-plan-progress-local` — plan.md 記法・状態検証
   - `verify-orchestra-local` — hooks・権限・agent定義検証
   - `verify-latest-track-local` — 最新トラックの spec.md / plan.md 非空確認
-- `cargo make commit` = `cargo make ci` + `git commit`（追加の独立ゲートなし）
+- `/track:commit <message>` = 推奨経路。必要なら pending-note の適用まで行う
+- `cargo make commit` = `cargo make ci` + `git commit` の低レベル代替（追加の独立ゲートなし、note 自動適用なし）
 
 ## 4. Interactive Implementation Contract
 
@@ -57,15 +58,16 @@
 takt の全ピース（`full-cycle`, `spec-to-impl`, `impl-review`, `tdd-cycle`）は
 最終ステップで `note-writer` ペルソナが `.takt/pending-note.md` を生成する。
 
-`/track:commit` 実行時に pending-note.md が存在すれば自動的に git note として付与する：
+`/track:commit` フローでは、pending-note.md が存在すればその内容を git note として付与する。
+
+`cargo make commit` を terminal から直接実行した場合は、必要に応じて後続で `cargo make note ...` を実行する：
 
 ```bash
-cargo make note .takt/pending-note.md   # from takt output (preferred)
-cargo make note /tmp/note.md            # arbitrary file
+cargo make note "$(cat .takt/pending-note.md)"   # from takt output (preferred)
+cargo make note "note text here"                 # inline text
 ```
 
-`cargo make note <file>` は内部で `git notes add -f -F <file> HEAD` を実行する。
-テキストの直接渡し（`cargo make note "<text>"`）は使用不可（cargo-make が引数を分割するため）。
+`cargo make note '<text>'` はテキストを直接渡す。セミコロンを含む複数行テキストも安全に渡せる。
 
 note は `track/workflow.md` の「Git Notes」セクションに定義したフォーマットに従う。
 
@@ -87,8 +89,8 @@ cargo make verify-plan-progress
 cargo make verify-latest-track
 
 # Git notes
-cargo make note .takt/pending-note.md  # from takt output (preferred)
-cargo make note /tmp/note.md           # arbitrary file
+cargo make note "$(cat .takt/pending-note.md)"  # from takt output (preferred)
+cargo make note "note text here"                # inline text
 git notes show HEAD
 git notes list
 ```

@@ -97,7 +97,7 @@ RUN --mount=type=cache,target=${CARGO_HOME}/registry,sharing=locked \
     cargo build --release -p ${APP_BIN} && \
     cp ${CARGO_TARGET_DIR}/release/${APP_BIN} /bin/server
 
-# 6. App development image (optional compose.dev overlay)
+# 6. Dev watcher image for the optional compose.dev overlay
 FROM dev-base AS dev
 COPY --from=tools-builder /usr/local/cargo/bin/bacon /usr/local/cargo/bin/
 WORKDIR /workspace

@@ -16,7 +16,7 @@ Claude Code is the orchestrator.
 
 用語:
 
-- `track`: `spec.md` / `plan.md` / 進捗を管理する文脈管理レイヤー
+- `track`: `spec.md` / `plan.md` / `verification.md` / 進捗を管理する文脈管理レイヤー
 - `takt`: 実装やレビューを進める実行ワークフロー
 
 ## 2. Source Of Truth
@@ -28,6 +28,7 @@ Read these first before planning or implementation:
 - `track/registry.md`
 - `track/items/<id>/spec.md`
 - `track/items/<id>/plan.md`
+- `track/items/<id>/verification.md`
 - `TAKT_TRACK_TRACEABILITY.md`
 - `.claude/docs/DESIGN.md`
 - `.claude/rules/`
@@ -48,31 +49,24 @@ Operational split:
 Public interface is `/track:*`.
 Do not prefer older aliases or direct internal names in user-facing guidance.
 
-```text
-/track:setup
-/track:new <feature>
-/track:plan <feature>
-/track:full-cycle <task>
-/track:implement
-/track:review
-/track:ci
-/track:commit <message>
-/track:status
-/guide:add
-```
+Primary commands:
 
-Meaning:
+- `/track:setup`
+- `/track:new <feature>`
+- `/track:plan <feature>`
+- `/track:full-cycle <task>`
+- `/track:implement`
+- `/track:review`
+- `/track:revert`
+- `/track:ci`
+- `/track:commit <message>`
+- `/track:status`
 
-- `/track:setup`: initialize the project foundation, align the initial state, and load key documents (one-time)
-- `/track:new`: create the spec container for a new track
-- `/track:plan`: research, design, tech-stack confirmation, and `plan.md` creation
-- `/track:full-cycle`: delegate implementation to takt autonomously (no interaction)
-- `/track:implement`: interactive parallel implementation via Agent Teams
-- `/track:review`: parallel review via Agent Teams
-- `/track:ci`: run the quality gate bundle (`cargo make ci` equivalent)
-- `/track:commit`: guarded alternative to direct `git commit`
-- `/track:status`: show current track progress
-- `/guide:add`: interactively register a new external long-form guide entry
+Detailed command semantics live in:
+
+- `track/workflow.md`
+- `.claude/docs/WORKFLOW.md`
+- `.claude/commands/track/*.md`
 
 Note: For workspace architecture migration (crate map, dependency direction, enforcement rules),
 use `/architecture-customizer` — a separate, dedicated entry point outside the `/track:*` namespace.
@@ -112,24 +106,13 @@ If unsure:
 
 ## 5. Workflow Reference
 
-Normal flow:
+Maintainer summary:
 
-1. `/track:setup` (initial only, aligns the initial state and loads key documents)
-2. `/track:new <feature>`
-3. `/track:plan <feature>`
-4. implementation — user's choice:
-   - `/track:full-cycle <task>`: delegate to takt, user steps away
-   - `/track:implement`: interactive via Agent Teams, user stays involved
-5. optional `/track:review`
-6. `/track:ci`
-7. `/track:commit <message>`
-8. `/track:status`
-
-State rules:
-
-- `plan.md`: `[ ]`, `[~]`, `[x]`, `[x] <hash>`
-- registry updates: follow `TAKT_TRACK_TRACEABILITY.md`
+- day-to-day workflow and gates: `track/workflow.md`
+- Claude-side execution model: `.claude/docs/WORKFLOW.md`
+- state transitions and registry rules: `TAKT_TRACK_TRACEABILITY.md`
 - implementation must not start while `track/tech-stack.md` still has unresolved `TODO:` entries
+- strict tech-stack guardrails are on by default; template maintainers may disable them locally only for template work
 
 ## 6. Maintainer Checklist
 
@@ -180,23 +163,30 @@ track/
 ├── workflow.md             # workflow rules
 ├── code_styleguides/       # style guides
 ├── registry.md             # track registry
-└── items/<id>/
-    ├── spec.md             # what to build
-    └── plan.md             # how to build
+	└── items/<id>/
+	    ├── spec.md             # what to build
+	    ├── plan.md             # how to build
+	    ├── verification.md     # manual verification record
+	    └── metadata.json       # track metadata
 ```
 
 ## 8. Guardrails
 
+Core guardrails:
+
 - Prefer `/track:*` in user-facing guidance
 - Do not use direct `git add` / `git commit`
 - Do not tell users to run `*-local` tasks directly
-- Keep `tools-daemon` running during `cargo make takt-*` (use `cargo make tools-up`); `lint-on-save` is suppressed in takt sessions via `TAKT_SESSION=1`
-- Prefer `*-exec` tasks for fast iterative checks when `tools-daemon` is already running
-- For external long-form references, read `docs/external-guides.json` first and open cached raw guides only when the registry summary is insufficient
 - Keep `track/tech-stack.md` free of blocking `TODO:` before implementation
-- Keep `track/registry.md`, `spec.md`, and `plan.md` synchronized
-- Place supplementary docs under `docs/` following the organization rules in `docs/README.md`
+- Keep `track/registry.md`, `spec.md`, `plan.md`, and `verification.md` synchronized
 - Keep `cargo make ci`, `cargo make deny`, and `cargo make verify-*` as reproducible final gates (`run --rm`)
+
+Operational details live in:
+
+- `track/workflow.md`
+- `.claude/docs/WORKFLOW.md`
+- `.claude/settings.json`
+- `.claude/hooks/`
 
 ## 9. Key References
 

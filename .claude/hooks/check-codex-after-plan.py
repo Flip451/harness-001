@@ -6,7 +6,7 @@ PostToolUse hook: Suggest Codex design validation after Task tool (planning).
 import json
 import sys
 
-from _shared import load_stdin_json, print_hook_error, tool_input
+from _shared import load_stdin_json, print_hook_error, tool_input, tool_response_text
 
 PLAN_INPUT_KEYWORDS = [
     "plan", "architecture", "spec",
@@ -21,6 +21,15 @@ PLAN_OUTPUT_KEYWORDS = [
 ]
 
 EXCLUDED_SUBAGENT_TYPES = {"explore"}
+DESIGN_REVIEW_PREFIX = "[Codex Design Review]"
+DESIGN_REVIEW_MESSAGE = (
+    f"{DESIGN_REVIEW_PREFIX} A planning task just completed. "
+    "Before starting implementation, consider having Codex validate "
+    "the Rust design for: trait correctness, ownership model, "
+    "async compatibility (Send+Sync bounds), and error type hierarchy. "
+    "`codex exec --model gpt-5.3-codex --sandbox read-only --full-auto "
+    "'Review this Rust design plan: {plan summary}' 2>/dev/null`"
+)
 
 
 def looks_like_plan_task(tool_input: dict, tool_response: dict) -> bool:
@@ -29,13 +38,7 @@ def looks_like_plan_task(tool_input: dict, tool_response: dict) -> bool:
         return False
 
     combined_input = ((tool_input.get("prompt") or "") + " " + (tool_input.get("description") or "")).lower()
-    response_text = " ".join(
-        [
-            tool_response.get("stdout") or "",
-            tool_response.get("content") or "",
-            tool_response.get("result") or "",
-        ]
-    ).lower()
+    response_text = tool_response_text(tool_response).lower()
 
     input_match = any(keyword in combined_input for keyword in PLAN_INPUT_KEYWORDS)
     output_match = any(keyword in response_text for keyword in PLAN_OUTPUT_KEYWORDS)
@@ -57,14 +60,7 @@ def main() -> None:
         output = {
             "hookSpecificOutput": {
                 "hookEventName": "PostToolUse",
-                "additionalContext": (
-                    "[Codex Design Review] A planning task just completed. "
-                    "Before starting implementation, consider having Codex validate "
-                    "the Rust design for: trait correctness, ownership model, "
-                    "async compatibility (Send+Sync bounds), and error type hierarchy. "
-                    "`codex exec --model gpt-5.3-codex --sandbox read-only --full-auto "
-                    "'Review this Rust design plan: {plan summary}' 2>/dev/null`"
-                ),
+                "additionalContext": DESIGN_REVIEW_MESSAGE,
             }
         }
         print(json.dumps(output))

@@ -45,12 +45,16 @@ require_line "track/tech-stack.md" 'apps/api' 'tech-stack workspace map api'
 require_line "track/tech-stack.md" 'apps/server' 'tech-stack workspace map server'
 require_line "track/workflow.md" '`cargo make check-layers` passes' 'workflow quality gate'
 require_line "track/workflow.md" '`cargo make verify-plan-progress` passes' 'workflow track gate'
+require_line "track/workflow.md" '`cargo make verify-track-metadata` passes' 'workflow metadata gate'
+require_line "track/workflow.md" '`cargo make verify-tech-stack` passes' 'workflow tech-stack gate'
 require_line "track/code_styleguides/rust.md" 'apps/' 'styleguide workspace section'
 require_line "track/code_styleguides/rust.md" 'libs/' 'styleguide workspace section'
 require_line "CLAUDE.md" 'apps/' 'CLAUDE workspace tree'
 require_line "CLAUDE.md" 'libs/' 'CLAUDE workspace tree'
 require_line "TAKT_TRACK_TRACEABILITY.md" '役割分担（固定）' 'traceability role section'
 require_line "DEVELOPER_AI_WORKFLOW.md" 'cargo make verify-orchestra' 'workflow orchestra guardrail'
+require_line "DEVELOPER_AI_WORKFLOW.md" 'cargo make verify-track-metadata' 'workflow metadata guardrail'
+require_line "DEVELOPER_AI_WORKFLOW.md" 'cargo make verify-tech-stack' 'workflow tech-stack guardrail'
 
 if [ "$FAILED" -ne 0 ]; then
   echo "--- verify_architecture_docs FAILED ---"

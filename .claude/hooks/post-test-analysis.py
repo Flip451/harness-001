@@ -7,7 +7,7 @@ import json
 import re
 import sys
 
-from _shared import load_stdin_json, print_hook_error, tool_input
+from _shared import load_stdin_json, print_hook_error, tool_input, tool_response_output
 
 TEST_BUILD_COMMANDS = [
     "cargo test",
@@ -38,6 +38,14 @@ SIMPLE_ERRORS = [
     "No such file or directory",
 ]
 
+DEBUG_PREFIX = "[Codex Debug Suggestion]"
+DEBUG_GUIDANCE = (
+    "For Rust errors, pass the full error including error codes (E0XXX), "
+    "file paths, and relevant code context to Codex. "
+    "`codex exec --model gpt-5.3-codex --sandbox read-only --full-auto "
+    "'Debug this Rust error: <full error>' 2>/dev/null`"
+)
+
 
 def is_test_or_build_command(command: str) -> bool:
     command_lower = command.lower()
@@ -64,6 +72,10 @@ def has_complex_failure(output: str) -> tuple[bool, str]:
     return False, ""
 
 
+def build_debug_message(reason: str) -> str:
+    return f"{DEBUG_PREFIX} {reason}. {DEBUG_GUIDANCE}"
+
+
 def main() -> None:
     try:
         data = load_stdin_json()
@@ -71,8 +83,7 @@ def main() -> None:
             sys.exit(0)
 
         command = tool_input(data).get("command", "")
-        tool_response = data.get("tool_response", {})
-        tool_output = tool_response.get("stdout", "") or tool_response.get("content", "") or str(tool_response)
+        tool_output = tool_response_output(data)
 
         if not is_test_or_build_command(command):
             sys.exit(0)
@@ -84,13 +95,7 @@ def main() -> None:
                     {
                         "hookSpecificOutput": {
                             "hookEventName": "PostToolUse",
-                            "additionalContext": (
-                                f"[Codex Debug Suggestion] {reason}. "
-                                "For Rust errors, pass the full error including error codes (E0XXX), "
-                                "file paths, and relevant code context to Codex. "
-                                "`codex exec --model gpt-5.3-codex --sandbox read-only --full-auto "
-                                "'Debug this Rust error: <full error>' 2>/dev/null`"
-                            ),
+                            "additionalContext": build_debug_message(reason),
                         }
                     }
                 )

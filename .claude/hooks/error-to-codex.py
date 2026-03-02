@@ -7,7 +7,7 @@ import json
 import re
 import sys
 
-from _shared import load_stdin_json, print_hook_error, tool_input
+from _shared import load_stdin_json, print_hook_error, tool_input, tool_response_output
 
 ERROR_PATTERNS = [
     r"error\[E\d{4}\]",
@@ -36,6 +36,16 @@ IGNORE_COMMANDS = [
 
 SKIP_COMMANDS = ["codex ", "gemini "]
 MIN_OUTPUT_LENGTH = 20
+ERROR_PREFIX = "[Error Detected]"
+RUST_CONTEXT = (
+    " This is a Rust compile/borrow error -- pass the FULL error output "
+    "including the error code (e.g., E0382) to Codex for accurate diagnosis."
+)
+ERROR_GUIDANCE = (
+    "**Action**: Use Codex to analyze this error. "
+    "`codex exec --model gpt-5.3-codex --sandbox read-only --full-auto "
+    "'Analyze this Rust error: <full error output>' 2>/dev/null`"
+)
 
 
 def should_ignore_command(command: str) -> bool:
@@ -58,6 +68,11 @@ def is_rust_error(output: str) -> bool:
     return any(re.search(pattern, output) for pattern in rust_patterns)
 
 
+def build_error_message(error_count: int, tool_output: str) -> str:
+    rust_context = RUST_CONTEXT if is_rust_error(tool_output) else ""
+    return f"{ERROR_PREFIX} {error_count} error pattern(s) found in command output.{rust_context} {ERROR_GUIDANCE}"
+
+
 def main() -> None:
     try:
         data = load_stdin_json()
@@ -65,30 +80,18 @@ def main() -> None:
             sys.exit(0)
 
         tool_input_data = tool_input(data)
-        tool_response = data.get("tool_response", {})
         command = tool_input_data.get("command", "")
-        tool_output = tool_response.get("stdout", "") or tool_response.get("content", "") or str(tool_response)
+        tool_output = tool_response_output(data)
 
         if not command or not tool_output or len(tool_output) < MIN_OUTPUT_LENGTH or should_ignore_command(command):
             sys.exit(0)
 
         errors = detect_errors(tool_output)
         if errors:
-            rust_context = (
-                " This is a Rust compile/borrow error -- pass the FULL error output "
-                "including the error code (e.g., E0382) to Codex for accurate diagnosis."
-                if is_rust_error(tool_output)
-                else ""
-            )
             output = {
                 "hookSpecificOutput": {
                     "hookEventName": "PostToolUse",
-                    "additionalContext": (
-                        f"[Error Detected] {len(errors)} error pattern(s) found in command output.{rust_context} "
-                        "**Action**: Use Codex to analyze this error. "
-                        "`codex exec --model gpt-5.3-codex --sandbox read-only --full-auto "
-                        "'Analyze this Rust error: <full error output>' 2>/dev/null`"
-                    ),
+                    "additionalContext": build_error_message(len(errors), tool_output),
                 }
             }
             print(json.dumps(output))

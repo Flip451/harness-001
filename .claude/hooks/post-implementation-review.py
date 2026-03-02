@@ -7,12 +7,17 @@ import json
 import os
 import sys
 
-from _shared import load_stdin_json, print_hook_error, tool_input
+from _shared import load_stdin_json, print_hook_error, tool_input, tool_input_text
 
 MAX_PATH_LENGTH = 4096
 MAX_CONTENT_LENGTH = 1_000_000
 MIN_FILES_FOR_REVIEW = 3
 MIN_LINES_FOR_REVIEW = 80
+SESSION_ENV_KEYS = [
+    "CLAUDE_SESSION_ID",
+    "CLAUDE_CONVERSATION_ID",
+    "CLAUDE_CHAT_ID",
+]
 
 
 def get_state_file() -> str:
@@ -22,6 +27,14 @@ def get_state_file() -> str:
     else:
         logs_dir = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "logs")
     return os.path.join(logs_dir, "post-implementation-review-state.json")
+
+
+def current_session_marker() -> str:
+    for key in SESSION_ENV_KEYS:
+        value = os.environ.get(key)
+        if value:
+            return f"{key}:{value}"
+    return f"ppid:{os.getppid()}"
 
 
 def validate_input(file_path: str, content: str) -> bool:
@@ -35,14 +48,22 @@ def validate_input(file_path: str, content: str) -> bool:
 
 
 def load_state() -> dict:
+    session_marker = current_session_marker()
     try:
         state_file = get_state_file()
         if os.path.exists(state_file):
             with open(state_file, encoding="utf-8") as handle:
-                return json.load(handle)
+                state = json.load(handle)
+            if state.get("session_marker") == session_marker:
+                return state
     except Exception:
         pass
-    return {"files_changed": [], "total_lines": 0, "review_suggested": False}
+    return {
+        "session_marker": session_marker,
+        "files_changed": [],
+        "total_lines": 0,
+        "review_suggested": False,
+    }
 
 
 def save_state(state: dict) -> None:
@@ -87,7 +108,7 @@ def main() -> None:
 
         tool_input_data = tool_input(data)
         file_path = tool_input_data.get("file_path", "")
-        content = tool_input_data.get("content", "") or tool_input_data.get("new_string", "")
+        content = tool_input_text(tool_input_data, "content", "new_string")
         if not validate_input(file_path, content):
             sys.exit(0)
         if not any(file_path.endswith(ext) for ext in [".rs", ".toml"]):

@@ -12,4 +12,5 @@ Behavior:
 - After execution, summarize:
   1. Pass/fail result
   2. Failing check names, if any
-  3. Recommended next action
+  3. Whether track artifacts (`spec.md`, `plan.md`, `metadata.json`, `verification.md`) are complete
+  4. Recommended next action
