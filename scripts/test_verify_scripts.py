@@ -171,10 +171,14 @@ class VerifyScriptsTest(unittest.TestCase):
             newer.mkdir(parents=True, exist_ok=True)
 
             for path in ("spec.md", "plan.md", "verification.md"):
-                (older / path).write_text("ok\n", encoding="utf-8")
+                target = older / path
+                target.write_text("ok\n", encoding="utf-8")
+                os.utime(target, (10, 10))
 
-            (newer / "spec.md").write_text("ok\n", encoding="utf-8")
-            (newer / "plan.md").write_text("ok\n", encoding="utf-8")
+            for path in ("spec.md", "plan.md"):
+                target = newer / path
+                target.write_text("ok\n", encoding="utf-8")
+                os.utime(target, (20, 20))
 
             os.utime(older, (1, 1))
             os.utime(newer, (2, 2))
@@ -183,6 +187,66 @@ class VerifyScriptsTest(unittest.TestCase):
 
         self.assertEqual(result.returncode, 1)
         self.assertIn("Latest track is missing verification.md: track/items/new/verification.md", result.stdout)
+
+    def test_verify_latest_track_uses_latest_child_file_mtime(self) -> None:
+        def setup(root: Path) -> None:
+            older = root / "track" / "items" / "old"
+            newer = root / "track" / "items" / "new"
+            older.mkdir(parents=True, exist_ok=True)
+            newer.mkdir(parents=True, exist_ok=True)
+
+            for path in ("spec.md", "plan.md", "verification.md"):
+                old_target = older / path
+                new_target = newer / path
+                old_target.write_text("ok\n", encoding="utf-8")
+                new_target.write_text("ok\n", encoding="utf-8")
+                os.utime(old_target, (25, 25))
+                os.utime(new_target, (5, 5))
+
+            os.utime(older, (20, 20))
+            os.utime(newer, (10, 10))
+
+            newest_child = newer / "plan.md"
+            os.utime(newest_child, (30, 30))
+
+            missing = older / "verification.md"
+            missing.unlink()
+            os.utime(older, (20, 20))
+
+        result = self.run_script("verify_latest_track_files.sh", setup)
+
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn("Latest track has non-empty spec.md, plan.md, and verification.md: track/items/new", result.stdout)
+
+    def test_verify_latest_track_ignores_auxiliary_file_mtime(self) -> None:
+        def setup(root: Path) -> None:
+            older = root / "track" / "items" / "old"
+            newer = root / "track" / "items" / "new"
+            older.mkdir(parents=True, exist_ok=True)
+            newer.mkdir(parents=True, exist_ok=True)
+
+            for path in ("spec.md", "plan.md"):
+                target = older / path
+                target.write_text("ok\n", encoding="utf-8")
+                os.utime(target, (10, 10))
+
+            verification = older / "verification.md"
+            verification.write_text("ok\n", encoding="utf-8")
+            os.utime(verification, (10, 10))
+
+            for path in ("spec.md", "plan.md", "verification.md"):
+                target = newer / path
+                target.write_text("ok\n", encoding="utf-8")
+                os.utime(target, (20, 20))
+
+            scratch = older / "notes.md"
+            scratch.write_text("latest scratch only\n", encoding="utf-8")
+            os.utime(scratch, (30, 30))
+
+        result = self.run_script("verify_latest_track_files.sh", setup)
+
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn("Latest track has non-empty spec.md, plan.md, and verification.md: track/items/new", result.stdout)
 
     def test_verify_tech_stack_fails_by_default_without_tracks(self) -> None:
         def setup(root: Path) -> None:

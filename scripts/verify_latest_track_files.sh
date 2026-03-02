@@ -12,7 +12,19 @@ dirs = [path for path in track_root.iterdir() if path.is_dir()] if track_root.ex
 if not dirs:
     raise SystemExit(0)
 
-latest = max(dirs, key=lambda path: path.stat().st_mtime)
+required_files = ("spec.md", "plan.md", "verification.md")
+
+def track_mtime(track_dir: Path) -> float:
+    mtimes = []
+    for name in required_files:
+        path = track_dir / name
+        if path.exists():
+            mtimes.append(path.stat().st_mtime)
+    if not mtimes:
+        mtimes.append(track_dir.stat().st_mtime)
+    return max(mtimes)
+
+latest = max(dirs, key=track_mtime)
 print(latest.as_posix())
 PY
 )"
