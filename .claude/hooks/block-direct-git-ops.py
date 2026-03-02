@@ -40,12 +40,6 @@ SHELL_COMMAND_FLAGS = {"-c", "-lc"}
 KNOWN_SHELLS = {"bash", "sh", "zsh", "dash", "ksh"}
 
 
-def _strip_quoted(command: str) -> str:
-    command = re.sub(r'"[^"\\]*(?:\\.[^"\\]*)*"', '""', command)
-    command = re.sub(r"'[^'\\]*(?:\\.[^'\\]*)*'", "''", command)
-    return command
-
-
 def _nested_shell_commands(command: str) -> list[str]:
     try:
         tokens = shlex.split(command, posix=True)
@@ -64,22 +58,62 @@ def _nested_shell_commands(command: str) -> list[str]:
     return nested
 
 
+def _git_subcommand(command: str) -> str | None:
+    try:
+        tokens = shlex.split(command, posix=True)
+    except ValueError:
+        return None
+
+    if not tokens:
+        return None
+
+    index = 0
+    while index < len(tokens) and re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*=\S+", tokens[index]):
+        index += 1
+
+    if index < len(tokens) and tokens[index] == "env":
+        index += 1
+        while index < len(tokens) and re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*=\S+", tokens[index]):
+            index += 1
+
+    if index >= len(tokens) or os.path.basename(tokens[index]).lower() != "git":
+        return None
+
+    index += 1
+    while index < len(tokens):
+        token = tokens[index]
+        if token == "--":
+            index += 1
+            break
+        if token == "-c":
+            index += 2
+            continue
+        if token.startswith("-"):
+            index += 1
+            continue
+        return token.lower()
+
+    if index < len(tokens):
+        return tokens[index].lower()
+    return None
+
+
 def check_command(command: str) -> tuple[bool, str]:
     if not command:
         return False, ""
-
-    sanitized = _strip_quoted(command)
-
-    if GIT_COMMIT_PATTERN.search(sanitized):
-        return True, GIT_COMMIT_MESSAGE
-
-    if GIT_ADD_PATTERN.search(sanitized):
-        return True, GIT_ADD_MESSAGE
 
     for nested_command in _nested_shell_commands(command):
         should_block, message = check_command(nested_command)
         if should_block:
             return True, message
+
+    subcommand = _git_subcommand(command)
+
+    if subcommand == "commit":
+        return True, GIT_COMMIT_MESSAGE
+
+    if subcommand == "add":
+        return True, GIT_ADD_MESSAGE
 
     return False, ""
 

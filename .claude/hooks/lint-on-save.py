@@ -6,6 +6,7 @@ PostToolUse hook: Run rustfmt and clippy on Rust files after Edit/Write.
 import json
 import os
 import subprocess
+import sys
 from pathlib import Path
 
 from _shared import load_stdin_json, print_hook_error, project_dir, tool_input
@@ -21,11 +22,9 @@ def validate_path(file_path: str) -> bool:
     return bool(file_path) and len(file_path) <= MAX_PATH_LENGTH and ".." not in file_path
 
 
-def get_file_path() -> str | None:
-    try:
-        return tool_input(load_stdin_json()).get("file_path")
-    except Exception:
-        return None
+def get_file_path(data: dict) -> str | None:
+    file_path = tool_input(data).get("file_path")
+    return file_path if isinstance(file_path, str) else None
 
 
 def is_rust_file(path: str) -> bool:
@@ -91,49 +90,63 @@ def build_lint_message(rel_path: str, issues: list[str]) -> str:
     return f"{LINT_ON_SAVE_PREFIX} Issues in {rel_path}: " + " | ".join(issues[:2]) + f" {LINT_ON_SAVE_SUFFIX}"
 
 
+def build_hook_output(message: str) -> str:
+    return json.dumps(
+        {
+            "hookSpecificOutput": {
+                "hookEventName": "PostToolUse",
+                "additionalContext": message,
+            }
+        }
+    )
+
+
 def main() -> None:
-    if os.environ.get("TAKT_SESSION"):
-        return
+    try:
+        if os.environ.get("TAKT_SESSION"):
+            sys.exit(0)
 
-    file_path = get_file_path()
-    if not file_path or not validate_path(file_path) or not is_rust_file(file_path):
-        return
+        data = load_stdin_json()
+        if data.get("tool_name", "") not in ["Edit", "Write"]:
+            sys.exit(0)
 
-    current_project_dir = project_dir()
-    if not is_daemon_running(current_project_dir):
-        return
+        file_path = get_file_path(data)
+        if not file_path or not validate_path(file_path) or not is_rust_file(file_path):
+            sys.exit(0)
 
-    crate_dir = find_cargo_manifest(file_path) or current_project_dir
-    rel_path = os.path.relpath(file_path, current_project_dir) if file_path.startswith(current_project_dir) else file_path
-    container_file_path = host_to_container_path(file_path, current_project_dir)
-    issues: list[str] = []
+        current_project_dir = project_dir()
+        if not is_daemon_running(current_project_dir):
+            sys.exit(0)
 
-    ret, stdout, stderr = run_in_daemon(
-        ["rustfmt", "--edition", "2024", container_file_path],
-        workdir=crate_dir,
-        project_dir=current_project_dir,
-    )
-    if ret != 0:
-        issues.append(f"rustfmt failed: {stderr or stdout}")
+        crate_dir = find_cargo_manifest(file_path) or current_project_dir
+        rel_path = os.path.relpath(file_path, current_project_dir) if file_path.startswith(current_project_dir) else file_path
+        container_file_path = host_to_container_path(file_path, current_project_dir)
+        issues: list[str] = []
 
-    ret, stdout, stderr = run_in_daemon(
-        ["cargo", "clippy", "--", "-D", "warnings"],
-        workdir=crate_dir,
-        project_dir=current_project_dir,
-    )
-    if ret != 0 and (stderr or stdout).strip():
-        issues.append(f"clippy: {(stderr or stdout)[:1500]}")
-
-    if issues:
-        print(
-            json.dumps(
-                {
-                    "hookSpecificOutput": {
-                        "additionalContext": build_lint_message(rel_path, issues)
-                    }
-                }
-            )
+        ret, stdout, stderr = run_in_daemon(
+            ["rustfmt", "--edition", "2024", container_file_path],
+            workdir=crate_dir,
+            project_dir=current_project_dir,
         )
+        if ret != 0:
+            issues.append(f"rustfmt failed: {(stderr or stdout or 'unknown error')[:1500]}")
+
+        ret, stdout, stderr = run_in_daemon(
+            ["cargo", "clippy", "--", "-D", "warnings"],
+            workdir=crate_dir,
+            project_dir=current_project_dir,
+        )
+        if ret != 0:
+            issues.append(f"clippy: {(stderr or stdout or 'unknown error')[:1500]}")
+
+        if issues:
+            print(build_hook_output(build_lint_message(rel_path, issues)))
+
+        sys.exit(0)
+
+    except Exception as err:
+        print_hook_error(err)
+        sys.exit(0)
 
 
 if __name__ == "__main__":

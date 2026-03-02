@@ -26,7 +26,7 @@ MULTIMODAL_EXTENSIONS = [
 MULTIMODAL_PATTERN = re.compile(
     r'[\w./\\~-]+\.(?:'
     + "|".join(ext.lstrip(".") for ext in MULTIMODAL_EXTENSIONS)
-    + r')(?:\s|$|["\']|,)',
+    + r')(?:\s|$|["\']|[.,;:!?)])',
     re.IGNORECASE,
 )
 
@@ -85,7 +85,7 @@ WORKFLOW_TRIGGERS = {
     "en": [
         "spec", "specification",
         "takt", "workflow",
-        "track", "track",
+        "track",
         "new track", "newtrack",
     ],
 }
@@ -129,7 +129,7 @@ WORKFLOW_TEMPLATE = (
 def detect_multimodal_file(prompt: str) -> str | None:
     match = MULTIMODAL_PATTERN.search(prompt)
     if match:
-        return match.group(0).strip().rstrip('"\',')
+        return match.group(0).strip().rstrip('"\',.;:!?)')
     return None
 
 
@@ -148,11 +148,10 @@ def detect_agent(prompt: str) -> tuple[str | None, str, bool]:
         return "gemini-multimodal", multimodal_file, True
 
     # Explicit slash commands should always surface workflow guidance first.
-    if "/track:" in prompt_lower or "/architecture-customizer" in prompt_lower:
-        for triggers in WORKFLOW_TRIGGERS.values():
-            for trigger in triggers:
-                if trigger_matches(prompt_lower, trigger):
-                    return "workflow", trigger, False
+    if "/architecture-customizer" in prompt_lower:
+        return "workflow", "/architecture-customizer", False
+    if "/track:" in prompt_lower:
+        return "workflow", "track", False
 
     for triggers in GEMINI_RESEARCH_TRIGGERS.values():
         for trigger in triggers:

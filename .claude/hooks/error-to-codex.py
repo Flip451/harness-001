@@ -5,6 +5,7 @@ PostToolUse hook: Broad Bash error detector that suggests codex-debugger.
 
 import json
 import re
+import shlex
 import sys
 
 from _shared import load_stdin_json, print_hook_error, tool_input, tool_response_output
@@ -35,6 +36,18 @@ IGNORE_COMMANDS = [
 ]
 
 SKIP_COMMANDS = ["codex ", "gemini "]
+TARGETED_TEST_BUILD_COMMANDS = [
+    "cargo test",
+    "cargo nextest",
+    "cargo build",
+    "cargo check",
+    "cargo clippy",
+    "cargo make test",
+    "cargo make ci",
+    "cargo make clippy",
+    "cargo make fmt",
+    "takt run",
+]
 MIN_OUTPUT_LENGTH = 20
 ERROR_PREFIX = "[Error Detected]"
 RUST_CONTEXT = (
@@ -52,7 +65,13 @@ def should_ignore_command(command: str) -> bool:
     stripped = command.strip()
     if any(stripped.startswith(ignore) for ignore in IGNORE_COMMANDS):
         return True
-    return any(skip in stripped for skip in SKIP_COMMANDS)
+    try:
+        lowered = " ".join(shlex.split(stripped.lower()))
+    except ValueError:
+        lowered = " ".join(stripped.lower().split())
+    if any(target in lowered for target in TARGETED_TEST_BUILD_COMMANDS):
+        return True
+    return any(skip in lowered for skip in SKIP_COMMANDS)
 
 
 def detect_errors(output: str) -> list[str]:

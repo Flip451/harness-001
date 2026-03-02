@@ -62,6 +62,9 @@
 - [ ] `cargo make clippy` passes (no warnings)
 - [ ] `cargo make test` passes (all tests)
 - [ ] `cargo make deny` passes
+- [ ] `cargo make machete` passes
+- [ ] `cargo make scripts-selftest` passes
+- [ ] `cargo make hooks-selftest` passes
 - [ ] `cargo make check-layers` passes
 - [ ] `cargo make verify-arch-docs` passes
 - [ ] `cargo make verify-plan-progress` passes
@@ -73,6 +76,8 @@
 `/track:commit <message>` はユーザー向けの正規コミット経路で、必要なら git note 適用まで含めて処理する。
 
 `cargo make commit` は terminal 直実行用の低レベル代替で、`cargo make ci`（上記すべてを含む）を通したあと `git commit` を実行するが、git note の自動適用は行わない。
+
+補足: `cargo make check` はローカルの高速な型確認用で、`cargo make ci` には含まれない。
 
 ## Track Commands
 
@@ -119,7 +124,7 @@
 graph TD
     A[API Layer] --> B[UseCase Layer]
     B --> C{Domain Layer}
-    C --> D[Infra Layer]
+    D[Infra Layer] --> C
 ```
 
 ## Integration with takt
@@ -150,16 +155,15 @@ takt の全ピース（`full-cycle`, `spec-to-impl`, `impl-review`, `tdd-cycle`�
 ### 手動生成
 
 ```bash
-# pending-note.md の内容をそのまま適用（takt 経由の場合は /track:commit 内で実施）
+# pending-note.md の内容をそのまま適用（takt 経由。/track:commit なら自動）
 cargo make note "$(cat .takt/pending-note.md)"
 
 # 任意のテキストを直接適用
 cargo make note "note text here"
 ```
 
-`cargo make note` は内部で `git notes add -f -m "<text>" HEAD` を実行する。
-`"$CARGO_MAKE_TASK_ARGS"` をシェルで二重引用符付きのまま渡すため、
-セミコロンや改行を含むノート本文も 1 つのメッセージとして安全に扱える。
+`cargo make note` は内部で `git notes add -f -m "$CARGO_MAKE_TASK_ARGS" HEAD` を実行する。
+inline text をそのまま渡す運用で、takt 生成ノートも `$(cat ...)` 経由でそのまま適用できる。
 
 `cargo make commit` を terminal から直接実行した場合は、必要に応じて `cargo make note ...` を別途実行する。
 

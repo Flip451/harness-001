@@ -18,6 +18,16 @@ lint_on_save = load_hook_module("lint-on-save")
 
 
 class PostToolHooksTest(unittest.TestCase):
+    def test_post_test_analysis_targets_ci_related_commands(self) -> None:
+        self.assertTrue(post_test_analysis.is_test_or_build_command("cargo make ci"))
+        self.assertTrue(post_test_analysis.is_test_or_build_command("cargo build --workspace"))
+
+    def test_error_to_codex_skips_commands_handled_by_post_test_analysis(self) -> None:
+        self.assertTrue(error_to_codex.should_ignore_command("cargo test --workspace"))
+        self.assertTrue(error_to_codex.should_ignore_command("cargo   test   --workspace"))
+        self.assertTrue(error_to_codex.should_ignore_command("cargo make ci"))
+        self.assertFalse(error_to_codex.should_ignore_command("python3 scripts/report.py"))
+
     def test_post_test_analysis_reads_stderr(self) -> None:
         data = {
             "tool_name": "Bash",
@@ -42,7 +52,7 @@ class PostToolHooksTest(unittest.TestCase):
     def test_error_to_codex_reads_stderr(self) -> None:
         data = {
             "tool_name": "Bash",
-            "tool_input": {"command": "cargo check"},
+            "tool_input": {"command": "./scripts/custom-rust-check.sh"},
             "tool_response": {"stderr": "error[E0502]: cannot borrow `x` as mutable"},
         }
 
@@ -153,6 +163,51 @@ class PostToolHooksTest(unittest.TestCase):
             "[lint-on-save] Issues in libs/domain/src/lib.rs: rustfmt failed: broken | clippy: warning "
             "Run `cargo make clippy` for full details.",
         )
+
+    def test_lint_on_save_builds_standard_hook_output(self) -> None:
+        output = lint_on_save.build_hook_output("message")
+        self.assertIn('"hookEventName": "PostToolUse"', output)
+        self.assertIn('"additionalContext": "message"', output)
+
+    def test_lint_on_save_get_file_path_reads_tool_input_once(self) -> None:
+        file_path = lint_on_save.get_file_path({"tool_input": {"file_path": "/tmp/main.rs"}})
+        self.assertEqual(file_path, "/tmp/main.rs")
+
+    def test_lint_on_save_ignores_non_edit_write_tools(self) -> None:
+        data = {"tool_name": "Bash", "tool_input": {"file_path": "/repo/libs/domain/src/lib.rs"}}
+
+        with mock.patch.dict(lint_on_save.os.environ, {}, clear=True):
+            with mock.patch.object(lint_on_save, "load_stdin_json", return_value=data):
+                with self.assertRaises(SystemExit) as exc:
+                    lint_on_save.main()
+
+        self.assertEqual(exc.exception.code, 0)
+
+    def test_lint_on_save_emits_post_tool_use_output(self) -> None:
+        data = {"tool_name": "Edit", "tool_input": {"file_path": "/repo/libs/domain/src/lib.rs"}}
+
+        stdout = io.StringIO()
+        with mock.patch.dict(lint_on_save.os.environ, {}, clear=True):
+            with mock.patch.object(lint_on_save, "load_stdin_json", return_value=data):
+                with mock.patch.object(lint_on_save, "project_dir", return_value="/repo"):
+                    with mock.patch.object(lint_on_save, "is_daemon_running", return_value=True):
+                        with mock.patch.object(lint_on_save, "find_cargo_manifest", return_value="/repo/libs/domain"):
+                            with mock.patch.object(
+                                lint_on_save,
+                                "run_in_daemon",
+                                side_effect=[
+                                    (1, "", "broken format"),
+                                    (0, "", ""),
+                                ],
+                            ):
+                                with redirect_stdout(stdout):
+                                    with self.assertRaises(SystemExit) as exc:
+                                        lint_on_save.main()
+
+        output = stdout.getvalue()
+        self.assertEqual(exc.exception.code, 0)
+        self.assertIn('"hookEventName": "PostToolUse"', output)
+        self.assertIn("[lint-on-save] Issues in libs/domain/src/lib.rs", output)
 
 
 if __name__ == "__main__":

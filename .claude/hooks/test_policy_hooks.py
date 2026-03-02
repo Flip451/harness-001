@@ -26,6 +26,11 @@ class PolicyHooksTest(unittest.TestCase):
         self.assertTrue(should_block)
         self.assertEqual(message, block_direct_git_ops.GIT_COMMIT_MESSAGE)
 
+    def test_block_direct_git_ops_does_not_block_echoed_git_text(self) -> None:
+        should_block, message = block_direct_git_ops.check_command('bash -lc "echo git add src/lib.rs"')
+        self.assertFalse(should_block)
+        self.assertEqual(message, "")
+
 
 if __name__ == "__main__":
     unittest.main()

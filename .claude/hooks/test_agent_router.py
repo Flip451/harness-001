@@ -50,6 +50,28 @@ class AgentRouterTest(unittest.TestCase):
         self.assertEqual(trigger, "docs/design.pdf")
         self.assertTrue(is_multimodal)
 
+    def test_multimodal_file_allows_trailing_period(self) -> None:
+        agent, trigger, is_multimodal = agent_router.detect_agent(
+            "Please review this docs/design.pdf."
+        )
+        self.assertEqual(agent, "gemini-multimodal")
+        self.assertEqual(trigger, "docs/design.pdf")
+        self.assertTrue(is_multimodal)
+
+    def test_multimodal_file_allows_trailing_parenthesis(self) -> None:
+        agent, trigger, is_multimodal = agent_router.detect_agent(
+            "Look at ./image.png)"
+        )
+        self.assertEqual(agent, "gemini-multimodal")
+        self.assertEqual(trigger, "./image.png")
+        self.assertTrue(is_multimodal)
+
+    def test_architecture_customizer_always_routes_to_workflow(self) -> None:
+        agent, trigger, is_multimodal = agent_router.detect_agent("/architecture-customizer")
+        self.assertEqual(agent, "workflow")
+        self.assertEqual(trigger, "/architecture-customizer")
+        self.assertFalse(is_multimodal)
+
     def test_codex_message_uses_template_constant(self) -> None:
         message = agent_router.build_codex_message("design")
         self.assertEqual(

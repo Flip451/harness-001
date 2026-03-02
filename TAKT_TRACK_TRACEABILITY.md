@@ -29,9 +29,20 @@
 ## 3. 強制ポイント
 
 - `cargo make ci` が実行するゲート（`ci-local` 経由）:
+  - `fmt-check-local` — Rust formatter の差分検知
+  - `clippy-local` — warnings deny の静的解析
+  - `test-local` — nextest によるテスト実行
+  - `deny-local` — 禁止依存 / ライセンス検証
+  - `machete-local` — 未使用依存の検出
+  - `scripts-selftest-local` — verify script 回帰テスト
+  - `hooks-selftest-local` — Claude hook 回帰テスト
+  - `check-layers-local` — 層依存ルール検証
+  - `verify-arch-docs-local` — アーキテクチャ文書整合検証
   - `verify-plan-progress-local` — plan.md 記法・状態検証
+  - `verify-track-metadata-local` — metadata.json 必須項目検証
+  - `verify-tech-stack-local` — tech-stack.md の blocking `TODO:` 検証
   - `verify-orchestra-local` — hooks・権限・agent定義検証
-  - `verify-latest-track-local` — 最新トラックの spec.md / plan.md 非空確認
+  - `verify-latest-track-local` — 最新トラックの spec.md / plan.md / verification.md 非空確認
 - `/track:commit <message>` = 推奨経路。必要なら pending-note の適用まで行う
 - `cargo make commit` = `cargo make ci` + `git commit` の低レベル代替（追加の独立ゲートなし、note 自動適用なし）
 
@@ -67,7 +78,8 @@ cargo make note "$(cat .takt/pending-note.md)"   # from takt output (preferred)
 cargo make note "note text here"                 # inline text
 ```
 
-`cargo make note '<text>'` はテキストを直接渡す。セミコロンを含む複数行テキストも安全に渡せる。
+`cargo make note` は `git notes add -f -m "$CARGO_MAKE_TASK_ARGS" HEAD` を使って text をそのまま渡す。
+そのため、inline text でも `$(cat .takt/pending-note.md)` 経由でも同じ経路で適用される。
 
 note は `track/workflow.md` の「Git Notes」セクションに定義したフォーマットに従う。
 
@@ -85,6 +97,7 @@ cargo make takt-add "task summary"
 cargo make takt-run
 
 # Traceability / consistency checks
+cargo make ci
 cargo make verify-plan-progress
 cargo make verify-latest-track
 

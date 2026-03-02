@@ -62,6 +62,7 @@ flowchart TD
 | `/track:full-cycle <task>` | 自律実装 | 承認後にまとめて進めたい時 |
 | `/track:implement` | 対話型並列実装 | 実装中に途中判断を挟みたい時 |
 | `/track:review` | 実装レビュー | 実装内容を確認したい時 |
+| `/track:revert` | 直近変更の安全な取り消し計画 | 変更を戻す前に影響を整理したい時 |
 | `/track:ci` | 品質ゲート一括実行 | レビュー前・コミット前 |
 | `/track:commit <message>` | ガード付きコミット + 必要時の note 適用 | ユーザー向けの正規コミット経路として使う時 |
 | `/track:status` | 進捗確認 | 現在地を知りたい時 |
@@ -164,7 +165,7 @@ cargo make tools-down   # tools-daemon を停止
 注:
 
 - `compose.dev.yml` の `app` サービスは `bacon` を実行する監視用コンテナで、HTTP サーバ常駐用途ではない
-- `apps/server` の runtime バイナリは現状、配線確認用のプレースホルダ実装で、正常終了すると即プロセスを終える
+- `apps/server` の runtime バイナリは最小 HTTP サーバーで、`GET /health` と `GET /` を返すテンプレート実装
 
 #### takt-* コマンド（`/track:full-cycle` の内部でも使われる）
 
@@ -216,9 +217,11 @@ cargo make verify-track-metadata  # track metadata.json の必須項目を検査
 cargo make verify-tech-stack  # tech-stack.md の TODO 解消を検査
 cargo make verify-latest-track  # 最新トラックの spec.md / plan.md / verification.md 非空確認
 cargo make verify-orchestra  # フック・権限・エージェント設定を検査
+cargo make scripts-selftest  # verify script の回帰テストを実行
+cargo make hooks-selftest    # Claude hook の回帰テストを実行
 ```
 
-補足: `cargo make check` はローカルでの高速なコンパイル確認用。`cargo make ci` には含まれない。
+補足: `cargo make ci` には `fmt-check`, `clippy`, `test`, `deny`, `machete`, `scripts-selftest`, `hooks-selftest`, `check-layers`, `verify-arch-docs`, `verify-plan-progress`, `verify-track-metadata`, `verify-tech-stack`, `verify-orchestra`, `verify-latest-track` が含まれる。`cargo make check` はローカルでの高速なコンパイル確認用で、`cargo make ci` には含まれない。
 
 ### 4.3 `bacon` を使う場合
 
