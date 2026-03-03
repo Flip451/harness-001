@@ -108,9 +108,23 @@ def render_index_block() -> str:
     return f"{INDEX_START}\n{body}\n{INDEX_END}"
 
 
+def load_readme_content() -> str:
+    path = readme_path()
+    if not path.exists():
+        raise ValueError(f"README index target is missing: {path.relative_to(project_root())}")
+    return path.read_text(encoding="utf-8")
+
+
+def ensure_readme_markers(content: str) -> None:
+    pattern = re.compile(rf"{re.escape(INDEX_START)}.*?{re.escape(INDEX_END)}", re.DOTALL)
+    if pattern.search(content) is None:
+        raise ValueError(f"README index markers not found in {readme_path()}")
+
+
 def update_readme_index() -> None:
     path = readme_path()
-    content = path.read_text(encoding="utf-8")
+    content = load_readme_content()
+    ensure_readme_markers(content)
     pattern = re.compile(rf"{re.escape(INDEX_START)}.*?{re.escape(INDEX_END)}", re.DOTALL)
     replacement = render_index_block()
     updated, count = pattern.subn(replacement, content, count=1)
@@ -169,6 +183,7 @@ def add_document(name: str, title: str | None, summary: str | None, slug: str | 
     try:
         resolved_slug = resolve_slug(name, slug)
         resolved_title = resolve_title(name, resolved_slug, title)
+        ensure_readme_markers(load_readme_content())
     except ValueError as exc:
         print(f"[ERROR] {exc}", file=sys.stderr)
         return 1
@@ -191,12 +206,15 @@ def add_document(name: str, title: str | None, summary: str | None, slug: str | 
 
 
 def verify_index() -> int:
-    content = readme_path().read_text(encoding="utf-8")
-    match = re.search(rf"{re.escape(INDEX_START)}.*?{re.escape(INDEX_END)}", content, re.DOTALL)
-    if match is None:
-        print(f"[ERROR] README index markers not found: {readme_path().relative_to(project_root())}", file=sys.stderr)
+    try:
+        content = load_readme_content()
+        ensure_readme_markers(content)
+    except ValueError as exc:
+        print(f"[ERROR] {exc}", file=sys.stderr)
         return 1
 
+    match = re.search(rf"{re.escape(INDEX_START)}.*?{re.escape(INDEX_END)}", content, re.DOTALL)
+    assert match is not None
     expected = render_index_block()
     actual = match.group(0)
     if actual != expected:

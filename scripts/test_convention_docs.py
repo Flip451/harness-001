@@ -82,6 +82,37 @@ class ConventionDocsTest(unittest.TestCase):
             self.assertEqual(code, 1)
             self.assertIn("require --slug", stderr.getvalue())
 
+    def test_add_document_rejects_missing_readme_without_partial_write(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            root = Path(tmp_dir)
+            conventions = root / "project-docs" / "conventions"
+            conventions.mkdir(parents=True, exist_ok=True)
+
+            with mock.patch.object(convention_docs, "project_root", return_value=root):
+                stderr = io.StringIO()
+                with redirect_stderr(stderr):
+                    code = convention_docs.main(["convention_docs.py", "add", "api-design"])
+
+            self.assertEqual(code, 1)
+            self.assertIn("README index target is missing", stderr.getvalue())
+            self.assertFalse((conventions / "api-design.md").exists())
+
+    def test_add_document_rejects_missing_markers_without_partial_write(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            root = Path(tmp_dir)
+            conventions = root / "project-docs" / "conventions"
+            conventions.mkdir(parents=True, exist_ok=True)
+            (conventions / "README.md").write_text("# Project Conventions\n", encoding="utf-8")
+
+            with mock.patch.object(convention_docs, "project_root", return_value=root):
+                stderr = io.StringIO()
+                with redirect_stderr(stderr):
+                    code = convention_docs.main(["convention_docs.py", "add", "api-design"])
+
+            self.assertEqual(code, 1)
+            self.assertIn("README index markers not found", stderr.getvalue())
+            self.assertFalse((conventions / "api-design.md").exists())
+
     def test_add_document_accepts_non_ascii_name_with_slug(self) -> None:
         with tempfile.TemporaryDirectory() as tmp_dir:
             root = Path(tmp_dir)
@@ -151,6 +182,19 @@ class ConventionDocsTest(unittest.TestCase):
 
             self.assertEqual(code, 1)
             self.assertIn("out of sync", stderr.getvalue())
+
+    def test_verify_index_rejects_missing_readme(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            root = Path(tmp_dir)
+            (root / "project-docs" / "conventions").mkdir(parents=True, exist_ok=True)
+
+            with mock.patch.object(convention_docs, "project_root", return_value=root):
+                stderr = io.StringIO()
+                with redirect_stderr(stderr):
+                    code = convention_docs.main(["convention_docs.py", "verify-index"])
+
+            self.assertEqual(code, 1)
+            self.assertIn("README index target is missing", stderr.getvalue())
 
     def test_verify_index_accepts_synced_readme(self) -> None:
         with tempfile.TemporaryDirectory() as tmp_dir:

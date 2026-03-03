@@ -29,6 +29,109 @@ class VerifyScriptsTest(unittest.TestCase):
                 check=False,
             )
 
+    def setup_verify_architecture_docs_fixture(self, root: Path) -> None:
+        scripts_dir = root / "scripts"
+        (scripts_dir / "convention_docs.py").write_text(
+            (PROJECT_ROOT / "scripts" / "convention_docs.py").read_text(encoding="utf-8"),
+            encoding="utf-8",
+        )
+        (root / "Cargo.toml").write_text(
+            "\n".join(
+                [
+                    '[workspace]',
+                    'members = ["libs/domain", "libs/usecase", "libs/infrastructure", "apps/api", "apps/server"]',
+                ]
+            )
+            + "\n",
+            encoding="utf-8",
+        )
+        (root / "deny.toml").write_text(
+            "\n".join(
+                [
+                    'crate = "infrastructure"',
+                    'crate = "api"',
+                    'crate = "usecase"',
+                    'crate = "domain"',
+                ]
+            )
+            + "\n",
+            encoding="utf-8",
+        )
+        (scripts_dir / "check_layers.sh").write_text(
+            "\n".join(
+                [
+                    'DOMAIN_CRATE="${DOMAIN_CRATE:-domain}"',
+                    'USECASE_CRATE="${USECASE_CRATE:-usecase}"',
+                    'INFRA_CRATE="${INFRA_CRATE:-infrastructure}"',
+                    'API_CRATE="${API_CRATE:-api}"',
+                    'SERVER_CRATE="${SERVER_CRATE:-server}"',
+                ]
+            )
+            + "\n",
+            encoding="utf-8",
+        )
+        (root / "track").mkdir(parents=True, exist_ok=True)
+        (root / "track" / "tech-stack.md").write_text(
+            "\n".join(["libs/domain", "libs/usecase", "libs/infrastructure", "apps/api", "apps/server"]) + "\n",
+            encoding="utf-8",
+        )
+        (root / "track" / "workflow.md").write_text(
+            "\n".join(
+                [
+                    "`cargo make check-layers` passes",
+                    "`cargo make verify-plan-progress` passes",
+                    "`cargo make verify-track-metadata` passes",
+                    "`cargo make verify-tech-stack` passes",
+                    "`cargo make scripts-selftest` passes",
+                    "`cargo make hooks-selftest` passes",
+                    "`cargo make machete` passes",
+                    "`cargo make verify-orchestra` passes",
+                    "`cargo make verify-latest-track` passes",
+                    "/track:revert",
+                    "D[Infra Layer] --> C",
+                ]
+            )
+            + "\n",
+            encoding="utf-8",
+        )
+        styleguide_dir = root / "track" / "code_styleguides"
+        styleguide_dir.mkdir(parents=True, exist_ok=True)
+        (styleguide_dir / "rust.md").write_text("apps/\nlibs/\n", encoding="utf-8")
+        (root / "CLAUDE.md").write_text("apps/\nlibs/\n", encoding="utf-8")
+        (root / ".codex").mkdir(parents=True, exist_ok=True)
+        (root / ".codex" / "instructions.md").write_text("base instructions\n", encoding="utf-8")
+        (root / "docs").mkdir(parents=True, exist_ok=True)
+        (root / "docs" / "README.md").write_text("base docs\n", encoding="utf-8")
+        (root / "DEVELOPER_AI_WORKFLOW.md").write_text(
+            "\n".join(
+                [
+                    "cargo make verify-orchestra",
+                    "cargo make verify-track-metadata",
+                    "cargo make verify-tech-stack",
+                    "cargo make verify-latest-track",
+                    "/track:revert",
+                    "cargo make scripts-selftest",
+                    "cargo make hooks-selftest",
+                    "cargo make machete",
+                ]
+            )
+            + "\n",
+            encoding="utf-8",
+        )
+        (root / "TAKT_TRACK_TRACEABILITY.md").write_text(
+            "\n".join(
+                [
+                    "役割分担（固定）",
+                    "scripts-selftest-local",
+                    "hooks-selftest-local",
+                    "verify-latest-track-local",
+                    "cargo make ci",
+                ]
+            )
+            + "\n",
+            encoding="utf-8",
+        )
+
     def test_verify_plan_progress_allows_zero_in_progress_tasks(self) -> None:
         def setup(root: Path) -> None:
             track_dir = root / "track" / "items" / "demo"
@@ -284,6 +387,29 @@ class VerifyScriptsTest(unittest.TestCase):
 
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertIn("Template development mode is enabled", result.stdout)
+
+    def test_verify_architecture_docs_skips_conventions_checks_when_not_bootstrapped(self) -> None:
+        def setup(root: Path) -> None:
+            self.setup_verify_architecture_docs_fixture(root)
+
+        result = self.run_script("verify_architecture_docs.sh", setup)
+
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn("project conventions not bootstrapped", result.stdout)
+        self.assertIn("verify_architecture_docs PASSED", result.stdout)
+
+    def test_verify_architecture_docs_rejects_partially_bootstrapped_conventions(self) -> None:
+        def setup(root: Path) -> None:
+            self.setup_verify_architecture_docs_fixture(root)
+            conventions_dir = root / "project-docs" / "conventions"
+            conventions_dir.mkdir(parents=True, exist_ok=True)
+            (conventions_dir / "api-design.md").write_text("# API Design\n", encoding="utf-8")
+
+        result = self.run_script("verify_architecture_docs.sh", setup)
+
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("contains convention documents but is missing", result.stdout)
+        self.assertIn("verify_architecture_docs FAILED", result.stdout)
 
 
 if __name__ == "__main__":

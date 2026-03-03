@@ -28,6 +28,9 @@ require_file() {
 
 echo "--- Verify architecture docs sync ---"
 
+CONVENTIONS_DIR="project-docs/conventions"
+CONVENTIONS_README="$CONVENTIONS_DIR/README.md"
+
 # Cargo workspace members (source of truth)
 require_line "Cargo.toml" '"libs/domain"' 'workspace member libs/domain'
 require_line "Cargo.toml" '"libs/usecase"' 'workspace member libs/usecase'
@@ -49,23 +52,30 @@ require_line "scripts/check_layers.sh" 'API_CRATE="${API_CRATE:-api}"' 'api defa
 require_line "scripts/check_layers.sh" 'SERVER_CRATE="${SERVER_CRATE:-server}"' 'server default'
 
 # docs alignment
-require_file "project-docs/conventions/README.md" 'project conventions index'
-if ! python3 scripts/convention_docs.py verify-index; then
-  echo "[ERROR] project-docs/conventions/README.md index is out of sync"
+if [ -f "$CONVENTIONS_README" ]; then
+  echo "[INFO] project conventions detected; validating conventions docs"
+  if ! python3 scripts/convention_docs.py verify-index; then
+    echo "[ERROR] $CONVENTIONS_README index is out of sync"
+    FAILED=1
+  else
+    echo "[OK] $CONVENTIONS_README index is in sync"
+  fi
+  require_line "CLAUDE.md" 'project-docs/conventions/' 'CLAUDE project conventions reference'
+  require_line ".codex/instructions.md" 'project-docs/conventions/' 'Codex project conventions reference'
+  require_line "DEVELOPER_AI_WORKFLOW.md" 'project-docs/conventions/' 'developer workflow project conventions reference'
+  require_line "docs/README.md" 'project-docs/conventions/' 'docs README project conventions reference'
+  require_file ".claude/commands/conventions/add.md" 'conventions add command'
+elif find "$CONVENTIONS_DIR" -maxdepth 1 -type f -name '*.md' ! -name 'README.md' 2>/dev/null | grep -q .; then
+  echo "[ERROR] $CONVENTIONS_DIR contains convention documents but is missing $CONVENTIONS_README"
   FAILED=1
 else
-  echo "[OK] project-docs/conventions/README.md index is in sync"
+  echo "[INFO] project conventions not bootstrapped; skipping conventions-specific checks"
 fi
 require_line "track/tech-stack.md" 'libs/domain' 'tech-stack workspace map domain'
 require_line "track/tech-stack.md" 'libs/usecase' 'tech-stack workspace map usecase'
 require_line "track/tech-stack.md" 'libs/infrastructure' 'tech-stack workspace map infrastructure'
 require_line "track/tech-stack.md" 'apps/api' 'tech-stack workspace map api'
 require_line "track/tech-stack.md" 'apps/server' 'tech-stack workspace map server'
-require_line "CLAUDE.md" 'project-docs/conventions/' 'CLAUDE project conventions reference'
-require_line ".codex/instructions.md" 'project-docs/conventions/' 'Codex project conventions reference'
-require_line "DEVELOPER_AI_WORKFLOW.md" 'project-docs/conventions/' 'developer workflow project conventions reference'
-require_line "docs/README.md" 'project-docs/conventions/' 'docs README project conventions reference'
-require_file ".claude/commands/conventions/add.md" 'conventions add command'
 require_line "track/workflow.md" '`cargo make check-layers` passes' 'workflow quality gate'
 require_line "track/workflow.md" '`cargo make verify-plan-progress` passes' 'workflow track gate'
 require_line "track/workflow.md" '`cargo make verify-track-metadata` passes' 'workflow metadata gate'
