@@ -2,9 +2,8 @@ use domain::new_user;
 use infrastructure::InMemoryUserRepository;
 use std::env;
 use std::io::{self, Read, Write};
-use std::net::{TcpListener, TcpStream};
+use std::net::TcpListener;
 use std::process::ExitCode;
-use std::thread;
 use std::time::Duration;
 use usecase::RegisterUserUseCase;
 
@@ -40,15 +39,19 @@ fn main() -> ExitCode {
 
     eprintln!("server listening on http://{addr}");
     for stream in listener.incoming() {
-        match stream {
-            Ok(stream) => {
-                thread::spawn(move || {
-                    if let Err(err) = handle_connection(stream, route) {
-                        eprintln!("connection handling failed: {err}");
-                    }
-                });
+        let mut stream = match stream {
+            Ok(stream) => stream,
+            Err(err) => {
+                eprintln!("incoming connection failed: {err}");
+                continue;
             }
-            Err(err) => eprintln!("incoming connection failed: {err}"),
+        };
+
+        if let Err(err) = stream
+            .set_read_timeout(Some(READ_TIMEOUT))
+            .and_then(|_| handle_connection_io(&mut stream, route))
+        {
+            eprintln!("connection handling failed: {err}");
         }
     }
 
@@ -62,19 +65,6 @@ fn server_addr() -> String {
 fn server_addr_from_port(port: Option<&str>) -> String {
     let port = port.unwrap_or("8080");
     format!("0.0.0.0:{port}")
-}
-
-fn handle_connection(stream: TcpStream, registration_route: &str) -> io::Result<()> {
-    handle_connection_with_timeout(stream, registration_route, READ_TIMEOUT)
-}
-
-fn handle_connection_with_timeout(
-    mut stream: TcpStream,
-    registration_route: &str,
-    read_timeout: Duration,
-) -> io::Result<()> {
-    stream.set_read_timeout(Some(read_timeout))?;
-    handle_connection_io(&mut stream, registration_route)
 }
 
 fn handle_connection_io(
@@ -94,7 +84,7 @@ fn handle_connection_io(
         }
         Err(err) => return Err(err),
     };
-    let response = if has_complete_headers(&request) {
+    let response = if find_header_end(request.as_bytes()).is_some() {
         build_response(&request, registration_route)
     } else {
         http_response("400 Bad Request", "text/plain; charset=utf-8", "bad request\n")
@@ -139,10 +129,6 @@ fn find_header_end(request: &[u8]) -> Option<usize> {
     request.windows(4).position(|window| window == b"\r\n\r\n").map(|position| position + 4)
 }
 
-fn has_complete_headers(request: &str) -> bool {
-    find_header_end(request.as_bytes()).is_some()
-}
-
 fn build_response(request: &str, registration_route: &str) -> String {
     match parse_request_line(request) {
         Some(("GET", "/health")) => http_response("200 OK", "text/plain; charset=utf-8", "ok\n"),
@@ -174,8 +160,8 @@ fn http_response(status: &str, content_type: &str, body: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::{
-        MAX_REQUEST_BYTES, build_response, find_header_end, handle_connection_io, has_complete_headers,
-        parse_request_line, read_request, server_addr_from_port,
+        MAX_REQUEST_BYTES, build_response, find_header_end, handle_connection_io, parse_request_line,
+        read_request, server_addr_from_port,
     };
     use std::io::{self, Cursor, Read, Write};
 
@@ -299,13 +285,6 @@ mod tests {
         let request = b"GET / HTTP/1.1\r\nHost: localhost\r\n\r\nbody";
 
         assert_eq!(find_header_end(request), Some(35));
-    }
-
-    #[test]
-    fn test_has_complete_headers_rejects_partial_headers() {
-        let request = "GET /health HTTP/1.1\r\nHost: localhost\r\n";
-
-        assert!(!has_complete_headers(request));
     }
 
     #[test]
