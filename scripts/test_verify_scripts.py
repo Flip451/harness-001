@@ -157,6 +157,31 @@ class VerifyScriptsTest(unittest.TestCase):
         self.assertIn("Invalid task state format", result.stdout)
         self.assertIn("- [/] invalid state", result.stdout)
 
+    def test_verify_plan_progress_rejects_invalid_numbered_task_state(self) -> None:
+        def setup(root: Path) -> None:
+            track_dir = root / "track" / "items" / "demo"
+            track_dir.mkdir(parents=True, exist_ok=True)
+            (track_dir / "spec.md").write_text("# spec\n", encoding="utf-8")
+            (track_dir / "plan.md").write_text("1. [/] invalid state\n", encoding="utf-8")
+
+        result = self.run_script("verify_plan_progress.sh", setup)
+
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("Invalid task state format", result.stdout)
+        self.assertIn("1. [/] invalid state", result.stdout)
+
+    def test_verify_plan_progress_rejects_multiple_numbered_in_progress_tasks(self) -> None:
+        def setup(root: Path) -> None:
+            track_dir = root / "track" / "items" / "demo"
+            track_dir.mkdir(parents=True, exist_ok=True)
+            (track_dir / "spec.md").write_text("# spec\n", encoding="utf-8")
+            (track_dir / "plan.md").write_text("1. [~] first\n2. [~] second\n", encoding="utf-8")
+
+        result = self.run_script("verify_plan_progress.sh", setup)
+
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("Multiple in-progress tasks ([~]) found: 2", result.stdout)
+
     def test_verify_track_metadata_rejects_invalid_json(self) -> None:
         def setup(root: Path) -> None:
             track_dir = root / "track" / "items" / "demo"

@@ -137,6 +137,9 @@ fn build_response(request: &str, registration_route: &str) -> String {
             "text/plain; charset=utf-8",
             &format!("server running\nregistration route: {registration_route} (stub)\n"),
         ),
+        Some(("GET", path)) if path == registration_route => {
+            http_response("200 OK", "text/plain; charset=utf-8", "registration endpoint stub\n")
+        }
         Some(_) => http_response("404 Not Found", "text/plain; charset=utf-8", "not found\n"),
         None => http_response("400 Bad Request", "text/plain; charset=utf-8", "bad request\n"),
     }
@@ -229,6 +232,13 @@ mod tests {
     }
 
     #[test]
+    fn test_build_response_returns_registration_stub() {
+        let response = build_response("GET /register HTTP/1.1\r\n\r\n", "/register");
+        assert!(response.starts_with("HTTP/1.1 200 OK\r\n"));
+        assert!(response.ends_with("registration endpoint stub\n"));
+    }
+
+    #[test]
     fn test_build_response_rejects_unknown_path() {
         let response = build_response("GET /missing HTTP/1.1\r\n\r\n", "/register");
         assert!(response.starts_with("HTTP/1.1 404 Not Found\r\n"));
@@ -310,6 +320,19 @@ mod tests {
 
         assert!(response.starts_with("HTTP/1.1 404 Not Found\r\n"));
         assert!(response.ends_with("not found\n"));
+    }
+
+    #[test]
+    fn test_handle_connection_returns_registration_stub() {
+        let mut stream =
+            MockStream::from_bytes(b"GET /register HTTP/1.1\r\nHost: localhost\r\n\r\n");
+
+        handle_connection_io(&mut stream, "/register").unwrap();
+
+        let response = stream.written_string();
+
+        assert!(response.starts_with("HTTP/1.1 200 OK\r\n"));
+        assert!(response.ends_with("registration endpoint stub\n"));
     }
 
     #[test]

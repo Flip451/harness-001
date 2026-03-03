@@ -37,12 +37,18 @@ command = "python3"
 args = ["-m", "unittest", "scripts.test_external_guides"]
 
 [tasks.scripts-selftest-local]
-description = "[internal] Run verify script regression tests"
+description = "[internal] Run verify and helper script regression tests"
 command = "python3"
-args = ["-m", "unittest", "scripts.test_verify_scripts", "scripts.test_convention_docs"]
+args = [
+  "-m",
+  "unittest",
+  "scripts.test_verify_scripts",
+  "scripts.test_convention_docs",
+  "scripts.test_external_guides",
+]
 
 [tasks.scripts-selftest]
-description = "[wrapper] Run verify script regression tests"
+description = "[wrapper] Run verify and helper script regression tests"
 command = "docker"
 args = ["compose", "run", "--rm", "tools", "cargo", "make", "scripts-selftest-local"]
 

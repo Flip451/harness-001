@@ -4,6 +4,7 @@ set -euo pipefail
 echo "--- Verify plan progress consistency ---"
 
 FAILED=0
+TASK_LIST_PREFIX='(?:[-*]|\d+\.)'
 
 mapfile -t TRACK_DIRS < <(find track/items -mindepth 1 -maxdepth 1 -type d | sort)
 
@@ -28,13 +29,21 @@ for dir in "${TRACK_DIRS[@]}"; do
     continue
   fi
 
-  # Only validate markdown task lines that look like list tasks.
+  # Only validate markdown task lines that look like task list items.
   # Allowed forms:
   # - [ ] ...
   # - [~] ...
   # - [x] ...
   # - [x] <7-40-hex-hash> ...
-  invalid_lines=$(rg -n '^\s*[-*]\s+\[[^]]+\]\s+' "$plan_file" | rg -v '^\d+:\s*[-*]\s+\[( |~)\]\s+|^\d+:\s*[-*]\s+\[x\](\s+[0-9a-f]{7,40})?(\s|$)' || true)
+  # 1. [ ] ...
+  # 1. [~] ...
+  # 1. [x] ...
+  # 1. [x] <7-40-hex-hash> ...
+  invalid_lines=$(
+    rg -n "^\s*${TASK_LIST_PREFIX}\s+\[[^]]+\]\s+" "$plan_file" \
+      | rg -v "^\d+:\s*${TASK_LIST_PREFIX}\s+\[( |~)\]\s+|^\d+:\s*${TASK_LIST_PREFIX}\s+\[x\](\s+[0-9a-f]{7,40})?(\s|$)" \
+      || true
+  )
   if [ -n "$invalid_lines" ]; then
     echo "  [ERROR] Invalid task state format in $plan_file:"
     echo "$invalid_lines" | sed 's/^/    /'
@@ -43,7 +52,7 @@ for dir in "${TRACK_DIRS[@]}"; do
     echo "  [OK] Task state format is valid."
   fi
 
-  in_progress_count=$( (rg -n '^\s*[-*]\s+\[~\]\s+' "$plan_file" || true) | wc -l | tr -d ' ')
+  in_progress_count=$( (rg -n "^\s*${TASK_LIST_PREFIX}\s+\[~\]\s+" "$plan_file" || true) | wc -l | tr -d ' ')
   if [ "$in_progress_count" -gt 1 ]; then
     echo "  [ERROR] Multiple in-progress tasks ([~]) found: $in_progress_count"
     FAILED=1
