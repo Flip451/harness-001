@@ -16,6 +16,8 @@
 - **パターン**: `Workspace + Layered Architecture`（固定）
 - **ドメインモデリング**: Rust Enum/Struct + Newtype パターン
 - **エラー型**: `thiserror` (`#[derive(Error)]`) でドメインエラーを定義
+- **Repository 契約**: 現行テンプレートでは同期トレイトを前提とする
+  理由: async DB を採用する場合は async runtime の決定に加えて `domain/usecase/infrastructure` の repository 契約変更が必要になるため、採用時にまとめて見直す
 
 ### Workspace 構成（標準）
 

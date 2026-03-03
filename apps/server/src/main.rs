@@ -64,9 +64,24 @@ fn server_addr_from_port(port: Option<&str>) -> String {
     format!("0.0.0.0:{port}")
 }
 
-fn handle_connection(mut stream: TcpStream, registration_route: &str) -> io::Result<()> {
-    stream.set_read_timeout(Some(READ_TIMEOUT))?;
-    let request = match read_request(&mut stream) {
+fn handle_connection(stream: TcpStream, registration_route: &str) -> io::Result<()> {
+    handle_connection_with_timeout(stream, registration_route, READ_TIMEOUT)
+}
+
+fn handle_connection_with_timeout(
+    mut stream: TcpStream,
+    registration_route: &str,
+    read_timeout: Duration,
+) -> io::Result<()> {
+    stream.set_read_timeout(Some(read_timeout))?;
+    handle_connection_io(&mut stream, registration_route)
+}
+
+fn handle_connection_io(
+    stream: &mut (impl Read + Write),
+    registration_route: &str,
+) -> io::Result<()> {
+    let request = match read_request(stream) {
         Ok(request) => request,
         Err(err) if matches!(err.kind(), io::ErrorKind::TimedOut | io::ErrorKind::WouldBlock) => {
             let response = http_response(
@@ -126,7 +141,7 @@ fn build_response(request: &str, registration_route: &str) -> String {
         Some(("GET", "/")) => http_response(
             "200 OK",
             "text/plain; charset=utf-8",
-            &format!("server running\nregistration route: {registration_route}\n"),
+            &format!("server running\nregistration route: {registration_route} (stub)\n"),
         ),
         Some(_) => http_response("404 Not Found", "text/plain; charset=utf-8", "not found\n"),
         None => http_response("400 Bad Request", "text/plain; charset=utf-8", "bad request\n"),
@@ -151,10 +166,54 @@ fn http_response(status: &str, content_type: &str, body: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::{
-        MAX_REQUEST_BYTES, build_response, find_header_end, parse_request_line, read_request,
-        server_addr_from_port,
+        MAX_REQUEST_BYTES, build_response, find_header_end, handle_connection_io,
+        parse_request_line, read_request, server_addr_from_port,
     };
-    use std::io::Cursor;
+    use std::io::{self, Cursor, Read, Write};
+
+    struct MockStream {
+        read_cursor: Cursor<Vec<u8>>,
+        read_error: Option<io::ErrorKind>,
+        writes: Vec<u8>,
+    }
+
+    impl MockStream {
+        fn from_bytes(bytes: &[u8]) -> Self {
+            Self { read_cursor: Cursor::new(bytes.to_vec()), read_error: None, writes: Vec::new() }
+        }
+
+        fn with_read_error(kind: io::ErrorKind) -> Self {
+            Self {
+                read_cursor: Cursor::new(Vec::new()),
+                read_error: Some(kind),
+                writes: Vec::new(),
+            }
+        }
+
+        fn written_string(&self) -> String {
+            String::from_utf8(self.writes.clone()).unwrap()
+        }
+    }
+
+    impl Read for MockStream {
+        fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
+            if let Some(kind) = self.read_error.take() {
+                return Err(io::Error::new(kind, "mock read error"));
+            }
+            self.read_cursor.read(buf)
+        }
+    }
+
+    impl Write for MockStream {
+        fn write(&mut self, buf: &[u8]) -> io::Result<usize> {
+            self.writes.extend_from_slice(buf);
+            Ok(buf.len())
+        }
+
+        fn flush(&mut self) -> io::Result<()> {
+            Ok(())
+        }
+    }
 
     #[test]
     fn test_parse_request_line_extracts_method_and_path() {
@@ -172,13 +231,19 @@ mod tests {
     #[test]
     fn test_build_response_returns_root_description() {
         let response = build_response("GET / HTTP/1.1\r\n\r\n", "/register");
-        assert!(response.contains("registration route: /register\n"));
+        assert!(response.contains("registration route: /register (stub)\n"));
     }
 
     #[test]
     fn test_build_response_rejects_unknown_path() {
         let response = build_response("GET /missing HTTP/1.1\r\n\r\n", "/register");
         assert!(response.starts_with("HTTP/1.1 404 Not Found\r\n"));
+    }
+
+    #[test]
+    fn test_build_response_rejects_malformed_request() {
+        let response = build_response("BROKEN\r\n\r\n", "/register");
+        assert!(response.starts_with("HTTP/1.1 400 Bad Request\r\n"));
     }
 
     #[test]
@@ -213,9 +278,43 @@ mod tests {
     }
 
     #[test]
+    fn test_read_request_returns_partial_headers_when_stream_ends_early() {
+        let mut reader = Cursor::new(b"GET /health HTTP/1.1\r\nHost: localhost\r\n");
+
+        let request = read_request(&mut reader).unwrap();
+
+        assert_eq!(request, "GET /health HTTP/1.1\r\nHost: localhost\r\n");
+    }
+
+    #[test]
     fn test_find_header_end_returns_end_of_header_bytes() {
         let request = b"GET / HTTP/1.1\r\nHost: localhost\r\n\r\nbody";
 
         assert_eq!(find_header_end(request), Some(35));
+    }
+
+    #[test]
+    fn test_handle_connection_returns_timeout_response() {
+        let mut stream = MockStream::with_read_error(io::ErrorKind::TimedOut);
+
+        handle_connection_io(&mut stream, "/register").unwrap();
+
+        let response = stream.written_string();
+
+        assert!(response.starts_with("HTTP/1.1 408 Request Timeout\r\n"));
+        assert!(response.ends_with("request timeout\n"));
+    }
+
+    #[test]
+    fn test_handle_connection_returns_not_found_for_unknown_route() {
+        let mut stream =
+            MockStream::from_bytes(b"GET /missing HTTP/1.1\r\nHost: localhost\r\n\r\n");
+
+        handle_connection_io(&mut stream, "/register").unwrap();
+
+        let response = stream.written_string();
+
+        assert!(response.starts_with("HTTP/1.1 404 Not Found\r\n"));
+        assert!(response.ends_with("not found\n"));
     }
 }

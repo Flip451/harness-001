@@ -1,9 +1,11 @@
 # syntax=docker/dockerfile:1
 ARG RUST_VERSION=1.93.1
 ARG BUILD_ENV=local
+ARG CARGO_CHEF_VERSION=0.1.76
 
 # 1. Base image with cargo-chef
 FROM lukemathwalker/cargo-chef:latest-rust-${RUST_VERSION} AS chef
+ARG CARGO_CHEF_VERSION
 WORKDIR /workspace
 ENV CARGO_HOME=/usr/local/cargo \
     CARGO_TARGET_DIR=/workspace/target \
@@ -14,16 +16,23 @@ RUN apt-get update && apt-get install -y \
     clang \
     cmake \
     curl \
+    python3 \
     ripgrep \
     pkg-config \
     libssl-dev \
     && rm -rf /var/lib/apt/lists/* \
     && rustup component add --toolchain ${RUST_VERSION} rustfmt clippy
 
+RUN --mount=type=cache,target=${CARGO_HOME}/registry,sharing=locked \
+    --mount=type=cache,target=${CARGO_HOME}/git,sharing=locked \
+    --mount=type=cache,target=${CARGO_TARGET_DIR},sharing=locked \
+    cargo install --locked cargo-chef --version ${CARGO_CHEF_VERSION} --force
+
 # 2. Build tool binaries once
 FROM chef AS tools-builder
 ARG SCCACHE_VERSION=0.14.0
 ARG BACON_VERSION=3.22.0
+ARG CARGO_BINSTALL_VERSION=1.17.6
 ARG CARGO_MAKE_VERSION=0.37.24
 ARG CARGO_DENY_VERSION=0.19.0
 ARG CARGO_MACHETE_VERSION=0.9.1
@@ -32,8 +41,7 @@ ARG CARGO_LLVM_COV_VERSION=0.8.4
 
 RUN --mount=type=cache,target=${CARGO_HOME}/registry,sharing=locked \
     --mount=type=cache,target=/opt/sccache,sharing=shared \
-    curl -L --proto '=https' --tlsv1.2 -sSf \
-      https://raw.githubusercontent.com/cargo-bins/cargo-binstall/main/install-from-binstall-release.sh | bash && \
+    cargo install --locked cargo-binstall --version ${CARGO_BINSTALL_VERSION} && \
     cargo binstall -y --root /usr/local/cargo sccache@${SCCACHE_VERSION} && \
     cargo binstall -y --root /usr/local/cargo bacon@${BACON_VERSION} && \
     cargo binstall -y --root /usr/local/cargo cargo-make@${CARGO_MAKE_VERSION} && \
