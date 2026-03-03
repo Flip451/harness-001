@@ -388,6 +388,34 @@ class VerifyScriptsTest(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertIn("Template development mode is enabled", result.stdout)
 
+    def test_verify_tech_stack_skips_in_template_dev_mode_from_env_without_tracks(self) -> None:
+        def setup(root: Path) -> None:
+            track_dir = root / "track"
+            track_dir.mkdir(parents=True, exist_ok=True)
+            (track_dir / "tech-stack.md").write_text("- **DB**: `TODO: PostgreSQL / SQLite / MySQL / なし`\n", encoding="utf-8")
+
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            root = Path(tmp_dir)
+            scripts_dir = root / "scripts"
+            scripts_dir.mkdir(parents=True, exist_ok=True)
+            target_script = scripts_dir / "verify_tech_stack_ready.sh"
+            target_script.write_text(
+                (PROJECT_ROOT / "scripts" / "verify_tech_stack_ready.sh").read_text(encoding="utf-8"),
+                encoding="utf-8",
+            )
+            setup(root)
+            result = subprocess.run(
+                ["bash", str(target_script)],
+                cwd=root,
+                env={**os.environ, "TRACK_TEMPLATE_DEV": "1"},
+                text=True,
+                capture_output=True,
+                check=False,
+            )
+
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn("Template development mode is enabled", result.stdout)
+
     def test_verify_architecture_docs_skips_conventions_checks_when_not_bootstrapped(self) -> None:
         def setup(root: Path) -> None:
             self.setup_verify_architecture_docs_fixture(root)
