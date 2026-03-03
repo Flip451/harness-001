@@ -94,7 +94,11 @@ fn handle_connection_io(
         }
         Err(err) => return Err(err),
     };
-    let response = build_response(&request, registration_route);
+    let response = if has_complete_headers(&request) {
+        build_response(&request, registration_route)
+    } else {
+        http_response("400 Bad Request", "text/plain; charset=utf-8", "bad request\n")
+    };
     stream.write_all(response.as_bytes())?;
     stream.flush()
 }
@@ -135,6 +139,10 @@ fn find_header_end(request: &[u8]) -> Option<usize> {
     request.windows(4).position(|window| window == b"\r\n\r\n").map(|position| position + 4)
 }
 
+fn has_complete_headers(request: &str) -> bool {
+    find_header_end(request.as_bytes()).is_some()
+}
+
 fn build_response(request: &str, registration_route: &str) -> String {
     match parse_request_line(request) {
         Some(("GET", "/health")) => http_response("200 OK", "text/plain; charset=utf-8", "ok\n"),
@@ -166,7 +174,7 @@ fn http_response(status: &str, content_type: &str, body: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::{
-        MAX_REQUEST_BYTES, build_response, find_header_end, handle_connection_io,
+        MAX_REQUEST_BYTES, build_response, find_header_end, handle_connection_io, has_complete_headers,
         parse_request_line, read_request, server_addr_from_port,
     };
     use std::io::{self, Cursor, Read, Write};
@@ -294,6 +302,13 @@ mod tests {
     }
 
     #[test]
+    fn test_has_complete_headers_rejects_partial_headers() {
+        let request = "GET /health HTTP/1.1\r\nHost: localhost\r\n";
+
+        assert!(!has_complete_headers(request));
+    }
+
+    #[test]
     fn test_handle_connection_returns_timeout_response() {
         let mut stream = MockStream::with_read_error(io::ErrorKind::TimedOut);
 
@@ -316,5 +331,17 @@ mod tests {
 
         assert!(response.starts_with("HTTP/1.1 404 Not Found\r\n"));
         assert!(response.ends_with("not found\n"));
+    }
+
+    #[test]
+    fn test_handle_connection_rejects_partial_headers_as_bad_request() {
+        let mut stream = MockStream::from_bytes(b"GET /health HTTP/1.1\r\nHost: localhost\r\n");
+
+        handle_connection_io(&mut stream, "/register").unwrap();
+
+        let response = stream.written_string();
+
+        assert!(response.starts_with("HTTP/1.1 400 Bad Request\r\n"));
+        assert!(response.ends_with("bad request\n"));
     }
 }
