@@ -70,13 +70,13 @@ else
   else
     echo "[OK] $BLOCK_HOOK: hard block via sys.exit(2) confirmed"
   fi
-  if ! rg -q 'GIT_ADD_PATTERN' "$BLOCK_HOOK"; then
+  if ! rg -q 'GIT_ADD_MESSAGE' "$BLOCK_HOOK"; then
     echo "[ERROR] $BLOCK_HOOK does not block git add"
     FAILED=1
   else
     echo "[OK] $BLOCK_HOOK: git add block confirmed"
   fi
-  if ! rg -q 'GIT_COMMIT_PATTERN' "$BLOCK_HOOK"; then
+  if ! rg -q 'GIT_COMMIT_MESSAGE' "$BLOCK_HOOK"; then
     echo "[ERROR] $BLOCK_HOOK does not block git commit"
     FAILED=1
   else

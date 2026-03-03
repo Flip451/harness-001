@@ -115,6 +115,7 @@ fn read_request(reader: &mut impl Read) -> io::Result<String> {
     Ok(String::from_utf8_lossy(&request).into_owned())
 }
 
+// Detects CRLF header terminator only (RFC 7230 §3). LF-only clients are not supported.
 fn find_header_end(request: &[u8]) -> Option<usize> {
     request.windows(4).position(|window| window == b"\r\n\r\n").map(|position| position + 4)
 }

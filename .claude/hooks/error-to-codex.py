@@ -32,6 +32,7 @@ ERROR_PATTERNS = [
 
 IGNORE_COMMANDS = [
     "git status", "git log", "git diff", "git branch",
+    "git show", "git notes show", "git notes list",
     "ls", "pwd", "cat", "head", "tail", "echo", "which", "tree",
 ]
 

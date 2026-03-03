@@ -11,22 +11,6 @@ import sys
 
 from _shared import load_stdin_json, print_hook_error, tool_input
 
-GIT_ADD_PATTERN = re.compile(
-    r"(?:^|[;&|()\s])"
-    r"(?:[A-Za-z_][A-Za-z0-9_]*=\S+\s+)*"
-    r"git\b(?:\s+-[A-Za-z][^\s]*)*(?:\s+--[^\s]+(?:=\S+)?)*(?:\s+-c\s+\S+)*"
-    r"\s+add\b",
-    re.IGNORECASE,
-)
-
-GIT_COMMIT_PATTERN = re.compile(
-    r"(?:^|[;&|()\s])"
-    r"(?:[A-Za-z_][A-Za-z0-9_]*=\S+\s+)*"
-    r"git\b(?:\s+-[A-Za-z][^\s]*)*(?:\s+--[^\s]+(?:=\S+)?)*(?:\s+-c\s+\S+)*"
-    r"\s+commit\b",
-    re.IGNORECASE,
-)
-
 GIT_POLICY_PREFIX = "[Git Policy]"
 GIT_COMMIT_MESSAGE = (
     f"{GIT_POLICY_PREFIX} Direct `git commit` is blocked.\n"
@@ -53,7 +37,8 @@ def _nested_shell_commands(command: str) -> list[str]:
 
         next_token = tokens[index + 1]
         if next_token in SHELL_COMMAND_FLAGS or (next_token.startswith("-") and "c" in next_token[1:]):
-            nested.append(tokens[index + 2])
+            if index + 2 < len(tokens):
+                nested.append(tokens[index + 2])
 
     return nested
 

@@ -28,6 +28,22 @@ class PostToolHooksTest(unittest.TestCase):
         self.assertTrue(error_to_codex.should_ignore_command("cargo make ci"))
         self.assertFalse(error_to_codex.should_ignore_command("python3 scripts/report.py"))
 
+    def test_error_to_codex_skips_git_show_and_notes(self) -> None:
+        self.assertTrue(error_to_codex.should_ignore_command("git show e564aef"))
+        self.assertTrue(error_to_codex.should_ignore_command("git notes show HEAD"))
+        self.assertTrue(error_to_codex.should_ignore_command("git notes list"))
+
+    def test_error_to_codex_does_not_detect_errors_in_clean_output(self) -> None:
+        self.assertEqual(error_to_codex.detect_errors("Build succeeded. 3 tests passed."), [])
+
+    def test_error_to_codex_includes_rust_context_for_borrow_errors(self) -> None:
+        message = error_to_codex.build_error_message(1, "error[E0502]: cannot borrow `x` as mutable")
+        self.assertIn("compile/borrow", message)
+
+    def test_error_to_codex_omits_rust_context_for_generic_errors(self) -> None:
+        message = error_to_codex.build_error_message(1, "FAILED: some process exited with code 1")
+        self.assertNotIn("compile/borrow", message)
+
     def test_post_test_analysis_reads_stderr(self) -> None:
         data = {
             "tool_name": "Bash",

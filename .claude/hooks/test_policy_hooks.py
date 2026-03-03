@@ -31,6 +31,24 @@ class PolicyHooksTest(unittest.TestCase):
         self.assertFalse(should_block)
         self.assertEqual(message, "")
 
+    def test_block_direct_git_ops_does_not_crash_on_shell_flag_without_argument(self) -> None:
+        # "bash -c" with no trailing command must not raise IndexError
+        should_block, message = block_direct_git_ops.check_command("bash -c")
+        self.assertFalse(should_block)
+        self.assertEqual(message, "")
+
+    def test_block_direct_git_ops_does_not_block_read_only_git_commands(self) -> None:
+        for cmd in ["git status", "git diff HEAD", "git log --oneline"]:
+            should_block, _ = block_direct_git_ops.check_command(cmd)
+            self.assertFalse(should_block, f"should not block: {cmd}")
+
+    def test_block_direct_git_ops_exposes_constants_checked_by_orchestra_guardrails(self) -> None:
+        # verify_orchestra_guardrails.sh uses rg to find GIT_ADD_MESSAGE and GIT_COMMIT_MESSAGE
+        # as proof that the blocking mechanism is in place. This test ensures those symbols
+        # exist and contain meaningful content so a rename does not silently break CI.
+        self.assertIn("git add", block_direct_git_ops.GIT_ADD_MESSAGE.lower())
+        self.assertIn("git commit", block_direct_git_ops.GIT_COMMIT_MESSAGE.lower())
+
 
 if __name__ == "__main__":
     unittest.main()

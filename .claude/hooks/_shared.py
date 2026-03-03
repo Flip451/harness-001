@@ -32,7 +32,7 @@ def _string_parts(value: Any, preferred_keys: tuple[str, ...]) -> list[str]:
             parts.extend(_string_parts(item, preferred_keys))
         return parts
     if isinstance(value, dict):
-        parts: list[str] = []
+        parts = []
         for key in preferred_keys:
             if key in value:
                 parts.extend(_string_parts(value[key], preferred_keys))
