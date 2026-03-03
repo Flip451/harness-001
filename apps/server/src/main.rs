@@ -160,8 +160,8 @@ fn http_response(status: &str, content_type: &str, body: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::{
-        MAX_REQUEST_BYTES, build_response, find_header_end, handle_connection_io, parse_request_line,
-        read_request, server_addr_from_port,
+        MAX_REQUEST_BYTES, build_response, find_header_end, handle_connection_io,
+        parse_request_line, read_request, server_addr_from_port,
     };
     use std::io::{self, Cursor, Read, Write};
 
