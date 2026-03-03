@@ -154,6 +154,7 @@ cargo make test-doc            # doctest（docコメントの例示コード確�
 /track:status                 # 現在の進捗確認
 /architecture-customizer      # アーキテクチャ変更専用入口
 /guide:add                    # 外部長文ガイド索引を対話的に追加
+/conventions:add <name>       # Project Conventions に規約文書を追加
 ```
 
 ## Context Management

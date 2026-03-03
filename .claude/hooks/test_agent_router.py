@@ -72,6 +72,12 @@ class AgentRouterTest(unittest.TestCase):
         self.assertEqual(trigger, "/architecture-customizer")
         self.assertFalse(is_multimodal)
 
+    def test_conventions_add_always_routes_to_workflow(self) -> None:
+        agent, trigger, is_multimodal = agent_router.detect_agent("/conventions:add api-design")
+        self.assertEqual(agent, "workflow")
+        self.assertEqual(trigger, "/conventions:add")
+        self.assertFalse(is_multimodal)
+
     def test_codex_message_uses_template_constant(self) -> None:
         message = agent_router.build_codex_message("design")
         self.assertEqual(

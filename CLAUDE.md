@@ -26,6 +26,7 @@ Read these first before planning or implementation:
 - `track/tech-stack.md`
 - `track/workflow.md`
 - `track/registry.md`
+- `project-docs/conventions/README.md`
 - `track/items/<id>/spec.md`
 - `track/items/<id>/plan.md`
 - `track/items/<id>/verification.md`
@@ -40,6 +41,7 @@ Operational split:
 - `DEVELOPER_AI_WORKFLOW.md`: user-facing operating guide
 - `CLAUDE.md`: maintainer/reference guide
 - `track/workflow.md`: day-to-day workflow rules
+- `project-docs/conventions/`: project-specific engineering rules and implementation policies
 - `TAKT_TRACK_TRACEABILITY.md`: `plan.md` state transitions and registry update rules
 - `docs/external-guides.json`: registry for long-form external guides cached outside git
 - `docs/EXTERNAL_GUIDES.md`: operating policy for external long-form guides
@@ -70,6 +72,9 @@ Detailed command semantics live in:
 
 Note: For workspace architecture migration (crate map, dependency direction, enforcement rules),
 use `/architecture-customizer` — a separate, dedicated entry point outside the `/track:*` namespace.
+
+For adding project-specific convention docs under `project-docs/conventions/`,
+use `/conventions:add <name>` — a separate helper command outside the `/track:*` namespace.
 
 ## 4. Delegation Rules
 
@@ -109,6 +114,7 @@ If unsure:
 Maintainer summary:
 
 - day-to-day workflow and gates: `track/workflow.md`
+- project-specific coding rules: `project-docs/conventions/README.md`
 - Claude-side execution model: `.claude/docs/WORKFLOW.md`
 - state transitions and registry rules: `TAKT_TRACK_TRACEABILITY.md`
 - implementation must not start while `track/tech-stack.md` still has unresolved `TODO:` entries
@@ -156,6 +162,10 @@ libs/
 ├── domain/                 # domain layer
 ├── usecase/                # use case layer
 └── infrastructure/         # infrastructure layer
+project-docs/
+└── conventions/
+    ├── README.md           # project-specific rule index
+    └── *.md                # project-specific rules chosen by the project
 track/
 ├── product.md              # product goals
 ├── product-guidelines.md   # product constraints

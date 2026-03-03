@@ -93,6 +93,7 @@
 /track:commit <message>       # ガード付きコミット
 /track:status                 # 現在の進捗確認
 /architecture-customizer      # アーキテクチャ変更専用入口（/track:* とは別系列）
+/conventions:add <name>       # Project Conventions に規約文書を追加
 ```
 
 ## plan.md Task States

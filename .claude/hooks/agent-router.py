@@ -115,6 +115,7 @@ WORKFLOW_PREFIX = "[Workflow Hint]"
 WORKFLOW_TEMPLATE = (
     "{prefix} Detected '{trigger}' -- consider using the appropriate tool: "
     "For new feature spec: `/track:new <name>` -> creates track/items/<id>/spec.md. "
+    "For a new project convention doc: `/conventions:add <name>`. "
     "For planning in Claude Code: `/track:plan <feature>`. "
     "For autonomous full cycle in Claude Code: `/track:full-cycle <task>`. "
     "For interactive parallel implementation/review: `/track:implement` / `/track:review`. "
@@ -150,6 +151,8 @@ def detect_agent(prompt: str) -> tuple[str | None, str, bool]:
     # Explicit slash commands should always surface workflow guidance first.
     if "/architecture-customizer" in prompt_lower:
         return "workflow", "/architecture-customizer", False
+    if "/conventions:add" in prompt_lower:
+        return "workflow", "/conventions:add", False
     if "/track:" in prompt_lower:
         return "workflow", "track", False
 

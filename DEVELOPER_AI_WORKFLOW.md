@@ -66,6 +66,7 @@ flowchart TD
 | `/track:ci` | 品質ゲート一括実行 | レビュー前・コミット前 |
 | `/track:commit <message>` | ガード付きコミット + 必要時の note 適用 | ユーザー向けの正規コミット経路として使う時 |
 | `/track:status` | 進捗確認 | 現在地を知りたい時 |
+| `/conventions:add <name>` | Project Conventions に規約文書を追加 | プロジェクト固有の実装規約を増やしたい時 |
 
 注: `<feature>` は作りたい機能名・作業名、`<task>` はその機能内で今回実行する具体的な作業のこと。まず `/track:plan <feature>` で技術方針を固め、その後 `/track:new <feature>` で実装トラックを作り、実行単位ごとに `<task>` を指定する（例: `/track:plan user-auth` → `/track:new user-auth` → `/track:full-cycle "login endpoint with JWT validation"`）。
 
@@ -77,8 +78,17 @@ flowchart TD
 
 - `/track:*` を入口にして、仕様から計画、実装、レビュー、コミットまでを一貫して進める
 - `track/items/` の `spec.md` / `plan.md` / `verification.md` を常に最新の正式な状態に保つ
+- `project-docs/conventions/` にプロジェクト固有の実装規約を集約し、テンプレート共通ルールと分離する
 - Claude Code を主操作面にしつつ、必要なときだけ内部で Codex / Gemini / takt を使う
 - ローカル実行は `docker compose` 前提で統一する
+
+## 1.1 ドキュメントの責務分離
+
+- `track/`: テンプレート共通のワークフロー、品質ゲート、トラック運用
+- `project-docs/conventions/`: プロジェクト固有のコーディング規約、設計制約、計装方針など
+- `docs/`: 利用者向けガイド、補助資料、外部長文ガイド運用
+
+実装判断に迷ったら、まず `track/tech-stack.md` と `project-docs/conventions/README.md` を確認する。
 
 ## 2. 役割分担
 
@@ -138,9 +148,11 @@ flowchart TD
 5. 実行後に `plan.md` と関連ドキュメントを更新する
 6. 1 に戻る
 
-## 4. Terminal で使う補助コマンド
+## 4. 補助導線
 
-通常の開発導線は `/track:*` で進めればよい。以下は補助用の Terminal コマンド。
+通常の開発導線は `/track:*` で進めればよい。以下は、必要な時だけ使う補助導線の整理。
+
+### 4.1 Terminal で使う補助コマンド
 
 用語:
 
@@ -148,7 +160,7 @@ flowchart TD
 - `tools-daemon`: `tools` イメージを常駐起動したサービス。`*-exec` タスクの実行先となり、コンテナ起動オーバーヘッドを省く
 - `app` イメージ: ローカル開発用の `bacon` ウォッチャーを起動するコンテナイメージ
 
-### 4.1 セットアップとローカル実行
+#### 4.1.1 セットアップとローカル実行
 
 #### compose 操作
 
@@ -203,7 +215,7 @@ cargo make deny        # ライセンス・禁止クレートチェック
 cargo make verify-*    # 各種検証スクリプト
 ```
 
-### 4.2 直接確認したい時の品質コマンド
+#### 4.1.2 直接確認したい時の品質コマンド
 
 ```bash
 cargo make fmt               # フォーマットを適用
@@ -223,7 +235,7 @@ cargo make hooks-selftest    # Claude hook の回帰テストを実行
 
 補足: `cargo make ci` には `fmt-check`, `clippy`, `test`, `deny`, `machete`, `scripts-selftest`, `hooks-selftest`, `check-layers`, `verify-arch-docs`, `verify-plan-progress`, `verify-track-metadata`, `verify-tech-stack`, `verify-orchestra`, `verify-latest-track` が含まれる。`cargo make check` はローカルでの高速なコンパイル確認用で、`cargo make ci` には含まれない。
 
-### 4.3 `bacon` を使う場合
+### 4.2 `bacon` を使う場合
 
 - `bacon` は補助的な Terminal ツール
 - 通常の `/track:*` 導線には含めない
@@ -234,7 +246,12 @@ cargo make bacon       # 保存に追従して継続チェック
 cargo make bacon-test  # テスト寄りの継続チェック
 ```
 
-### 4.4 外部の長文ガイドを導入する場合
+### 4.3 Claude Code で使う補助 slash command
+
+以下は Terminal コマンドではなく、Claude Code 上で使う補助的な slash command。
+`/track:*` の日常導線とは別系列で、必要な時だけ使う。
+
+#### 4.3.1 外部の長文ガイドを導入する場合
 
 著作権とコンテキスト消費の両方に配慮するため、外部ガイドは git に本文を含めず、
 索引だけを管理し、必要な本文だけをローカルキャッシュへ取得する。
@@ -253,7 +270,7 @@ cargo make guides-fetch <guide-id>      # 必要なガイドだけローカル�
 
 注: 原文は `.cache/external-guides/` に保存され、git 管理しない。
 
-新しい外部ガイドを索引へ追加する時は `/guide:add` を使う。`/guide:*` は `/track:*` とは別系列の補助コマンドで、日常のタスク進行には含めず、外部ガイドを追加したい時だけ使う。
+新しい外部ガイドを索引へ追加する時は `/guide:add` を使う。`/guide:*` は `/track:*` とは別系列の Claude Code 用補助 slash command で、日常のタスク進行には含めず、外部ガイドを追加したい時だけ使う。
 
 使い方:
 
@@ -261,6 +278,19 @@ cargo make guides-fetch <guide-id>      # 必要なガイドだけローカル�
 2. Claude Code が `source_url`, `title`, `license` など不足項目だけ確認する
 3. `id`, `raw_url`, `cache_path` の提案内容を確認する
 4. Claude Code が `docs/external-guides.json` へ反映し、`cargo make guides-list` で表示確認する
+
+#### 4.3.2 Project Conventions に規約を追加する場合
+
+`project-docs/conventions/` に新しい規約文書を追加する時は `/conventions:add <name>` を使う。`/conventions:*` も `/track:*` とは別系列の Claude Code 用補助 slash command で、プロジェクト固有の規約整備にだけ使う。
+
+`<name>` は人が読むタイトルとして自由入力してよいが、日本語名や free-form title を使う場合は、Claude Code があわせて ASCII kebab-case の slug を確認し、ファイル名に使う。
+
+使い方:
+
+1. `[Claude Code]` `/conventions:add api-design`
+2. Claude Code が必要なら title, slug, 目的文だけ補足確認する
+3. Claude Code が `project-docs/conventions/<slug>.md` を作成し、`README.md` の索引を更新する
+4. Claude Code が `python3 scripts/convention_docs.py verify-index` と `cargo make verify-arch-docs` で整合を確認する
 
 ## 5. AI 内部委譲ルール
 

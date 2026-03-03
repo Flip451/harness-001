@@ -39,7 +39,7 @@ args = ["-m", "unittest", "scripts.test_external_guides"]
 [tasks.scripts-selftest-local]
 description = "[internal] Run verify script regression tests"
 command = "python3"
-args = ["-m", "unittest", "scripts.test_verify_scripts"]
+args = ["-m", "unittest", "scripts.test_verify_scripts", "scripts.test_convention_docs"]
 
 [tasks.scripts-selftest]
 description = "[wrapper] Run verify script regression tests"
