@@ -47,6 +47,7 @@ args = [
   "scripts.test_verify_scripts",
   "scripts.test_convention_docs",
   "scripts.test_external_guides",
+  "scripts.test_make_wrappers",
   "scripts.test_run_python_wrapper",
   "scripts.test_takt_failure_report",
   "scripts.test_takt_profile",
