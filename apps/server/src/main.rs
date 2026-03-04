@@ -47,10 +47,12 @@ fn main() -> ExitCode {
             }
         };
 
-        if let Err(err) = stream
-            .set_read_timeout(Some(READ_TIMEOUT))
-            .and_then(|_| handle_connection_io(&mut stream, route))
-        {
+        if let Err(err) = stream.set_read_timeout(Some(READ_TIMEOUT)) {
+            eprintln!("failed to configure read timeout: {err}");
+            continue;
+        }
+
+        if let Err(err) = handle_connection_io(&mut stream, route) {
             eprintln!("connection handling failed: {err}");
         }
     }

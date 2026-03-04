@@ -508,6 +508,83 @@ class VerifyScriptsTest(unittest.TestCase):
         self.assertIn("deny.toml layer policy mismatch", result.stdout + result.stderr)
         self.assertIn("verify_architecture_docs FAILED", result.stdout)
 
+    def test_verify_architecture_docs_accepts_fully_bootstrapped_conventions(self) -> None:
+        def setup(root: Path) -> None:
+            self.setup_verify_architecture_docs_fixture(root)
+            conventions_dir = root / "project-docs" / "conventions"
+            conventions_dir.mkdir(parents=True, exist_ok=True)
+            (conventions_dir / "README.md").write_text(
+                "\n".join(
+                    [
+                        "# Project Conventions",
+                        "",
+                        "<!-- convention-docs:start -->",
+                        "- `api-design.md`: API Design",
+                        "<!-- convention-docs:end -->",
+                        "",
+                    ]
+                ),
+                encoding="utf-8",
+            )
+            (conventions_dir / "api-design.md").write_text("# API Design\n", encoding="utf-8")
+            (root / "CLAUDE.md").write_text("apps/\nlibs/\nproject-docs/conventions/\n", encoding="utf-8")
+            (root / ".codex" / "instructions.md").write_text("project-docs/conventions/\n", encoding="utf-8")
+            (root / "docs" / "README.md").write_text("project-docs/conventions/\n", encoding="utf-8")
+            (root / "DEVELOPER_AI_WORKFLOW.md").write_text(
+                "\n".join(
+                    [
+                        "project-docs/conventions/",
+                        "cargo make verify-orchestra",
+                        "cargo make verify-track-metadata",
+                        "cargo make verify-tech-stack",
+                        "cargo make verify-latest-track",
+                        "/track:revert",
+                        "cargo make scripts-selftest",
+                        "cargo make hooks-selftest",
+                        "cargo make machete",
+                    ]
+                )
+                + "\n",
+                encoding="utf-8",
+            )
+            commands_dir = root / ".claude" / "commands" / "conventions"
+            commands_dir.mkdir(parents=True, exist_ok=True)
+            (commands_dir / "add.md").write_text("add convention\n", encoding="utf-8")
+
+        result = self.run_script("verify_architecture_docs.sh", setup)
+
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn("project conventions detected", result.stdout)
+        self.assertIn("index is in sync", result.stdout)
+        self.assertIn("verify_architecture_docs PASSED", result.stdout)
+
+    def test_takt_ci_descriptions_match_current_gate_list(self) -> None:
+        expected_condition = (
+            "All checks pass: cargo make ci (fmt-check, clippy, test, deny, machete, "
+            "check-layers, verify-arch-docs, verify-plan-progress, verify-track-metadata, "
+            "verify-tech-stack, verify-orchestra, verify-latest-track)"
+        )
+        stale_condition = (
+            "All checks pass: cargo make ci (fmt-check, clippy, test, check, deny, machete, "
+            "check-layers, verify-arch-docs, verify-plan-progress, verify-orchestra, "
+            "verify-latest-track)"
+        )
+
+        for rel_path in (".takt/pieces/spec-to-impl.yaml", ".takt/pieces/full-cycle.yaml"):
+            content = (PROJECT_ROOT / rel_path).read_text(encoding="utf-8")
+            self.assertIn(expected_condition, content)
+            self.assertNotIn(stale_condition, content)
+
+        quality_checker = (PROJECT_ROOT / ".takt" / "personas" / "quality-checker.md").read_text(
+            encoding="utf-8"
+        )
+        self.assertNotIn("- `check`", quality_checker)
+        self.assertIn("- `scripts-selftest`", quality_checker)
+        self.assertIn("- `hooks-selftest`", quality_checker)
+        self.assertIn("- `verify-track-metadata`", quality_checker)
+        self.assertIn("- `verify-tech-stack`", quality_checker)
+        self.assertIn("spec.md, plan.md, and verification.md", quality_checker)
+
 
 if __name__ == "__main__":
     unittest.main()

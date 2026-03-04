@@ -182,6 +182,44 @@ class ConventionDocsTest(unittest.TestCase):
 
             self.assertEqual(code, 1)
             self.assertIn("out of sync", stderr.getvalue())
+            self.assertIn("update-index", stderr.getvalue())
+
+    def test_update_index_repairs_out_of_sync_readme(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            root = Path(tmp_dir)
+            conventions = root / "project-docs" / "conventions"
+            conventions.mkdir(parents=True, exist_ok=True)
+            (conventions / "README.md").write_text(
+                README_TEMPLATE.replace(
+                    "- No convention documents yet. Add one with `/conventions:add <name>`.",
+                    "- `wrong.md`: Wrong",
+                ),
+                encoding="utf-8",
+            )
+            (conventions / "api-design.md").write_text("# API Design\n", encoding="utf-8")
+
+            with mock.patch.object(convention_docs, "project_root", return_value=root):
+                stdout = io.StringIO()
+                with redirect_stdout(stdout):
+                    code = convention_docs.main(["convention_docs.py", "update-index"])
+
+            self.assertEqual(code, 0)
+            self.assertIn("Updated convention README index", stdout.getvalue())
+            readme = (conventions / "README.md").read_text(encoding="utf-8")
+            self.assertIn("`api-design.md`: API Design", readme)
+
+    def test_update_index_rejects_missing_readme(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            root = Path(tmp_dir)
+            (root / "project-docs" / "conventions").mkdir(parents=True, exist_ok=True)
+
+            with mock.patch.object(convention_docs, "project_root", return_value=root):
+                stderr = io.StringIO()
+                with redirect_stderr(stderr):
+                    code = convention_docs.main(["convention_docs.py", "update-index"])
+
+            self.assertEqual(code, 1)
+            self.assertIn("README index target is missing", stderr.getvalue())
 
     def test_verify_index_rejects_missing_readme(self) -> None:
         with tempfile.TemporaryDirectory() as tmp_dir:

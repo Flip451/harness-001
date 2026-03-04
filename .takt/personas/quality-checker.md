@@ -19,14 +19,17 @@ Includes:
 - `fmt-check`
 - `clippy`
 - `test`
-- `check`
 - `deny`
 - `machete`
+- `scripts-selftest`
+- `hooks-selftest`
 - `check-layers`
 - `verify-arch-docs`
 - `verify-plan-progress` — plan.md state notation consistency
+- `verify-track-metadata` — track metadata.json required fields
+- `verify-tech-stack` — track/tech-stack.md blocking TODO resolution
 - `verify-orchestra` — hooks, permissions, and agent definitions
-- `verify-latest-track` — latest track has non-empty spec.md and plan.md
+- `verify-latest-track` — latest track has non-empty spec.md, plan.md, and verification.md
 
 ## Output Format
 
@@ -48,6 +51,12 @@ Includes:
 ### Deny Check (cargo make deny)
 ✅ PASS | ❌ FAIL: {issue}
 
+### Script Selftests (cargo make scripts-selftest)
+✅ PASS | ❌ FAIL: {script regression failure summary}
+
+### Hook Selftests (cargo make hooks-selftest)
+✅ PASS | ❌ FAIL: {hook regression failure summary}
+
 ### Layer Check (cargo make check-layers)
 ✅ PASS | ❌ FAIL: {layer rule violations}
 
@@ -57,11 +66,17 @@ Includes:
 ### Plan Progress (cargo make verify-plan-progress)
 ✅ PASS | ❌ FAIL: {plan.md state notation violations}
 
+### Track Metadata (cargo make verify-track-metadata)
+✅ PASS | ❌ FAIL: {metadata.json required-field violations}
+
+### Tech Stack (cargo make verify-tech-stack)
+✅ PASS | ❌ FAIL: {unresolved blocking TODOs in track/tech-stack.md}
+
 ### Orchestra Guardrails (cargo make verify-orchestra)
 ✅ PASS | ❌ FAIL: {hooks/permissions/agent definition issues}
 
 ### Latest Track Files (cargo make verify-latest-track)
-✅ PASS | ❌ FAIL: {missing or empty spec.md / plan.md}
+✅ PASS | ❌ FAIL: {missing or empty spec.md / plan.md / verification.md}
 
 ## Overall Result
 ✅ ALL CHECKS PASSED — ready for code review

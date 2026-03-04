@@ -133,6 +133,17 @@ def update_readme_index() -> None:
     path.write_text(updated, encoding="utf-8")
 
 
+def update_index() -> int:
+    try:
+        update_readme_index()
+    except (OSError, ValueError) as exc:
+        print(f"[ERROR] {exc}", file=sys.stderr)
+        return 1
+
+    print(f"[OK] Updated convention README index: {readme_path().relative_to(project_root())}")
+    return 0
+
+
 def build_template(title: str, summary: str | None) -> str:
     summary_text = summary or "この規約の目的と適用範囲をここに書く。"
     return (
@@ -209,17 +220,24 @@ def verify_index() -> int:
     try:
         content = load_readme_content()
         ensure_readme_markers(content)
-    except ValueError as exc:
+    except (OSError, ValueError) as exc:
         print(f"[ERROR] {exc}", file=sys.stderr)
         return 1
 
     match = re.search(rf"{re.escape(INDEX_START)}.*?{re.escape(INDEX_END)}", content, re.DOTALL)
-    assert match is not None
+    if match is None:
+        print(f"[ERROR] README index markers not found in {readme_path()}", file=sys.stderr)
+        return 1
+
     expected = render_index_block()
     actual = match.group(0)
     if actual != expected:
         print("[ERROR] Convention README index is out of sync.", file=sys.stderr)
-        print("Run: python3 scripts/convention_docs.py verify-index", file=sys.stderr)
+        print("To fix: run `python3 scripts/convention_docs.py update-index`.", file=sys.stderr)
+        print(
+            "If you just added a convention document, re-run `python3 scripts/convention_docs.py add ...`.",
+            file=sys.stderr,
+        )
         return 1
     return 0
 
@@ -234,6 +252,7 @@ def build_parser() -> argparse.ArgumentParser:
     add_parser.add_argument("--title", help="Document title. Defaults to the free-form name or a titleized slug.")
     add_parser.add_argument("--summary", help="One-line purpose text to prefill the document.")
 
+    subparsers.add_parser("update-index", help="Regenerate README.md index from current convention documents.")
     subparsers.add_parser("verify-index", help="Verify that README.md indexes all convention documents.")
     return parser
 
@@ -244,6 +263,8 @@ def main(argv: list[str]) -> int:
 
     if args.command == "add":
         return add_document(args.name, args.title, args.summary, args.slug)
+    if args.command == "update-index":
+        return update_index()
     if args.command == "verify-index":
         return verify_index()
 
