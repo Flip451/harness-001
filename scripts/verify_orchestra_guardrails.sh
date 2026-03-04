@@ -44,6 +44,7 @@ require_line "$SETTINGS" '"CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS": "1"' 'agent te
 require_line "$SETTINGS" 'Bash(python3 scripts/architecture_rules.py:*)' 'architecture rules python permission'
 require_line "$SETTINGS" 'Bash(python3 scripts/convention_docs.py:*)' 'convention docs python permission'
 require_line "$SETTINGS" 'Bash(python3 scripts/external_guides.py:*)' 'external guides python permission'
+require_line "$SETTINGS" 'Bash(python3 scripts/takt_failure_report.py:*)' 'takt failure report python permission'
 require_line "$SETTINGS" 'Bash(python3 -m unittest:*)' 'python unittest permission'
 
 # Verify that git add and git commit are NOT in the allow list.

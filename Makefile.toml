@@ -46,6 +46,7 @@ args = [
   "scripts.test_verify_scripts",
   "scripts.test_convention_docs",
   "scripts.test_external_guides",
+  "scripts.test_takt_failure_report",
 ]
 
 [tasks.scripts-selftest]

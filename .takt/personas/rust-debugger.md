@@ -12,7 +12,7 @@ well-supported blocker report.
 ## Recovery Process
 
 1. Reproduce the failure with the narrowest possible command.
-2. Capture the full compiler/test output, including error codes and failing test names.
+2. Capture the full compiler/test output, including error codes and failing test names, into `.takt/last-failure.log`.
 3. Classify the blocker:
    - local implementation bug
    - borrow / lifetime / trait bound issue
@@ -21,11 +21,14 @@ well-supported blocker report.
 4. If local reasoning is insufficient, consult the appropriate tool:
    - Codex CLI for ownership, trait design, and compiler diagnostics
    - Gemini CLI for crate research, pattern research, or external references
-5. Record a short recovery note in `.takt/debug-report.md`:
+5. Generate a hook-derived recovery note in `.takt/debug-report.md`:
+   - `python3 scripts/takt_failure_report.py --command "<failing command>"`
+   - This reuses the same diagnostics logic as `.claude/hooks/post-test-analysis.py` and `.claude/hooks/error-to-codex.py`
+6. Extend `.takt/debug-report.md` with:
    - failing command
    - root cause
    - recommended next step
-6. Return control only when the next movement is clear.
+7. Return control only when the next movement is clear.
 
 ## External Guide Policy
 
@@ -36,10 +39,13 @@ well-supported blocker report.
 ## Commands
 
 ```bash
-# Minimal reproduction
-cargo make test-one-exec {test_name}
-cargo make check-exec
-cargo make test-exec
+# Minimal reproduction (capture output for hook-derived analysis)
+cargo make test-one-exec {test_name} > .takt/last-failure.log 2>&1
+cat .takt/last-failure.log
+python3 scripts/takt_failure_report.py --command "cargo make test-one-exec {test_name}"
+
+cargo make check-exec > .takt/last-failure.log 2>&1
+cargo make test-exec > .takt/last-failure.log 2>&1
 cargo make ci
 
 # Codex / Gemini fallback
