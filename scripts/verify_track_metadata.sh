@@ -2,6 +2,7 @@
 set -euo pipefail
 
 echo "--- Verify track metadata ---"
+PYTHON_BIN="${PYTHON_BIN:-python3}"
 
 mapfile -t TRACK_DIRS < <(find track/items -mindepth 1 -maxdepth 1 -type d | sort)
 
@@ -23,7 +24,7 @@ for dir in "${TRACK_DIRS[@]}"; do
   fi
 
   set +e
-  python3 - "$metadata_file" <<'PY'
+  "$PYTHON_BIN" - "$metadata_file" <<'PY'
 import json
 import sys
 from pathlib import Path

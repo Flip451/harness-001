@@ -1,0 +1,238 @@
+#!/usr/bin/env python3
+"""
+Architecture rule helpers shared by validation scripts.
+"""
+
+from __future__ import annotations
+
+import json
+import re
+import sys
+from pathlib import Path
+
+
+def project_root() -> Path:
+    return Path(__file__).resolve().parent.parent
+
+
+def rules_path() -> Path:
+    return project_root() / "docs" / "architecture-rules.json"
+
+
+def cargo_toml_path() -> Path:
+    return project_root() / "Cargo.toml"
+
+
+def deny_toml_path() -> Path:
+    return project_root() / "deny.toml"
+
+
+def load_rules() -> dict:
+    with open(rules_path(), encoding="utf-8") as handle:
+        return json.load(handle)
+
+
+def layer_rules(rules: dict) -> list[dict]:
+    layers = rules.get("layers")
+    if not isinstance(layers, list) or not layers:
+        raise ValueError("architecture rules must define a non-empty 'layers' list")
+
+    normalized: list[dict] = []
+    seen_crates: set[str] = set()
+    seen_paths: set[str] = set()
+    for layer in layers:
+        if not isinstance(layer, dict):
+            raise ValueError("each layer entry must be an object")
+        crate = layer.get("crate")
+        path = layer.get("path")
+        may_depend_on = layer.get("may_depend_on", [])
+        if not isinstance(crate, str) or not crate:
+            raise ValueError("layer 'crate' must be a non-empty string")
+        if not isinstance(path, str) or not path:
+            raise ValueError(f"layer '{crate}' must define a non-empty 'path'")
+        if not isinstance(may_depend_on, list) or any(not isinstance(item, str) or not item for item in may_depend_on):
+            raise ValueError(f"layer '{crate}' has invalid 'may_depend_on' entries")
+        if crate in seen_crates:
+            raise ValueError(f"duplicate crate in architecture rules: {crate}")
+        if path in seen_paths:
+            raise ValueError(f"duplicate path in architecture rules: {path}")
+        seen_crates.add(crate)
+        seen_paths.add(path)
+        normalized.append(
+            {
+                "crate": crate,
+                "path": path,
+                "may_depend_on": list(may_depend_on),
+            }
+        )
+
+    known_crates = {layer["crate"] for layer in normalized}
+    for layer in normalized:
+        unknown = [crate for crate in layer["may_depend_on"] if crate not in known_crates]
+        if unknown:
+            raise ValueError(
+                f"layer '{layer['crate']}' references unknown dependencies: {', '.join(sorted(unknown))}"
+            )
+        if layer["crate"] in layer["may_depend_on"]:
+            raise ValueError(f"layer '{layer['crate']}' cannot depend on itself")
+
+    return normalized
+
+
+def workspace_members(rules: dict) -> list[str]:
+    return [layer["path"] for layer in layer_rules(rules)]
+
+
+def crate_names(rules: dict) -> list[str]:
+    return [layer["crate"] for layer in layer_rules(rules)]
+
+
+def expected_deny_rules(rules: dict) -> list[dict]:
+    layers = layer_rules(rules)
+    dependents = {layer["crate"]: [] for layer in layers}
+
+    for layer in layers:
+        for dependency in layer["may_depend_on"]:
+            dependents[dependency].append(layer["crate"])
+
+    derived = []
+    for crate in crate_names(rules):
+        wrappers = sorted(dependents[crate])
+        if wrappers:
+            derived.append({"crate": crate, "wrappers": wrappers})
+    return derived
+
+
+def direct_check_matrix(rules: dict) -> list[tuple[str, list[str]]]:
+    crates = crate_names(rules)
+    matrix = []
+    for layer in layer_rules(rules):
+        forbidden = sorted(
+            crate
+            for crate in crates
+            if crate != layer["crate"] and crate not in layer["may_depend_on"]
+        )
+        matrix.append((layer["crate"], forbidden))
+    return matrix
+
+
+def parse_workspace_members(cargo_text: str) -> list[str]:
+    workspace_match = re.search(r"(?ms)^\[workspace\].*?^\s*members\s*=\s*\[(.*?)\]", cargo_text)
+    if not workspace_match:
+        return []
+    return re.findall(r'"([^"]+)"', workspace_match.group(1))
+
+
+def parse_deny_rules(deny_text: str) -> list[dict]:
+    match = re.search(r"(?ms)^\s*deny\s*=\s*\[(.*?)^\s*\]", deny_text)
+    if not match:
+        return []
+
+    rules: list[dict] = []
+    for crate_match in re.finditer(
+        r'\{\s*crate\s*=\s*"([^"]+)"\s*,\s*wrappers\s*=\s*\[(.*?)\]',
+        match.group(1),
+        re.DOTALL,
+    ):
+        crate = crate_match.group(1)
+        wrappers = sorted(re.findall(r'"([^"]+)"', crate_match.group(2)))
+        rules.append({"crate": crate, "wrappers": wrappers})
+    return rules
+
+
+def verify_sync(root: Path | None = None) -> list[str]:
+    repo_root = root or project_root()
+    rules_file = repo_root / "docs" / "architecture-rules.json"
+    cargo_file = repo_root / "Cargo.toml"
+    deny_file = repo_root / "deny.toml"
+
+    errors: list[str] = []
+    try:
+        with open(rules_file, encoding="utf-8") as handle:
+            rules = json.load(handle)
+        layers = layer_rules(rules)
+    except (OSError, json.JSONDecodeError, ValueError) as err:
+        return [f"Failed to load architecture rules: {err}"]
+
+    try:
+        cargo_text = cargo_file.read_text(encoding="utf-8")
+    except OSError as err:
+        errors.append(f"Failed to read Cargo.toml: {err}")
+        cargo_text = ""
+
+    try:
+        deny_text = deny_file.read_text(encoding="utf-8")
+    except OSError as err:
+        errors.append(f"Failed to read deny.toml: {err}")
+        deny_text = ""
+
+    actual_members = parse_workspace_members(cargo_text)
+    expected_members = [layer["path"] for layer in layers]
+    if actual_members != expected_members:
+        errors.append(
+            "Cargo.toml workspace members mismatch: "
+            f"expected {expected_members}, got {actual_members}"
+        )
+
+    actual_deny = sorted(parse_deny_rules(deny_text), key=lambda item: item["crate"])
+    expected_deny = sorted(expected_deny_rules(rules), key=lambda item: item["crate"])
+    if actual_deny != expected_deny:
+        errors.append(
+            "deny.toml layer policy mismatch: "
+            f"expected {expected_deny}, got {actual_deny}"
+        )
+
+    return errors
+
+
+def print_workspace_members(rules: dict) -> int:
+    for member in workspace_members(rules):
+        print(member)
+    return 0
+
+
+def print_direct_checks(rules: dict) -> int:
+    for crate, forbidden in direct_check_matrix(rules):
+        print(f"{crate}\t{'|'.join(forbidden)}")
+    return 0
+
+
+def run_verify_sync() -> int:
+    errors = verify_sync()
+    if errors:
+        for error in errors:
+            print(f"[ERROR] {error}", file=sys.stderr)
+        return 1
+    print("[OK] docs/architecture-rules.json matches Cargo.toml and deny.toml")
+    return 0
+
+
+def show_help() -> int:
+    print("Usage:")
+    print("  python3 scripts/architecture_rules.py workspace-members")
+    print("  python3 scripts/architecture_rules.py direct-checks")
+    print("  python3 scripts/architecture_rules.py verify-sync")
+    return 0
+
+
+def main(argv: list[str] | None = None) -> int:
+    args = argv or sys.argv
+    if len(args) < 2 or args[1] in {"-h", "--help", "help"}:
+        return show_help()
+
+    command = args[1]
+    if command == "verify-sync":
+        return run_verify_sync()
+
+    rules = load_rules()
+    if command == "workspace-members":
+        return print_workspace_members(rules)
+    if command == "direct-checks":
+        return print_direct_checks(rules)
+
+    print(f"[ERROR] Unknown command: {command}", file=sys.stderr)
+    return 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

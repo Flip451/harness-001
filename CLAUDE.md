@@ -35,6 +35,7 @@ Read these first before planning or implementation:
 - `.claude/rules/`
 - `docs/EXTERNAL_GUIDES.md`
 - `docs/external-guides.json`
+- `docs/architecture-rules.json`
 
 Operational split:
 
@@ -45,6 +46,7 @@ Operational split:
 - `TAKT_TRACK_TRACEABILITY.md`: `plan.md` state transitions and registry update rules
 - `docs/external-guides.json`: registry for long-form external guides cached outside git
 - `docs/EXTERNAL_GUIDES.md`: operating policy for external long-form guides
+- `docs/architecture-rules.json`: machine-readable layer dependency source of truth for `deny.toml` and `scripts/check_layers.sh`
 
 ## 3. Canonical User Interface
 

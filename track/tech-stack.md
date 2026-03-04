@@ -18,6 +18,7 @@
 - **エラー型**: `thiserror` (`#[derive(Error)]`) でドメインエラーを定義
 - **Repository 契約**: 現行テンプレートでは同期トレイトを前提とする
   理由: async DB を採用する場合は async runtime の決定に加えて `domain/usecase/infrastructure` の repository 契約変更が必要になるため、採用時にまとめて見直す
+- **機械可読 SoT**: `docs/architecture-rules.json`
 
 ### Workspace 構成（標準）
 
@@ -35,6 +36,7 @@ apps/server          # composition root（api/usecase/infrastructure/domain を�
 - `usecase` は `infrastructure/api/server` へ依存してはいけない
 - `api` は `infrastructure/server/domain` へ依存してはいけない
 - `infrastructure` は `api/server` へ依存してはいけない
+- `deny.toml` と `scripts/check_layers.sh` は `docs/architecture-rules.json` と同期させる
 - ルール検証: `cargo make check-layers` と `cargo make deny`
 
 ## Web レイヤー

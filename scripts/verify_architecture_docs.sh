@@ -2,6 +2,7 @@
 set -euo pipefail
 
 FAILED=0
+PYTHON_BIN="${PYTHON_BIN:-python3}"
 
 require_line() {
   local file=$1
@@ -31,30 +32,24 @@ echo "--- Verify architecture docs sync ---"
 CONVENTIONS_DIR="project-docs/conventions"
 CONVENTIONS_README="$CONVENTIONS_DIR/README.md"
 
-# Cargo workspace members (source of truth)
-require_line "Cargo.toml" '"libs/domain"' 'workspace member libs/domain'
-require_line "Cargo.toml" '"libs/usecase"' 'workspace member libs/usecase'
-require_line "Cargo.toml" '"libs/infrastructure"' 'workspace member libs/infrastructure'
-require_line "Cargo.toml" '"apps/api"' 'workspace member apps/api'
-require_line "Cargo.toml" '"apps/server"' 'workspace member apps/server'
+require_file "docs/architecture-rules.json" 'architecture rules source of truth'
+require_file "scripts/architecture_rules.py" 'architecture rules helper'
+require_line "scripts/check_layers.sh" 'scripts/architecture_rules.py direct-checks' 'check_layers SoT integration'
 
-# deny layer enforcement
-require_line "deny.toml" 'crate = "infrastructure"' 'deny rule infrastructure'
-require_line "deny.toml" 'crate = "api"' 'deny rule api'
-require_line "deny.toml" 'crate = "usecase"' 'deny rule usecase'
-require_line "deny.toml" 'crate = "domain"' 'deny rule domain'
+if ! "$PYTHON_BIN" scripts/architecture_rules.py verify-sync; then
+  FAILED=1
+fi
 
-# layer check script defaults
-require_line "scripts/check_layers.sh" 'DOMAIN_CRATE="${DOMAIN_CRATE:-domain}"' 'domain default'
-require_line "scripts/check_layers.sh" 'USECASE_CRATE="${USECASE_CRATE:-usecase}"' 'usecase default'
-require_line "scripts/check_layers.sh" 'INFRA_CRATE="${INFRA_CRATE:-infrastructure}"' 'infrastructure default'
-require_line "scripts/check_layers.sh" 'API_CRATE="${API_CRATE:-api}"' 'api default'
-require_line "scripts/check_layers.sh" 'SERVER_CRATE="${SERVER_CRATE:-server}"' 'server default'
+while IFS= read -r member; do
+  [ -z "$member" ] && continue
+  require_line "Cargo.toml" "\"$member\"" "workspace member $member"
+  require_line "track/tech-stack.md" "$member" "tech-stack workspace map $member"
+done < <("$PYTHON_BIN" scripts/architecture_rules.py workspace-members)
 
 # docs alignment
 if [ -f "$CONVENTIONS_README" ]; then
   echo "[INFO] project conventions detected; validating conventions docs"
-  if ! python3 scripts/convention_docs.py verify-index; then
+  if ! "$PYTHON_BIN" scripts/convention_docs.py verify-index; then
     echo "[ERROR] $CONVENTIONS_README index is out of sync"
     FAILED=1
   else
@@ -71,11 +66,6 @@ elif find "$CONVENTIONS_DIR" -maxdepth 1 -type f -name '*.md' ! -name 'README.md
 else
   echo "[INFO] project conventions not bootstrapped; skipping conventions-specific checks"
 fi
-require_line "track/tech-stack.md" 'libs/domain' 'tech-stack workspace map domain'
-require_line "track/tech-stack.md" 'libs/usecase' 'tech-stack workspace map usecase'
-require_line "track/tech-stack.md" 'libs/infrastructure' 'tech-stack workspace map infrastructure'
-require_line "track/tech-stack.md" 'apps/api' 'tech-stack workspace map api'
-require_line "track/tech-stack.md" 'apps/server' 'tech-stack workspace map server'
 require_line "track/workflow.md" '`cargo make check-layers` passes' 'workflow quality gate'
 require_line "track/workflow.md" '`cargo make verify-plan-progress` passes' 'workflow track gate'
 require_line "track/workflow.md" '`cargo make verify-track-metadata` passes' 'workflow metadata gate'

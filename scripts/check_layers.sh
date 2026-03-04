@@ -4,6 +4,7 @@ set -euo pipefail
 echo "--- Layer Dependency Check (Direct Dependencies Only) ---"
 
 FAILED=0
+PYTHON_BIN="${PYTHON_BIN:-python3}"
 
 if ! command -v cargo >/dev/null 2>&1; then
     echo "[ERROR] cargo not found."
@@ -22,6 +23,11 @@ check_no_direct_dependency() {
     fi
 
     echo "Checking $target..."
+    if [ -z "$forbidden" ]; then
+        echo "  [OK] No prohibited direct dependencies found."
+        return 0
+    fi
+
     local result
     result=$(cargo tree -p "$target" --depth 1 --prefix none --no-dedupe | grep -E "^($forbidden) v" || true)
 
@@ -34,16 +40,15 @@ check_no_direct_dependency() {
     fi
 }
 
-DOMAIN_CRATE="${DOMAIN_CRATE:-domain}"
-USECASE_CRATE="${USECASE_CRATE:-usecase}"
-INFRA_CRATE="${INFRA_CRATE:-infrastructure}"
-API_CRATE="${API_CRATE:-api}"
-SERVER_CRATE="${SERVER_CRATE:-server}"
+if ! command -v "$PYTHON_BIN" >/dev/null 2>&1; then
+    echo "[ERROR] Python interpreter not found: $PYTHON_BIN"
+    exit 1
+fi
 
-check_no_direct_dependency "$DOMAIN_CRATE" "$USECASE_CRATE|$INFRA_CRATE|$API_CRATE|$SERVER_CRATE"
-check_no_direct_dependency "$USECASE_CRATE" "$INFRA_CRATE|$API_CRATE|$SERVER_CRATE"
-check_no_direct_dependency "$API_CRATE" "$INFRA_CRATE|$SERVER_CRATE|$DOMAIN_CRATE"
-check_no_direct_dependency "$INFRA_CRATE" "$API_CRATE|$SERVER_CRATE"
+while IFS=$'\t' read -r target forbidden; do
+    [ -z "$target" ] && continue
+    check_no_direct_dependency "$target" "$forbidden"
+done < <("$PYTHON_BIN" scripts/architecture_rules.py direct-checks)
 
 if [ "$FAILED" -eq 1 ]; then
     echo "--- Check FAILED ---"

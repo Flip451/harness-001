@@ -7,7 +7,7 @@ Canonical wrapper for workspace architecture changes in this template.
 Execution:
 - Clarify the target architecture in Japanese with a concrete crate map before any edits.
 - Translate the target architecture into explicit dependency rules.
-- Update enforcement first, then crate layout, then documentation.
+- Update `docs/architecture-rules.json` first, then enforcement, then crate layout, then documentation.
 - Run the architecture validation gates in order and stop if any gate fails.
 
 Required workflow:
@@ -15,6 +15,7 @@ Required workflow:
 2. Define which crates may depend on which crates.
 3. Update architecture enforcement:
    - `Cargo.toml`
+   - `docs/architecture-rules.json`
    - `deny.toml`
    - `scripts/check_layers.sh`
    - `Makefile.toml`

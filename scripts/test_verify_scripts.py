@@ -1,6 +1,7 @@
 import json
 import os
 import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -24,6 +25,7 @@ class VerifyScriptsTest(unittest.TestCase):
             return subprocess.run(
                 ["bash", str(target_script)],
                 cwd=root,
+                env={**os.environ, "PYTHON_BIN": sys.executable},
                 text=True,
                 capture_output=True,
                 check=False,
@@ -33,6 +35,10 @@ class VerifyScriptsTest(unittest.TestCase):
         scripts_dir = root / "scripts"
         (scripts_dir / "convention_docs.py").write_text(
             (PROJECT_ROOT / "scripts" / "convention_docs.py").read_text(encoding="utf-8"),
+            encoding="utf-8",
+        )
+        (scripts_dir / "architecture_rules.py").write_text(
+            (PROJECT_ROOT / "scripts" / "architecture_rules.py").read_text(encoding="utf-8"),
             encoding="utf-8",
         )
         (root / "Cargo.toml").write_text(
@@ -45,29 +51,46 @@ class VerifyScriptsTest(unittest.TestCase):
             + "\n",
             encoding="utf-8",
         )
+        docs_dir = root / "docs"
+        docs_dir.mkdir(parents=True, exist_ok=True)
+        (docs_dir / "architecture-rules.json").write_text(
+            json.dumps(
+                {
+                    "version": 1,
+                    "layers": [
+                        {"crate": "domain", "path": "libs/domain", "may_depend_on": []},
+                        {"crate": "usecase", "path": "libs/usecase", "may_depend_on": ["domain"]},
+                        {"crate": "infrastructure", "path": "libs/infrastructure", "may_depend_on": ["domain"]},
+                        {"crate": "api", "path": "apps/api", "may_depend_on": ["usecase"]},
+                        {
+                            "crate": "server",
+                            "path": "apps/server",
+                            "may_depend_on": ["api", "domain", "infrastructure", "usecase"],
+                        },
+                    ],
+                },
+                ensure_ascii=False,
+                indent=2,
+            )
+            + "\n",
+            encoding="utf-8",
+        )
         (root / "deny.toml").write_text(
             "\n".join(
                 [
-                    'crate = "infrastructure"',
-                    'crate = "api"',
-                    'crate = "usecase"',
-                    'crate = "domain"',
+                    "deny = [",
+                    '  { crate = "infrastructure", wrappers = ["server"], reason = "infra" },',
+                    '  { crate = "api", wrappers = ["server"], reason = "api" },',
+                    '  { crate = "usecase", wrappers = ["api", "server"], reason = "usecase" },',
+                    '  { crate = "domain", wrappers = ["infrastructure", "server", "usecase"], reason = "domain" },',
+                    "]",
                 ]
             )
             + "\n",
             encoding="utf-8",
         )
         (scripts_dir / "check_layers.sh").write_text(
-            "\n".join(
-                [
-                    'DOMAIN_CRATE="${DOMAIN_CRATE:-domain}"',
-                    'USECASE_CRATE="${USECASE_CRATE:-usecase}"',
-                    'INFRA_CRATE="${INFRA_CRATE:-infrastructure}"',
-                    'API_CRATE="${API_CRATE:-api}"',
-                    'SERVER_CRATE="${SERVER_CRATE:-server}"',
-                ]
-            )
-            + "\n",
+            'python3 scripts/architecture_rules.py direct-checks\n',
             encoding="utf-8",
         )
         (root / "track").mkdir(parents=True, exist_ok=True)
@@ -100,8 +123,7 @@ class VerifyScriptsTest(unittest.TestCase):
         (root / "CLAUDE.md").write_text("apps/\nlibs/\n", encoding="utf-8")
         (root / ".codex").mkdir(parents=True, exist_ok=True)
         (root / ".codex" / "instructions.md").write_text("base instructions\n", encoding="utf-8")
-        (root / "docs").mkdir(parents=True, exist_ok=True)
-        (root / "docs" / "README.md").write_text("base docs\n", encoding="utf-8")
+        (docs_dir / "README.md").write_text("base docs\n", encoding="utf-8")
         (root / "DEVELOPER_AI_WORKFLOW.md").write_text(
             "\n".join(
                 [
@@ -462,6 +484,27 @@ class VerifyScriptsTest(unittest.TestCase):
 
         self.assertEqual(result.returncode, 1)
         self.assertIn("contains convention documents but is missing", result.stdout)
+        self.assertIn("verify_architecture_docs FAILED", result.stdout)
+
+    def test_verify_architecture_docs_rejects_architecture_rule_drift(self) -> None:
+        def setup(root: Path) -> None:
+            self.setup_verify_architecture_docs_fixture(root)
+            (root / "deny.toml").write_text(
+                "\n".join(
+                    [
+                        "deny = [",
+                        '  { crate = "domain", wrappers = ["usecase"], reason = "drift" },',
+                        "]",
+                    ]
+                )
+                + "\n",
+                encoding="utf-8",
+            )
+
+        result = self.run_script("verify_architecture_docs.sh", setup)
+
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("deny.toml layer policy mismatch", result.stdout + result.stderr)
         self.assertIn("verify_architecture_docs FAILED", result.stdout)
 
 

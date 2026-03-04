@@ -42,6 +42,7 @@ command = "python3"
 args = [
   "-m",
   "unittest",
+  "scripts.test_architecture_rules",
   "scripts.test_verify_scripts",
   "scripts.test_convention_docs",
   "scripts.test_external_guides",

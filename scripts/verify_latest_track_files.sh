@@ -2,9 +2,10 @@
 set -euo pipefail
 
 echo "--- Verify latest track files ---"
+PYTHON_BIN="${PYTHON_BIN:-python3}"
 
 latest_track="$(
-  python3 - <<'PY'
+  "$PYTHON_BIN" - <<'PY'
 from pathlib import Path
 
 track_root = Path("track/items")
