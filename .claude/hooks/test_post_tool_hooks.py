@@ -1,12 +1,13 @@
 import io
 import json
+import os
 import tempfile
 import unittest
 from contextlib import redirect_stdout
 from pathlib import Path
 from unittest import mock
 
-from test_helpers import load_hook_module
+from test_helpers import load_hook_module, write_agent_profiles
 
 
 shared = load_hook_module("_shared")
@@ -18,6 +19,12 @@ lint_on_save = load_hook_module("lint-on-save")
 
 
 class PostToolHooksTest(unittest.TestCase):
+    def with_profile(self, active_profile: str, mutator=None):
+        temp_dir = tempfile.TemporaryDirectory()
+        self.addCleanup(temp_dir.cleanup)
+        config_path = write_agent_profiles(Path(temp_dir.name) / "agent-profiles.json", active_profile, mutator)
+        return mock.patch.dict(os.environ, {"CLAUDE_AGENT_PROFILES_PATH": str(config_path)})
+
     def test_post_test_analysis_targets_ci_related_commands(self) -> None:
         self.assertTrue(post_test_analysis.is_test_or_build_command("cargo make ci"))
         self.assertTrue(post_test_analysis.is_test_or_build_command("cargo build --workspace"))
@@ -32,6 +39,20 @@ class PostToolHooksTest(unittest.TestCase):
         self.assertTrue(error_to_codex.should_ignore_command("git show e564aef"))
         self.assertTrue(error_to_codex.should_ignore_command("git notes show HEAD"))
         self.assertTrue(error_to_codex.should_ignore_command("git notes list"))
+
+    def test_error_to_codex_ignores_only_active_provider_commands(self) -> None:
+        def mutator(profiles: dict) -> None:
+            profiles["providers"]["inactive"] = {
+                "label": "Inactive CLI",
+                "supported_capabilities": ["debugger"],
+                "invoke_examples": {
+                    "debugger": "inactivecli debug \"{task}\"",
+                },
+            }
+
+        with self.with_profile("default", mutator):
+            self.assertFalse(error_to_codex.should_ignore_command("inactivecli debug issue"))
+            self.assertTrue(error_to_codex.should_ignore_command("codex exec --model gpt-5.3-codex"))
 
     def test_error_to_codex_does_not_detect_errors_in_clean_output(self) -> None:
         self.assertEqual(error_to_codex.detect_errors("Build succeeded. 3 tests passed."), [])
@@ -59,10 +80,12 @@ class PostToolHooksTest(unittest.TestCase):
 
         output = stdout.getvalue()
         self.assertEqual(exc.exception.code, 0)
-        self.assertIn(post_test_analysis.DEBUG_PREFIX, output)
+        payload = json.loads(output)
+        message = payload["hookSpecificOutput"]["additionalContext"]
+        self.assertIn(post_test_analysis.DEBUG_PREFIX, message)
         self.assertIn(
             post_test_analysis.build_debug_message("Rust compiler error (with error code)"),
-            output,
+            message,
         )
 
     def test_error_to_codex_reads_stderr(self) -> None:
@@ -129,8 +152,10 @@ class PostToolHooksTest(unittest.TestCase):
 
         output = stdout.getvalue()
         self.assertEqual(exc.exception.code, 0)
-        self.assertIn(check_codex_after_plan.DESIGN_REVIEW_PREFIX, output)
-        self.assertIn(check_codex_after_plan.DESIGN_REVIEW_MESSAGE, output)
+        payload = json.loads(output)
+        message = payload["hookSpecificOutput"]["additionalContext"]
+        self.assertIn(check_codex_after_plan.DESIGN_REVIEW_PREFIX, message)
+        self.assertEqual(check_codex_after_plan.build_design_review_message(), message)
 
     def test_post_implementation_review_counts_structured_new_string(self) -> None:
         content = shared.tool_input_text(
@@ -168,6 +193,34 @@ class PostToolHooksTest(unittest.TestCase):
         self.assertEqual(state["files_changed"], [])
         self.assertEqual(state["total_lines"], 0)
         self.assertFalse(state["review_suggested"])
+
+    def test_post_test_analysis_message_can_switch_debugger_provider(self) -> None:
+        def mutator(profiles: dict) -> None:
+            profiles["profiles"]["default"]["debugger"] = "claude"
+            profiles["providers"]["claude"]["invoke_examples"]["debugger"] = "/track:review"
+
+        with self.with_profile("default", mutator):
+            message = post_test_analysis.build_debug_message("Rust compiler error (with error code)")
+
+        self.assertIn("Claude Code", message)
+        self.assertIn("/track:review", message)
+        self.assertNotIn("codex exec", message)
+
+    def test_check_codex_after_plan_message_can_switch_reviewer_provider(self) -> None:
+        with self.with_profile("claude-heavy"):
+            message = check_codex_after_plan.build_design_review_message()
+
+        self.assertIn("Claude Code", message)
+        self.assertIn("/track:review", message)
+        self.assertNotIn("codex exec", message)
+
+    def test_post_implementation_review_message_can_switch_reviewer_provider(self) -> None:
+        with self.with_profile("claude-heavy"):
+            message = post_implementation_review.build_review_message("3 Rust files modified")
+
+        self.assertIn("Claude Code", message)
+        self.assertIn("/track:review", message)
+        self.assertNotIn("codex exec", message)
 
     def test_lint_on_save_uses_constant_message(self) -> None:
         message = lint_on_save.build_lint_message(

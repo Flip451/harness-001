@@ -7,6 +7,7 @@ import json
 import re
 import sys
 
+from _agent_profiles import provider_label, render_provider_example
 from _shared import load_stdin_json, print_hook_error, tool_input, tool_response_output
 
 TEST_BUILD_COMMANDS = [
@@ -38,12 +39,12 @@ SIMPLE_ERRORS = [
     "No such file or directory",
 ]
 
-DEBUG_PREFIX = "[Codex Debug Suggestion]"
-DEBUG_GUIDANCE = (
-    "For Rust errors, pass the full error including error codes (E0XXX), "
-    "file paths, and relevant code context to Codex. "
-    "`codex exec --model gpt-5.3-codex --sandbox read-only --full-auto "
-    "'Debug this Rust error: <full error>' 2>/dev/null`"
+DEBUGGER_CAPABILITY = "debugger"
+DEBUG_PREFIX = "[Debug Suggestion]"
+DEBUG_TEMPLATE = (
+    "{prefix} {reason}. For Rust errors, pass the full error including error codes (E0XXX), "
+    "file paths, and relevant code context to the `{capability}` capability via {provider_label}. "
+    "`{provider_example}`"
 )
 
 
@@ -73,7 +74,16 @@ def has_complex_failure(output: str) -> tuple[bool, str]:
 
 
 def build_debug_message(reason: str) -> str:
-    return f"{DEBUG_PREFIX} {reason}. {DEBUG_GUIDANCE}"
+    return DEBUG_TEMPLATE.format(
+        prefix=DEBUG_PREFIX,
+        reason=reason,
+        capability=DEBUGGER_CAPABILITY,
+        provider_label=provider_label(DEBUGGER_CAPABILITY),
+        provider_example=render_provider_example(
+            DEBUGGER_CAPABILITY,
+            task="Debug this Rust error: <full error>",
+        ),
+    )
 
 
 def main() -> None:

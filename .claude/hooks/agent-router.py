@@ -3,10 +3,13 @@
 UserPromptSubmit hook: Route to appropriate agent based on user intent.
 
 Routing rules (Rust project):
-- Multimodal files (PDF/video/audio/image) -> Gemini CLI (HIGHEST PRIORITY)
-- Codebase understanding / large analysis  -> Gemini CLI (1M context)
-- External research / crate survey         -> Gemini CLI (Google Search)
-- Planning, design, complex Rust code      -> Codex CLI
+- Multimodal files (PDF/video/audio/image) -> multimodal_reader capability
+- Codebase understanding / large analysis  -> researcher capability
+- External research / crate survey         -> researcher capability
+- Planning / design                        -> planner capability
+- Debugging / error diagnosis              -> debugger capability
+- Reviews                                  -> reviewer capability
+- Implementation / refactor work           -> implementer capability
 - takt / track related                     -> suggest appropriate workflow tool
 """
 
@@ -15,6 +18,7 @@ import re
 import sys
 from pathlib import Path
 
+from _agent_profiles import provider_label, render_provider_example
 from _shared import load_stdin_json, print_hook_error
 
 HOOKS_DIR = Path(__file__).resolve().parent
@@ -38,36 +42,57 @@ MULTIMODAL_PATTERN = re.compile(
     re.IGNORECASE,
 )
 
-CODEX_TRIGGERS = {
+PLANNER_TRIGGERS = {
     "ja": [
         "設計", "どう設計", "アーキテクチャ",
         "計画", "計画を立てて",
-        "なぜ動かない", "エラー", "バグ", "デバッグ",
         "どちらがいい", "比較して", "トレードオフ",
-        "実装方法", "どう実装",
-        "リファクタリング", "リファクタ",
-        "レビュー", "コードレビュー",
         "考えて", "分析して", "深く",
-        "最適化", "パフォーマンス",
         "所有権", "ライフタイム", "借用",
         "トレイト設計", "ジェネリクス",
     ],
     "en": [
         "design", "architecture", "architect",
         "plan", "planning",
-        "debug", "error", "bug", "not working", "fails",
         "compare", "trade-off", "tradeoff", "which is better",
-        "how to implement", "implementation", "complex",
-        "refactor", "simplify",
-        "review", "check this",
         "think", "analyze", "deeply",
-        "optimize", "performance",
         "ownership", "lifetime", "borrow",
         "trait design", "generics",
     ],
 }
 
-GEMINI_RESEARCH_TRIGGERS = {
+DEBUGGER_TRIGGERS = {
+    "ja": [
+        "なぜ動かない", "エラー", "バグ", "デバッグ",
+    ],
+    "en": [
+        "debug", "error", "bug", "not working", "fails",
+    ],
+}
+
+REVIEWER_TRIGGERS = {
+    "ja": [
+        "レビュー", "コードレビュー",
+    ],
+    "en": [
+        "review", "check this",
+    ],
+}
+
+IMPLEMENTER_TRIGGERS = {
+    "ja": [
+        "実装方法", "どう実装",
+        "リファクタリング", "リファクタ",
+        "最適化", "パフォーマンス",
+    ],
+    "en": [
+        "how to implement", "implementation", "complex",
+        "refactor", "simplify",
+        "optimize", "performance",
+    ],
+}
+
+RESEARCHER_TRIGGERS = {
     "ja": [
         "調べて", "リサーチ", "調査", "サーベイ",
         "最新", "ドキュメント",
@@ -84,6 +109,21 @@ GEMINI_RESEARCH_TRIGGERS = {
     ],
 }
 
+CAPABILITY_TRIGGERS = {
+    "researcher": RESEARCHER_TRIGGERS,
+    "planner": PLANNER_TRIGGERS,
+    "debugger": DEBUGGER_TRIGGERS,
+    "reviewer": REVIEWER_TRIGGERS,
+    "implementer": IMPLEMENTER_TRIGGERS,
+}
+CAPABILITY_TRIGGER_ORDER = (
+    "researcher",
+    "planner",
+    "debugger",
+    "reviewer",
+    "implementer",
+)
+
 WORKFLOW_TRIGGERS = {
     "ja": [
         "仕様", "スペック", "spec",
@@ -98,26 +138,18 @@ WORKFLOW_TRIGGERS = {
     ],
 }
 
-MULTIMODAL_PREFIX = "[Multimodal File Detected]"
+MULTIMODAL_PREFIX = "[Multimodal Routing]"
 MULTIMODAL_TEMPLATE = (
     "{prefix} Found '{trigger}' in prompt. "
-    "**MUST** use Gemini CLI to process this file. "
-    '`gemini -p "Extract: {{what to extract}}" < {trigger} 2>/dev/null`'
+    "**MUST** route the `multimodal_reader` capability to {provider_label}. "
+    "Example: `{provider_example}`"
 )
-CODEX_PREFIX = "[Agent Routing]"
-CODEX_TEMPLATE = (
-    "{prefix} Detected '{trigger}' -- this Rust task may benefit from "
-    "Codex CLI for planning, design, ownership/lifetime analysis, or complex implementation. "
-    'Consider: `codex exec --model gpt-5.3-codex --sandbox read-only --full-auto "{{task description}}"` '
-    "for architecture decisions, planning, debugging, or complex Rust analysis."
-)
-GEMINI_RESEARCH_PREFIX = "[Gemini Research]"
-GEMINI_RESEARCH_TEMPLATE = (
-    "{prefix} Detected '{trigger}' -- use Gemini CLI (1M context) "
-    "for this task. For Rust crate research: "
-    '`gemini -p "Research Rust crate: {{name}}. Latest version, features, '
-    'idiomatic usage, known issues, alternatives" 2>/dev/null` '
-    "Save results to .claude/docs/research/."
+CAPABILITY_PREFIX = "[Agent Routing]"
+RESEARCH_PREFIX = "[Research Routing]"
+CAPABILITY_TEMPLATE = (
+    "{prefix} Detected '{trigger}' -- this task maps to the `{capability}` capability. "
+    "Use {provider_label} for {capability_description}. "
+    "Example: `{provider_example}`"
 )
 WORKFLOW_PREFIX = "[Workflow Hint]"
 WORKFLOW_TEMPLATE = (
@@ -142,6 +174,27 @@ EXTERNAL_GUIDES_COMMAND_TRIGGERS = [
     "cargo make takt-spec-to-impl",
     "cargo make takt-tdd-cycle",
 ]
+CAPABILITY_DESCRIPTIONS = {
+    "planner": "planning, design, ownership/lifetime analysis, and architecture decisions",
+    "researcher": "large-context analysis, crate surveys, documentation lookup, and version research",
+    "implementer": "complex Rust implementation, refactoring, and performance-oriented edits",
+    "reviewer": "code review, correctness checks, idiomatic Rust validation, and performance review",
+    "debugger": "compiler error diagnosis, failing test analysis, and root-cause debugging",
+}
+CAPABILITY_EXAMPLE_TASKS = {
+    "planner": "Review this Rust design: {description}",
+    "researcher": "Research Rust crate: {name}. Latest version, features, idiomatic usage, known issues, alternatives",
+    "implementer": "Implement this Rust task: {task description}",
+    "reviewer": "Review this Rust implementation: $(git diff)",
+    "debugger": "Debug this Rust error: <full error output>",
+}
+CAPABILITY_PREFIXES = {
+    "researcher": RESEARCH_PREFIX,
+    "planner": CAPABILITY_PREFIX,
+    "implementer": CAPABILITY_PREFIX,
+    "reviewer": CAPABILITY_PREFIX,
+    "debugger": CAPABILITY_PREFIX,
+}
 
 
 def detect_multimodal_file(prompt: str) -> str | None:
@@ -163,7 +216,7 @@ def detect_agent(prompt: str) -> tuple[str | None, str, bool]:
 
     multimodal_file = detect_multimodal_file(prompt)
     if multimodal_file:
-        return "gemini-multimodal", multimodal_file, True
+        return "multimodal_reader", multimodal_file, True
 
     # Explicit slash commands should always surface workflow guidance first.
     if "/architecture-customizer" in prompt_lower:
@@ -173,15 +226,11 @@ def detect_agent(prompt: str) -> tuple[str | None, str, bool]:
     if "/track:" in prompt_lower:
         return "workflow", "track", False
 
-    for triggers in GEMINI_RESEARCH_TRIGGERS.values():
-        for trigger in triggers:
-            if trigger_matches(prompt_lower, trigger):
-                return "gemini-research", trigger, False
-
-    for triggers in CODEX_TRIGGERS.values():
-        for trigger in triggers:
-            if trigger_matches(prompt_lower, trigger):
-                return "codex", trigger, False
+    for capability in CAPABILITY_TRIGGER_ORDER:
+        for triggers in CAPABILITY_TRIGGERS[capability].values():
+            for trigger in triggers:
+                if trigger_matches(prompt_lower, trigger):
+                    return capability, trigger, False
 
     for triggers in WORKFLOW_TRIGGERS.values():
         for trigger in triggers:
@@ -192,15 +241,30 @@ def detect_agent(prompt: str) -> tuple[str | None, str, bool]:
 
 
 def build_multimodal_message(trigger: str) -> str:
-    return MULTIMODAL_TEMPLATE.format(prefix=MULTIMODAL_PREFIX, trigger=trigger)
+    return MULTIMODAL_TEMPLATE.format(
+        prefix=MULTIMODAL_PREFIX,
+        trigger=trigger,
+        provider_label=provider_label("multimodal_reader"),
+        provider_example=render_provider_example(
+            "multimodal_reader",
+            task="{what to extract}",
+            file_path=trigger,
+        ),
+    )
 
 
-def build_codex_message(trigger: str) -> str:
-    return CODEX_TEMPLATE.format(prefix=CODEX_PREFIX, trigger=trigger)
-
-
-def build_gemini_research_message(trigger: str) -> str:
-    return GEMINI_RESEARCH_TEMPLATE.format(prefix=GEMINI_RESEARCH_PREFIX, trigger=trigger)
+def build_capability_message(capability: str, trigger: str) -> str:
+    return CAPABILITY_TEMPLATE.format(
+        prefix=CAPABILITY_PREFIXES[capability],
+        trigger=trigger,
+        capability=capability,
+        provider_label=provider_label(capability),
+        capability_description=CAPABILITY_DESCRIPTIONS[capability],
+        provider_example=render_provider_example(
+            capability,
+            task=CAPABILITY_EXAMPLE_TASKS[capability],
+        ),
+    )
 
 
 def build_workflow_message(trigger: str) -> str:
@@ -241,10 +305,8 @@ def build_user_prompt_context(prompt: str) -> str | None:
 
     if is_multimodal:
         messages.append(build_multimodal_message(trigger))
-    elif agent == "codex":
-        messages.append(build_codex_message(trigger))
-    elif agent == "gemini-research":
-        messages.append(build_gemini_research_message(trigger))
+    elif agent in CAPABILITY_DESCRIPTIONS:
+        messages.append(build_capability_message(agent, trigger))
     elif agent == "workflow":
         messages.append(build_workflow_message(trigger))
 

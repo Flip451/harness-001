@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
 """
-PostToolUse hook: Suggest Codex review after significant Rust implementations.
+PostToolUse hook: Suggest review after significant Rust implementations.
 """
 
 import json
 import os
 import sys
 
+from _agent_profiles import provider_label, render_provider_example
 from _shared import load_stdin_json, print_hook_error, tool_input, tool_input_text
 
 MAX_PATH_LENGTH = 4096
@@ -18,6 +19,15 @@ SESSION_ENV_KEYS = [
     "CLAUDE_CONVERSATION_ID",
     "CLAUDE_CHAT_ID",
 ]
+REVIEWER_CAPABILITY = "reviewer"
+REVIEW_SUGGESTION_PREFIX = "[Rust Code Review Suggestion]"
+REVIEW_SUGGESTION_TEMPLATE = (
+    "{prefix} {reason} in this session. "
+    "Consider using the `{capability}` capability via {provider_label} for: "
+    "ownership/lifetime correctness, idiomatic patterns, error handling, "
+    "and performance characteristics. "
+    "**Recommended**: `{provider_example}`"
+)
 
 
 def get_state_file() -> str:
@@ -100,6 +110,19 @@ def should_suggest_review(state: dict) -> tuple[bool, str]:
     return False, ""
 
 
+def build_review_message(reason: str) -> str:
+    return REVIEW_SUGGESTION_TEMPLATE.format(
+        prefix=REVIEW_SUGGESTION_PREFIX,
+        reason=reason,
+        capability=REVIEWER_CAPABILITY,
+        provider_label=provider_label(REVIEWER_CAPABILITY),
+        provider_example=render_provider_example(
+            REVIEWER_CAPABILITY,
+            task="Review this Rust implementation: $(git diff)",
+        ),
+    )
+
+
 def main() -> None:
     try:
         data = load_stdin_json()
@@ -129,14 +152,7 @@ def main() -> None:
                     {
                         "hookSpecificOutput": {
                             "hookEventName": "PostToolUse",
-                            "additionalContext": (
-                                f"[Rust Code Review Suggestion] {reason} in this session. "
-                                "Consider having Codex review the Rust implementation for: "
-                                "ownership/lifetime correctness, idiomatic patterns, error handling, "
-                                "and performance characteristics. "
-                                "**Recommended**: `codex exec --model gpt-5.3-codex --sandbox read-only --full-auto "
-                                "'Review this Rust implementation: $(git diff)' 2>/dev/null`"
-                            ),
+                            "additionalContext": build_review_message(reason),
                         }
                     }
                 )

@@ -1,8 +1,12 @@
 import importlib.util
+import os
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 from unittest import mock
+
+from test_helpers import write_agent_profiles
 
 
 def load_agent_router_module():
@@ -21,6 +25,12 @@ agent_router = load_agent_router_module()
 
 
 class AgentRouterTest(unittest.TestCase):
+    def with_profile(self, active_profile: str, mutator=None):
+        temp_dir = tempfile.TemporaryDirectory()
+        self.addCleanup(temp_dir.cleanup)
+        config_path = write_agent_profiles(Path(temp_dir.name) / "agent-profiles.json", active_profile, mutator)
+        return mock.patch.dict(os.environ, {"CLAUDE_AGENT_PROFILES_PATH": str(config_path)})
+
     def test_workflow_trigger_wins_over_generic_review(self) -> None:
         agent, trigger, is_multimodal = agent_router.detect_agent("/track:review current change")
         self.assertEqual(agent, "workflow")
@@ -31,15 +41,15 @@ class AgentRouterTest(unittest.TestCase):
         agent, trigger, is_multimodal = agent_router.detect_agent(
             "Please analyze the codebase and compare the latest crate options"
         )
-        self.assertEqual(agent, "gemini-research")
+        self.assertEqual(agent, "researcher")
         self.assertEqual(trigger, "latest")
         self.assertFalse(is_multimodal)
 
-    def test_codex_used_for_design_prompt_without_research_signal(self) -> None:
+    def test_planner_used_for_design_prompt_without_research_signal(self) -> None:
         agent, trigger, is_multimodal = agent_router.detect_agent(
             "Help me design the ownership model for this trait"
         )
-        self.assertEqual(agent, "codex")
+        self.assertEqual(agent, "planner")
         self.assertEqual(trigger, "design")
         self.assertFalse(is_multimodal)
 
@@ -47,7 +57,7 @@ class AgentRouterTest(unittest.TestCase):
         agent, trigger, is_multimodal = agent_router.detect_agent(
             "Review docs/design.pdf and analyze the architecture"
         )
-        self.assertEqual(agent, "gemini-multimodal")
+        self.assertEqual(agent, "multimodal_reader")
         self.assertEqual(trigger, "docs/design.pdf")
         self.assertTrue(is_multimodal)
 
@@ -55,7 +65,7 @@ class AgentRouterTest(unittest.TestCase):
         agent, trigger, is_multimodal = agent_router.detect_agent(
             "Please review this docs/design.pdf."
         )
-        self.assertEqual(agent, "gemini-multimodal")
+        self.assertEqual(agent, "multimodal_reader")
         self.assertEqual(trigger, "docs/design.pdf")
         self.assertTrue(is_multimodal)
 
@@ -63,7 +73,7 @@ class AgentRouterTest(unittest.TestCase):
         agent, trigger, is_multimodal = agent_router.detect_agent(
             "Look at ./image.png)"
         )
-        self.assertEqual(agent, "gemini-multimodal")
+        self.assertEqual(agent, "multimodal_reader")
         self.assertEqual(trigger, "./image.png")
         self.assertTrue(is_multimodal)
 
@@ -79,13 +89,17 @@ class AgentRouterTest(unittest.TestCase):
         self.assertEqual(trigger, "/conventions:add")
         self.assertFalse(is_multimodal)
 
-    def test_codex_message_uses_template_constant(self) -> None:
-        message = agent_router.build_codex_message("design")
+    def test_capability_message_uses_template_constant(self) -> None:
+        message = agent_router.build_capability_message("planner", "design")
         self.assertEqual(
             message,
-            agent_router.CODEX_TEMPLATE.format(
-                prefix=agent_router.CODEX_PREFIX,
+            agent_router.CAPABILITY_TEMPLATE.format(
+                prefix=agent_router.CAPABILITY_PREFIXES["planner"],
                 trigger="design",
+                capability="planner",
+                provider_label="Codex CLI",
+                capability_description=agent_router.CAPABILITY_DESCRIPTIONS["planner"],
+                provider_example='codex exec --model gpt-5.3-codex --sandbox read-only --full-auto "Review this Rust design: {description}"',
             ),
         )
 
@@ -169,26 +183,42 @@ class AgentRouterTest(unittest.TestCase):
             "Please make this specific review tighter"
         )
         self.assertNotEqual(agent, "workflow")
-        self.assertEqual((agent, trigger, is_multimodal), ("codex", "review", False))
+        self.assertEqual((agent, trigger, is_multimodal), ("reviewer", "review", False))
 
     def test_workflow_trigger_does_not_match_tracking_word_fragment(self) -> None:
         agent, trigger, is_multimodal = agent_router.detect_agent(
             "We are tracking a bug in production"
         )
         self.assertNotEqual(agent, "workflow")
-        self.assertEqual((agent, trigger, is_multimodal), ("codex", "bug", False))
+        self.assertEqual((agent, trigger, is_multimodal), ("debugger", "bug", False))
 
-    def test_codex_design_beats_generic_track_workflow_hint(self) -> None:
+    def test_planner_design_beats_generic_track_workflow_hint(self) -> None:
         agent, trigger, is_multimodal = agent_router.detect_agent(
             "track の設計をレビューして"
         )
-        self.assertEqual((agent, trigger, is_multimodal), ("codex", "設計", False))
+        self.assertEqual((agent, trigger, is_multimodal), ("planner", "設計", False))
 
-    def test_gemini_research_beats_generic_spec_workflow_hint(self) -> None:
+    def test_researcher_beats_generic_spec_workflow_hint(self) -> None:
         agent, trigger, is_multimodal = agent_router.detect_agent(
             "spec を調べて設計方針を考えて"
         )
-        self.assertEqual((agent, trigger, is_multimodal), ("gemini-research", "調べて", False))
+        self.assertEqual((agent, trigger, is_multimodal), ("researcher", "調べて", False))
+
+    def test_planner_message_switches_to_claude_when_profile_changes(self) -> None:
+        with self.with_profile("claude-heavy"):
+            message = agent_router.build_capability_message("planner", "design")
+
+        self.assertIn("Claude Code", message)
+        self.assertIn("/track:plan <feature>", message)
+        self.assertNotIn("codex exec", message)
+
+    def test_researcher_message_switches_to_codex_when_profile_changes(self) -> None:
+        with self.with_profile("codex-heavy"):
+            message = agent_router.build_capability_message("researcher", "latest")
+
+        self.assertIn("Codex CLI", message)
+        self.assertIn("Research this Rust topic", message)
+        self.assertNotIn("gemini -p", message)
 
 
 if __name__ == "__main__":

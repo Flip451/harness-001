@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
 """
-PostToolUse hook: Suggest Codex design validation after Task tool (planning).
+PostToolUse hook: Suggest design review after Task tool (planning).
 """
 
 import json
 import sys
 
+from _agent_profiles import provider_label, render_provider_example
 from _shared import load_stdin_json, print_hook_error, tool_input, tool_response_text
 
 PLAN_INPUT_KEYWORDS = [
@@ -21,14 +22,14 @@ PLAN_OUTPUT_KEYWORDS = [
 ]
 
 EXCLUDED_SUBAGENT_TYPES = {"explore"}
-DESIGN_REVIEW_PREFIX = "[Codex Design Review]"
-DESIGN_REVIEW_MESSAGE = (
-    f"{DESIGN_REVIEW_PREFIX} A planning task just completed. "
-    "Before starting implementation, consider having Codex validate "
-    "the Rust design for: trait correctness, ownership model, "
+REVIEWER_CAPABILITY = "reviewer"
+DESIGN_REVIEW_PREFIX = "[Design Review Suggestion]"
+DESIGN_REVIEW_TEMPLATE = (
+    "{prefix} A planning task just completed. "
+    "Before starting implementation, consider using the `{capability}` capability via "
+    "{provider_label} to validate the Rust design for: trait correctness, ownership model, "
     "async compatibility (Send+Sync bounds), and error type hierarchy. "
-    "`codex exec --model gpt-5.3-codex --sandbox read-only --full-auto "
-    "'Review this Rust design plan: {plan summary}' 2>/dev/null`"
+    "`{provider_example}`"
 )
 
 
@@ -46,6 +47,18 @@ def looks_like_plan_task(task_input: dict, tool_response: dict) -> bool:
     return input_match and output_match
 
 
+def build_design_review_message() -> str:
+    return DESIGN_REVIEW_TEMPLATE.format(
+        prefix=DESIGN_REVIEW_PREFIX,
+        capability=REVIEWER_CAPABILITY,
+        provider_label=provider_label(REVIEWER_CAPABILITY),
+        provider_example=render_provider_example(
+            REVIEWER_CAPABILITY,
+            task="Review this Rust design plan: {plan summary}",
+        ),
+    )
+
+
 def main() -> None:
     try:
         data = load_stdin_json()
@@ -60,7 +73,7 @@ def main() -> None:
         output = {
             "hookSpecificOutput": {
                 "hookEventName": "PostToolUse",
-                "additionalContext": DESIGN_REVIEW_MESSAGE,
+                "additionalContext": build_design_review_message(),
             }
         }
         print(json.dumps(output))

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-PostToolUse hook: Broad Bash error detector that suggests codex-debugger.
+PostToolUse hook: Broad Bash error detector that suggests the active debugger capability.
 """
 
 import json
@@ -8,6 +8,7 @@ import re
 import shlex
 import sys
 
+from _agent_profiles import provider_command_prefixes, provider_label, render_provider_example
 from _shared import load_stdin_json, print_hook_error, tool_input, tool_response_output
 
 ERROR_PATTERNS = [
@@ -36,7 +37,6 @@ IGNORE_COMMANDS = [
     "ls", "pwd", "cat", "head", "tail", "echo", "which", "tree",
 ]
 
-SKIP_COMMANDS = ["codex ", "gemini "]
 TARGETED_TEST_BUILD_COMMANDS = [
     "cargo test",
     "cargo nextest",
@@ -51,14 +51,10 @@ TARGETED_TEST_BUILD_COMMANDS = [
 ]
 MIN_OUTPUT_LENGTH = 20
 ERROR_PREFIX = "[Error Detected]"
+DEBUGGER_CAPABILITY = "debugger"
 RUST_CONTEXT = (
     " This is a Rust compile/borrow error -- pass the FULL error output "
-    "including the error code (e.g., E0382) to Codex for accurate diagnosis."
-)
-ERROR_GUIDANCE = (
-    "**Action**: Use Codex to analyze this error. "
-    "`codex exec --model gpt-5.3-codex --sandbox read-only --full-auto "
-    "'Analyze this Rust error: <full error output>' 2>/dev/null`"
+    "including the error code (e.g., E0382) to the active debugger capability for accurate diagnosis."
 )
 
 
@@ -72,7 +68,7 @@ def should_ignore_command(command: str) -> bool:
         lowered = " ".join(stripped.lower().split())
     if any(target in lowered for target in TARGETED_TEST_BUILD_COMMANDS):
         return True
-    return any(skip in lowered for skip in SKIP_COMMANDS)
+    return any(lowered.startswith(prefix.lower()) for prefix in provider_command_prefixes())
 
 
 def detect_errors(output: str) -> list[str]:
@@ -88,9 +84,20 @@ def is_rust_error(output: str) -> bool:
     return any(re.search(pattern, output) for pattern in rust_patterns)
 
 
+def build_error_guidance() -> str:
+    return (
+        f"**Action**: Use the `{DEBUGGER_CAPABILITY}` capability via "
+        f"{provider_label(DEBUGGER_CAPABILITY)}. "
+        f"`{render_provider_example(DEBUGGER_CAPABILITY, task='Analyze this Rust error: <full error output>')}`"
+    )
+
+
 def build_error_message(error_count: int, tool_output: str) -> str:
     rust_context = RUST_CONTEXT if is_rust_error(tool_output) else ""
-    return f"{ERROR_PREFIX} {error_count} error pattern(s) found in command output.{rust_context} {ERROR_GUIDANCE}"
+    return (
+        f"{ERROR_PREFIX} {error_count} error pattern(s) found in command output."
+        f"{rust_context} {build_error_guidance()}"
+    )
 
 
 def main() -> None:

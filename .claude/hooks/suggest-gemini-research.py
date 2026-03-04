@@ -1,25 +1,32 @@
 #!/usr/bin/env python3
 """
-PreToolUse hook: Suggest using Gemini CLI before WebSearch/WebFetch.
+PreToolUse hook: Suggest using the active researcher capability before WebSearch/WebFetch.
 """
 
 import json
 import sys
 
+from _agent_profiles import provider_label, render_provider_example
 from _shared import load_stdin_json, print_hook_error, tool_input
 
-RESEARCH_SUGGESTION_PREFIX = "[Gemini Research Suggestion]"
+RESEARCH_CAPABILITY = "researcher"
+RESEARCH_SUGGESTION_PREFIX = "[Research Suggestion]"
 RESEARCH_SUGGESTION_TEMPLATE = (
     "{prefix} For '{query}', "
-    "consider using Gemini CLI instead of WebSearch/WebFetch. "
-    "Gemini CLI has Google Search grounding and 1M context for better research results. "
-    'Example: `gemini -p "Research: {query}" 2>/dev/null` '
+    "consider using the `{capability}` capability via {provider_label} instead of WebSearch/WebFetch. "
+    'Example: `{provider_example}` '
     "Save research results to .claude/docs/research/."
 )
 
 
 def build_research_suggestion(query: str) -> str:
-    return RESEARCH_SUGGESTION_TEMPLATE.format(prefix=RESEARCH_SUGGESTION_PREFIX, query=query)
+    return RESEARCH_SUGGESTION_TEMPLATE.format(
+        prefix=RESEARCH_SUGGESTION_PREFIX,
+        query=query,
+        capability=RESEARCH_CAPABILITY,
+        provider_label=provider_label(RESEARCH_CAPABILITY),
+        provider_example=render_provider_example(RESEARCH_CAPABILITY, task=query),
+    )
 
 
 def main() -> None:

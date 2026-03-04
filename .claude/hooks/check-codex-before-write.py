@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
 """
-PreToolUse hook: Check if Codex consultation is recommended before Write/Edit.
+PreToolUse hook: Check if planner consultation is recommended before Write/Edit.
 """
 
 import json
 import sys
 
+from _agent_profiles import provider_label, render_provider_example
 from _shared import load_stdin_json, print_hook_error, tool_input, tool_input_text
 
 MAX_PATH_LENGTH = 4096
@@ -41,6 +42,14 @@ SIMPLE_EDIT_PATHS = [
 CONTENT_REASON_TEMPLATE = "Content contains '{indicator}' -- Rust ownership/trait/async design pattern"
 LONG_SOURCE_REASON = "New Rust source file -- consider architecture review before writing"
 PATH_REASON_TEMPLATE = "File path contains '{indicator}' -- likely a Rust design/domain file"
+PLANNER_CAPABILITY = "planner"
+CONSULTATION_PREFIX = "[Design Consultation Reminder]"
+CONSULTATION_TEMPLATE = (
+    "{prefix} {reason}. "
+    "For Rust trait design, ownership patterns, and async architecture, "
+    "use the `{capability}` capability via {provider_label}. "
+    "**Recommended**: `{provider_example}`"
+)
 
 
 def validate_input(file_path: str, content: str) -> bool:
@@ -53,7 +62,7 @@ def validate_input(file_path: str, content: str) -> bool:
     return True
 
 
-def should_suggest_codex(file_path: str, content: str | None = None) -> tuple[bool, str]:
+def should_suggest_design_review(file_path: str, content: str | None = None) -> tuple[bool, str]:
     filepath_lower = file_path.lower()
 
     for pattern in SIMPLE_EDIT_PATHS:
@@ -75,6 +84,23 @@ def should_suggest_codex(file_path: str, content: str | None = None) -> tuple[bo
     return False, ""
 
 
+def should_suggest_codex(file_path: str, content: str | None = None) -> tuple[bool, str]:
+    return should_suggest_design_review(file_path, content)
+
+
+def build_consultation_message(reason: str) -> str:
+    return CONSULTATION_TEMPLATE.format(
+        prefix=CONSULTATION_PREFIX,
+        reason=reason,
+        capability=PLANNER_CAPABILITY,
+        provider_label=provider_label(PLANNER_CAPABILITY),
+        provider_example=render_provider_example(
+            PLANNER_CAPABILITY,
+            task="Review this Rust design: {description}",
+        ),
+    )
+
+
 def main() -> None:
     try:
         data = load_stdin_json()
@@ -85,19 +111,12 @@ def main() -> None:
         if not validate_input(file_path, content):
             sys.exit(0)
 
-        should_suggest, reason = should_suggest_codex(file_path, content)
+        should_suggest, reason = should_suggest_design_review(file_path, content)
         if should_suggest:
             output = {
                 "hookSpecificOutput": {
                     "hookEventName": "PreToolUse",
-                    "additionalContext": (
-                        f"[Codex Consultation Reminder] {reason}. "
-                        "For Rust trait design, ownership patterns, and async architecture, "
-                        "Codex provides high-quality recommendations. "
-                        "**Recommended**: "
-                        "`codex exec --model gpt-5.3-codex --sandbox read-only --full-auto "
-                        "'Review this Rust design: {description}' 2>/dev/null`"
-                    ),
+                    "additionalContext": build_consultation_message(reason),
                 }
             }
             print(json.dumps(output))

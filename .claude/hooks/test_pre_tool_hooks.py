@@ -1,6 +1,10 @@
+import os
+import tempfile
 import unittest
 
-from test_helpers import load_hook_module
+from unittest import mock
+
+from test_helpers import load_hook_module, write_agent_profiles
 
 
 shared = load_hook_module("_shared")
@@ -9,6 +13,12 @@ suggest_gemini_research = load_hook_module("suggest-gemini-research")
 
 
 class PreToolHooksTest(unittest.TestCase):
+    def with_profile(self, active_profile: str, mutator=None):
+        temp_dir = tempfile.TemporaryDirectory()
+        self.addCleanup(temp_dir.cleanup)
+        config_path = write_agent_profiles(temp_dir.name + "/agent-profiles.json", active_profile, mutator)
+        return mock.patch.dict(os.environ, {"CLAUDE_AGENT_PROFILES_PATH": str(config_path)})
+
     def test_check_codex_before_write_reads_structured_content(self) -> None:
         tool_input_data = {
             "file_path": "libs/domain/src/lib.rs",
@@ -16,7 +26,7 @@ class PreToolHooksTest(unittest.TestCase):
         }
 
         content = shared.tool_input_text(tool_input_data, "content", "new_string")
-        should_suggest, reason = check_codex_before_write.should_suggest_codex(
+        should_suggest, reason = check_codex_before_write.should_suggest_design_review(
             tool_input_data["file_path"], content
         )
 
@@ -27,7 +37,7 @@ class PreToolHooksTest(unittest.TestCase):
         )
 
     def test_check_codex_before_write_uses_path_reason_when_content_is_generic(self) -> None:
-        should_suggest, reason = check_codex_before_write.should_suggest_codex(
+        should_suggest, reason = check_codex_before_write.should_suggest_design_review(
             "libs/domain/src/lib.rs",
             "let x = 1;",
         )
@@ -45,8 +55,27 @@ class PreToolHooksTest(unittest.TestCase):
             suggest_gemini_research.RESEARCH_SUGGESTION_TEMPLATE.format(
                 prefix=suggest_gemini_research.RESEARCH_SUGGESTION_PREFIX,
                 query=query,
+                capability=suggest_gemini_research.RESEARCH_CAPABILITY,
+                provider_label="Gemini CLI",
+                provider_example='gemini -p "Research: latest rust crates" 2>/dev/null',
             ),
         )
+
+    def test_check_codex_before_write_message_uses_active_planner_provider(self) -> None:
+        with self.with_profile("claude-heavy"):
+            message = check_codex_before_write.build_consultation_message("reason")
+
+        self.assertIn("Claude Code", message)
+        self.assertIn("/track:plan <feature>", message)
+        self.assertNotIn("codex exec", message)
+
+    def test_suggest_gemini_research_switches_to_active_research_provider(self) -> None:
+        with self.with_profile("codex-heavy"):
+            message = suggest_gemini_research.build_research_suggestion("latest rust crates")
+
+        self.assertIn("Codex CLI", message)
+        self.assertIn("Research this Rust topic: latest rust crates", message)
+        self.assertNotIn('gemini -p "Research: latest rust crates"', message)
 
 
 if __name__ == "__main__":
