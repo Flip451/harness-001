@@ -13,8 +13,16 @@ Routing rules (Rust project):
 import json
 import re
 import sys
+from pathlib import Path
 
 from _shared import load_stdin_json, print_hook_error
+
+HOOKS_DIR = Path(__file__).resolve().parent
+PROJECT_ROOT = HOOKS_DIR.parent.parent
+if str(PROJECT_ROOT) not in sys.path:
+    sys.path.insert(0, str(PROJECT_ROOT))
+
+import scripts.external_guides as external_guides
 
 MULTIMODAL_EXTENSIONS = [
     ".pdf",
@@ -125,6 +133,15 @@ WORKFLOW_TEMPLATE = (
     '`cargo make takt-impl-review "<task>"` / '
     '`cargo make takt-tdd-cycle "<task>"`.'
 )
+EXTERNAL_GUIDES_PREFIX = "[External Guide Context]"
+EXTERNAL_GUIDES_COMMAND_TRIGGERS = [
+    "/track:plan",
+    "/track:implement",
+    "/track:full-cycle",
+    "cargo make takt-full-cycle",
+    "cargo make takt-spec-to-impl",
+    "cargo make takt-tdd-cycle",
+]
 
 
 def detect_multimodal_file(prompt: str) -> str | None:
@@ -190,6 +207,54 @@ def build_workflow_message(trigger: str) -> str:
     return WORKFLOW_TEMPLATE.format(prefix=WORKFLOW_PREFIX, trigger=trigger)
 
 
+def should_inject_external_guides(prompt: str) -> bool:
+    prompt_lower = prompt.lower()
+    return any(trigger in prompt_lower for trigger in EXTERNAL_GUIDES_COMMAND_TRIGGERS)
+
+
+def find_external_guide_matches(prompt: str) -> list[tuple[dict, str]]:
+    if not should_inject_external_guides(prompt):
+        return []
+    try:
+        return external_guides.find_relevant_guides(prompt)
+    except Exception:
+        return []
+
+
+def build_external_guides_message(matches: list[tuple[dict, str]]) -> str:
+    if not matches:
+        return ""
+
+    lines = [f"{EXTERNAL_GUIDES_PREFIX} Relevant guide summaries for this track workflow:"]
+    for guide, trigger in matches:
+        summary = " ".join(guide.get("summary", [])) or "Summary not recorded."
+        usage = " ".join(guide.get("project_usage", [])) or "Project usage not recorded."
+        lines.append(f"- {guide['id']} (trigger: {trigger}): {summary}")
+        lines.append(f"  project usage: {usage}")
+    lines.append("Read docs/external-guides.json first; open cached raw guide only when the summary is insufficient.")
+    return "\n".join(lines)
+
+
+def build_user_prompt_context(prompt: str) -> str | None:
+    agent, trigger, is_multimodal = detect_agent(prompt)
+    messages: list[str] = []
+
+    if is_multimodal:
+        messages.append(build_multimodal_message(trigger))
+    elif agent == "codex":
+        messages.append(build_codex_message(trigger))
+    elif agent == "gemini-research":
+        messages.append(build_gemini_research_message(trigger))
+    elif agent == "workflow":
+        messages.append(build_workflow_message(trigger))
+
+    guide_message = build_external_guides_message(find_external_guide_matches(prompt))
+    if guide_message:
+        messages.append(guide_message)
+
+    return "\n\n".join(messages) if messages else None
+
+
 def main() -> None:
     try:
         data = load_stdin_json()
@@ -198,40 +263,12 @@ def main() -> None:
         if len(prompt) < 10:
             sys.exit(0)
 
-        agent, trigger, is_multimodal = detect_agent(prompt)
-
-        if is_multimodal:
+        context = build_user_prompt_context(prompt)
+        if context:
             output = {
                 "hookSpecificOutput": {
                     "hookEventName": "UserPromptSubmit",
-                    "additionalContext": build_multimodal_message(trigger),
-                }
-            }
-            print(json.dumps(output))
-
-        elif agent == "codex":
-            output = {
-                "hookSpecificOutput": {
-                    "hookEventName": "UserPromptSubmit",
-                    "additionalContext": build_codex_message(trigger),
-                }
-            }
-            print(json.dumps(output))
-
-        elif agent == "gemini-research":
-            output = {
-                "hookSpecificOutput": {
-                    "hookEventName": "UserPromptSubmit",
-                    "additionalContext": build_gemini_research_message(trigger),
-                }
-            }
-            print(json.dumps(output))
-
-        elif agent == "workflow":
-            output = {
-                "hookSpecificOutput": {
-                    "hookEventName": "UserPromptSubmit",
-                    "additionalContext": build_workflow_message(trigger),
+                    "additionalContext": context,
                 }
             }
             print(json.dumps(output))

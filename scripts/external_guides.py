@@ -6,6 +6,7 @@ Manage external long-form guide metadata and local cache.
 from __future__ import annotations
 
 import json
+import re
 import sys
 import urllib.error
 import urllib.request
@@ -66,6 +67,27 @@ def validate_cache_path(cache_path: str) -> Path:
     resolved = (project_root() / candidate).resolve()
     resolved.relative_to(cache_root)
     return resolved
+
+
+def trigger_matches(prompt_lower: str, trigger: str) -> bool:
+    if re.search(r"[a-z0-9]", trigger):
+        pattern = rf"(?<![a-z0-9_]){re.escape(trigger.lower())}(?![a-z0-9_])"
+        return re.search(pattern, prompt_lower) is not None
+    return trigger.lower() in prompt_lower
+
+
+def find_relevant_guides(prompt: str, registry: dict | None = None, limit: int = 3) -> list[tuple[dict, str]]:
+    prompt_lower = prompt.lower()
+    active_registry = registry if registry is not None else load_registry()
+    matches: list[tuple[dict, str]] = []
+
+    for guide in active_registry.get("guides", []):
+        for trigger in guide.get("trigger_keywords", []):
+            if trigger_matches(prompt_lower, trigger):
+                matches.append((guide, trigger))
+                break
+
+    return matches[:limit]
 
 
 def add_guide(registry: dict, argv: list[str]) -> int:

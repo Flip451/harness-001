@@ -76,6 +76,25 @@ class ExternalGuidesTest(unittest.TestCase):
         self.assertEqual(code, 1)
         self.assertIn("Unknown guide ids: missing-guide", stderr.getvalue())
 
+    def test_find_relevant_guides_matches_ascii_word_boundaries(self) -> None:
+        matches = external_guides.find_relevant_guides(
+            "Please review the alpha migration plan before implementation",
+            self.registry,
+        )
+
+        self.assertEqual(len(matches), 1)
+        guide, trigger = matches[0]
+        self.assertEqual(guide["id"], "guide-a")
+        self.assertEqual(trigger, "alpha")
+
+    def test_find_relevant_guides_ignores_ascii_word_fragments(self) -> None:
+        matches = external_guides.find_relevant_guides(
+            "alphabet soup should not trigger the guide",
+            self.registry,
+        )
+
+        self.assertEqual(matches, [])
+
     def test_main_dispatches_help(self) -> None:
         stdout = io.StringIO()
         with mock.patch.object(external_guides, "load_registry", return_value=self.registry):

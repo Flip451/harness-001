@@ -11,6 +11,7 @@ Arguments:
 Execution:
 - Run:
   `cargo make takt-full-cycle "$ARGUMENTS"`
+- If `$ARGUMENTS` matches `docs/external-guides.json` `trigger_keywords`, rely on the injected guide summaries before opening cached raw documents.
 
 Behavior:
 - This is equivalent to terminal `cargo make takt-full-cycle "<task>"`.

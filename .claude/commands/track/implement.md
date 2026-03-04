@@ -12,6 +12,7 @@ Execution:
 - Identify the target task(s) from the approved plan. If `$ARGUMENTS` is provided, map it to the relevant plan scope.
 - Mark the selected plan item(s) as in progress (`[ ]` -> `[~]`) before starting implementation.
 - Run Agent Teams based parallel implementation for the current approved plan.
+- Use any auto-injected external guide summaries from `docs/external-guides.json` before opening cached raw guide documents.
 - If `$ARGUMENTS` is provided, treat it as implementation scope.
 - Before reporting completion, require `cargo make ci` equivalent validation.
 - Mark completed plan item(s) as done (`[~]` -> `[x]`). If work remains blocked, keep them in `[~]` and report why.

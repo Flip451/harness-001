@@ -98,6 +98,56 @@ class AgentRouterTest(unittest.TestCase):
             ),
         )
 
+    def test_external_guide_message_is_empty_without_matches(self) -> None:
+        self.assertEqual(agent_router.build_external_guides_message([]), "")
+
+    def test_external_guide_message_renders_summary_and_usage(self) -> None:
+        message = agent_router.build_external_guides_message(
+            [
+                (
+                    {
+                        "id": "pg-guide",
+                        "summary": ["Use for schema review."],
+                        "project_usage": ["Check before changing SQL conventions."],
+                    },
+                    "postgres",
+                )
+            ]
+        )
+
+        self.assertIn(agent_router.EXTERNAL_GUIDES_PREFIX, message)
+        self.assertIn("pg-guide", message)
+        self.assertIn("schema review", message)
+        self.assertIn("SQL conventions", message)
+
+    def test_build_user_prompt_context_combines_workflow_hint_and_external_guides(self) -> None:
+        with unittest.mock.patch.object(
+            agent_router,
+            "find_external_guide_matches",
+            return_value=[
+                (
+                    {
+                        "id": "pg-guide",
+                        "summary": ["Use for schema review."],
+                        "project_usage": ["Check before changing SQL conventions."],
+                    },
+                    "postgres",
+                )
+            ],
+        ):
+            context = agent_router.build_user_prompt_context("/track:plan postgres migration")
+
+        self.assertIsNotNone(context)
+        self.assertIn(agent_router.WORKFLOW_PREFIX, context)
+        self.assertIn(agent_router.EXTERNAL_GUIDES_PREFIX, context)
+
+    def test_find_external_guide_matches_only_runs_for_track_execution_prompts(self) -> None:
+        with unittest.mock.patch.object(agent_router.external_guides, "find_relevant_guides") as find_guides:
+            matches = agent_router.find_external_guide_matches("Please review postgres guidance")
+
+        self.assertEqual(matches, [])
+        find_guides.assert_not_called()
+
     def test_workflow_trigger_does_not_match_specific_word_fragment(self) -> None:
         agent, trigger, is_multimodal = agent_router.detect_agent(
             "Please make this specific review tighter"
