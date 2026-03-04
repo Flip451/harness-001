@@ -26,6 +26,25 @@ class PolicyHooksTest(unittest.TestCase):
         self.assertTrue(should_block)
         self.assertEqual(message, block_direct_git_ops.GIT_COMMIT_MESSAGE)
 
+    def test_block_direct_git_ops_rejects_find_exec_git_commit(self) -> None:
+        should_block, message = block_direct_git_ops.check_command("find . -exec git commit -m test \\;")
+        self.assertTrue(should_block)
+        self.assertEqual(message, block_direct_git_ops.GIT_COMMIT_MESSAGE)
+
+    def test_block_direct_git_ops_rejects_python_os_system_git_commit(self) -> None:
+        should_block, message = block_direct_git_ops.check_command(
+            'python3 -c "import os; os.system(\'git commit -m test\')"'
+        )
+        self.assertTrue(should_block)
+        self.assertEqual(message, block_direct_git_ops.GIT_COMMIT_MESSAGE)
+
+    def test_block_direct_git_ops_rejects_python_subprocess_git_add(self) -> None:
+        should_block, message = block_direct_git_ops.check_command(
+            'python3 -c "import subprocess; subprocess.run([\'git\', \'add\', \'src/lib.rs\'])"'
+        )
+        self.assertTrue(should_block)
+        self.assertEqual(message, block_direct_git_ops.GIT_ADD_MESSAGE)
+
     def test_block_direct_git_ops_does_not_block_echoed_git_text(self) -> None:
         should_block, message = block_direct_git_ops.check_command('bash -lc "echo git add src/lib.rs"')
         self.assertFalse(should_block)

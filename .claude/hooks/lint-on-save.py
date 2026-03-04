@@ -27,6 +27,21 @@ def get_file_path(data: dict) -> str | None:
     return file_path if isinstance(file_path, str) else None
 
 
+def resolve_project_path(file_path: str, current_project_dir: str) -> Path:
+    path = Path(file_path)
+    if not path.is_absolute():
+        path = Path(current_project_dir) / path
+    return path.resolve()
+
+
+def is_path_in_project(file_path: str, current_project_dir: str) -> bool:
+    try:
+        resolve_project_path(file_path, current_project_dir).relative_to(Path(current_project_dir).resolve())
+        return True
+    except ValueError:
+        return False
+
+
 def is_rust_file(path: str) -> bool:
     return path.endswith(".rs")
 
@@ -115,12 +130,15 @@ def main() -> None:
             sys.exit(0)
 
         current_project_dir = project_dir()
+        if not is_path_in_project(file_path, current_project_dir):
+            sys.exit(0)
         if not is_daemon_running(current_project_dir):
             sys.exit(0)
 
-        crate_dir = find_cargo_manifest(file_path) or current_project_dir
-        rel_path = os.path.relpath(file_path, current_project_dir) if file_path.startswith(current_project_dir) else file_path
-        container_file_path = host_to_container_path(file_path, current_project_dir)
+        resolved_file_path = str(resolve_project_path(file_path, current_project_dir))
+        crate_dir = find_cargo_manifest(resolved_file_path) or current_project_dir
+        rel_path = os.path.relpath(resolved_file_path, current_project_dir)
+        container_file_path = host_to_container_path(resolved_file_path, current_project_dir)
         issues: list[str] = []
 
         ret, stdout, stderr = run_in_daemon(

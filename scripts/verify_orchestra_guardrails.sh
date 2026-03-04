@@ -41,11 +41,15 @@ require_line "$SETTINGS" 'Bash(codex:*)' 'codex permission'
 require_line "$SETTINGS" 'Bash(gemini:*)' 'gemini permission'
 require_line "$SETTINGS" 'Bash(takt:*)' 'takt permission'
 require_line "$SETTINGS" '"CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS": "1"' 'agent teams enabled'
+require_line "$SETTINGS" 'Bash(python3 scripts/architecture_rules.py:*)' 'architecture rules python permission'
+require_line "$SETTINGS" 'Bash(python3 scripts/convention_docs.py:*)' 'convention docs python permission'
+require_line "$SETTINGS" 'Bash(python3 scripts/external_guides.py:*)' 'external guides python permission'
+require_line "$SETTINGS" 'Bash(python3 -m unittest:*)' 'python unittest permission'
 
 # Verify that git add and git commit are NOT in the allow list.
 # Both are routed through cargo make add / cargo make commit (enforced by the hook).
 # Bash(git:*) would silently allow all git subcommands; granular read-only entries are used instead.
-for forbidden in '"Bash(git:*)"' '"Bash(git add:*)"' '"Bash(git commit:*)"'; do
+for forbidden in '"Bash(git:*)"' '"Bash(git add:*)"' '"Bash(git commit:*)"' '"Bash(xargs:*)"' '"Bash(python3:*)"'; do
   if rg -qF "$forbidden" "$SETTINGS"; then
     echo "[ERROR] $SETTINGS contains $forbidden — direct git staging/commit would be silently allowed"
     FAILED=1

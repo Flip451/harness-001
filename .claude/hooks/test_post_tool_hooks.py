@@ -189,6 +189,10 @@ class PostToolHooksTest(unittest.TestCase):
         file_path = lint_on_save.get_file_path({"tool_input": {"file_path": "/tmp/main.rs"}})
         self.assertEqual(file_path, "/tmp/main.rs")
 
+    def test_lint_on_save_detects_paths_inside_project_root(self) -> None:
+        self.assertTrue(lint_on_save.is_path_in_project("/repo/libs/domain/src/lib.rs", "/repo"))
+        self.assertFalse(lint_on_save.is_path_in_project("/tmp/outside.rs", "/repo"))
+
     def test_lint_on_save_ignores_non_edit_write_tools(self) -> None:
         data = {"tool_name": "Bash", "tool_input": {"file_path": "/repo/libs/domain/src/lib.rs"}}
 
@@ -224,6 +228,20 @@ class PostToolHooksTest(unittest.TestCase):
         self.assertEqual(exc.exception.code, 0)
         self.assertIn('"hookEventName": "PostToolUse"', output)
         self.assertIn("[lint-on-save] Issues in libs/domain/src/lib.rs", output)
+
+    def test_lint_on_save_skips_files_outside_project_root(self) -> None:
+        data = {"tool_name": "Edit", "tool_input": {"file_path": "/tmp/outside.rs"}}
+
+        with mock.patch.dict(lint_on_save.os.environ, {}, clear=True):
+            with mock.patch.object(lint_on_save, "load_stdin_json", return_value=data):
+                with mock.patch.object(lint_on_save, "project_dir", return_value="/repo"):
+                    with mock.patch.object(lint_on_save, "is_daemon_running", return_value=True):
+                        with mock.patch.object(lint_on_save, "run_in_daemon") as run_in_daemon:
+                            with self.assertRaises(SystemExit) as exc:
+                                lint_on_save.main()
+
+        self.assertEqual(exc.exception.code, 0)
+        run_in_daemon.assert_not_called()
 
 
 if __name__ == "__main__":

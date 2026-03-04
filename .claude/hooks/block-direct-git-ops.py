@@ -22,12 +22,42 @@ GIT_ADD_MESSAGE = (
 )
 SHELL_COMMAND_FLAGS = {"-c", "-lc"}
 KNOWN_SHELLS = {"bash", "sh", "zsh", "dash", "ksh"}
+KNOWN_PYTHONS = {"python", "python3"}
+GIT_COMMAND_LAUNCHERS = {"-exec", "-execdir", "xargs"}
+PYTHON_GIT_COMMAND_PATTERNS = (
+    re.compile(r"\bgit\s+(add|commit)\b", re.IGNORECASE),
+    re.compile(r"['\"]git['\"]\s*,\s*['\"](add|commit)['\"]", re.IGNORECASE),
+)
+
+
+def _tokenize(command: str) -> list[str]:
+    try:
+        return shlex.split(command, posix=True)
+    except ValueError:
+        return []
+
+
+def _skip_env_prefix(tokens: list[str], start: int = 0) -> int:
+    index = start
+    while index < len(tokens) and re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*=\S+", tokens[index]):
+        index += 1
+
+    if index < len(tokens) and tokens[index] == "env":
+        index += 1
+        while index < len(tokens) and re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*=\S+", tokens[index]):
+            index += 1
+
+    return index
+
+
+def _is_python_binary(token: str) -> bool:
+    basename = os.path.basename(token).lower()
+    return basename in KNOWN_PYTHONS or basename.startswith("python")
 
 
 def _nested_shell_commands(command: str) -> list[str]:
-    try:
-        tokens = shlex.split(command, posix=True)
-    except ValueError:
+    tokens = _tokenize(command)
+    if not tokens:
         return []
 
     nested: list[str] = []
@@ -43,24 +73,45 @@ def _nested_shell_commands(command: str) -> list[str]:
     return nested
 
 
-def _git_subcommand(command: str) -> str | None:
-    try:
-        tokens = shlex.split(command, posix=True)
-    except ValueError:
-        return None
-
+def _nested_python_commands(command: str) -> list[str]:
+    tokens = _tokenize(command)
     if not tokens:
-        return None
+        return []
 
-    index = 0
-    while index < len(tokens) and re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*=\S+", tokens[index]):
-        index += 1
+    nested: list[str] = []
+    for index, token in enumerate(tokens[:-1]):
+        if not _is_python_binary(token):
+            continue
 
-    if index < len(tokens) and tokens[index] == "env":
-        index += 1
-        while index < len(tokens) and re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*=\S+", tokens[index]):
-            index += 1
+        flag_index = index + 1
+        while flag_index < len(tokens):
+            flag = tokens[flag_index]
+            if flag == "-c":
+                if flag_index + 1 < len(tokens):
+                    nested.extend(_python_git_commands(tokens[flag_index + 1]))
+                break
+            if flag == "--":
+                break
+            if flag == "-m":
+                break
+            if flag.startswith("-"):
+                flag_index += 1
+                continue
+            break
 
+    return nested
+
+
+def _python_git_commands(code: str) -> list[str]:
+    nested: list[str] = []
+    for pattern in PYTHON_GIT_COMMAND_PATTERNS:
+        for match in pattern.finditer(code):
+            nested.append(f"git {match.group(1).lower()}")
+    return nested
+
+
+def _git_subcommand_from_tokens(tokens: list[str], start: int) -> str | None:
+    index = start
     if index >= len(tokens) or os.path.basename(tokens[index]).lower() != "git":
         return None
 
@@ -83,11 +134,35 @@ def _git_subcommand(command: str) -> str | None:
     return None
 
 
+def _git_subcommand(command: str) -> str | None:
+    tokens = _tokenize(command)
+    if not tokens:
+        return None
+
+    direct_index = _skip_env_prefix(tokens)
+    if direct_index < len(tokens) and os.path.basename(tokens[direct_index]).lower() == "git":
+        return _git_subcommand_from_tokens(tokens, direct_index)
+
+    for index, token in enumerate(tokens):
+        if os.path.basename(token).lower() != "git" or index == 0:
+            continue
+        if tokens[index - 1] not in GIT_COMMAND_LAUNCHERS:
+            continue
+        return _git_subcommand_from_tokens(tokens, index)
+
+    return None
+
+
 def check_command(command: str) -> tuple[bool, str]:
     if not command:
         return False, ""
 
     for nested_command in _nested_shell_commands(command):
+        should_block, message = check_command(nested_command)
+        if should_block:
+            return True, message
+
+    for nested_command in _nested_python_commands(command):
         should_block, message = check_command(nested_command)
         if should_block:
             return True, message

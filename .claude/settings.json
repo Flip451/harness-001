@@ -165,11 +165,13 @@
       "Bash(jq:*)",
       "Bash(sed:*)",
       "Bash(awk:*)",
-      "Bash(xargs:*)",
       "Bash(tree:*)",
       "Bash(which:*)",
       "Bash(env:*)",
-      "Bash(python3:*)",
+      "Bash(python3 scripts/architecture_rules.py:*)",
+      "Bash(python3 scripts/convention_docs.py:*)",
+      "Bash(python3 scripts/external_guides.py:*)",
+      "Bash(python3 -m unittest:*)",
       "Bash(true)"
     ],
     "deny": [
