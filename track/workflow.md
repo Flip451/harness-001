@@ -152,6 +152,7 @@ cargo make takt-run
 ```
 
 `cargo make takt-*` は active profile を使って runtime persona と host/provider を自動適用する。
+profile-aware な `takt` 実行の正式導線は wrapper のみとする。
 
 Queue 運用の最短手順:
 

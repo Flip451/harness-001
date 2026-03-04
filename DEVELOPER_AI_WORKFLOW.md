@@ -214,7 +214,7 @@ cargo make takt-render-personas        # active profile から runtime persona �
 ```
 
 `cargo make takt-*` は active profile を使って runtime persona と host/provider を自動適用する。
-`takt prompt` を直接使う場合だけ、先に `cargo make takt-render-personas` を実行する。
+profile-aware な `takt` 実行の正式導線は wrapper のみとし、direct `takt` は補助用途に限る。
 
 Queue 運用の最短手順:
 

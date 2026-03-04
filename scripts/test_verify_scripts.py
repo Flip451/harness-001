@@ -643,6 +643,27 @@ class VerifyScriptsTest(unittest.TestCase):
         self.assertIn("- `verify-tech-stack`", quality_checker)
         self.assertIn("spec.md, plan.md, and verification.md", quality_checker)
 
+    def test_takt_wrappers_use_system_python_and_wrapper_only_guidance(self) -> None:
+        makefile = (PROJECT_ROOT / "Makefile.toml").read_text(encoding="utf-8")
+        for task_name in (
+            "takt-add",
+            "takt-run",
+            "takt-render-personas",
+            "takt-full-cycle",
+            "takt-spec-to-impl",
+            "takt-impl-review",
+            "takt-tdd-cycle",
+        ):
+            self.assertIn(f"[tasks.{task_name}]", makefile)
+        self.assertIn('command = "/usr/bin/python3"', makefile)
+        self.assertNotIn('command = "python3"\nargs = ["scripts/takt_profile.py"', makefile)
+
+        for rel_path in ("LOCAL_DEVELOPMENT.md", "DEVELOPER_AI_WORKFLOW.md", "track/workflow.md"):
+            content = (PROJECT_ROOT / rel_path).read_text(encoding="utf-8")
+            self.assertIn("profile-aware", content)
+            self.assertIn("wrapper", content)
+            self.assertNotIn("`takt prompt` を直接使う場合だけ", content)
+
 
 if __name__ == "__main__":
     unittest.main()

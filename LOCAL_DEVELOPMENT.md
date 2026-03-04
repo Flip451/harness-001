@@ -5,6 +5,7 @@
 ## Host Requirements
 
 - `python3` is required on the host machine.
+- `cargo make` の Python wrapper は system Python (`/usr/bin/python3`) を使う。
 - Claude hooks in `.claude/hooks/` run via `python3`.
 - `cargo make guides-*` also uses `python3 scripts/external_guides.py`.
 
@@ -83,7 +84,7 @@ cargo make tools-down
 
 外部長文ガイドの運用ルールは `docs/EXTERNAL_GUIDES.md` を参照する。
 takt wrapper (`cargo make takt-*`) は active profile を使って runtime persona と host/provider を自動適用する。
-`takt prompt` を直接使う場合だけ、先に `cargo make takt-render-personas` を実行する。
+profile-aware な `takt` 実行の正式導線は wrapper のみとし、direct `takt` は補助用途に限る。
 
 Queue 運用の最短手順:
 
