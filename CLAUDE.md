@@ -10,9 +10,15 @@ Claude Code is the orchestrator.
 - User-facing interface: `/track:*`
 - Context management: `track/`
 - Execution workflows: `takt`
-- Design / hard Rust work: Codex CLI
-- Large-context analysis / research / multimodal: Gemini CLI
+- Capability routing: `.claude/agent-profiles.json`
+- Default specialist profile:
+  - `planner` / `reviewer` / `debugger`: Codex CLI
+  - `researcher` / `multimodal_reader`: Gemini CLI
+  - `implementer`: Claude Code
 - Parallel execution: Agent Teams
+
+Host orchestration stays in Claude Code.
+Specialist capabilities may switch as models evolve, but the public `/track:*` interface should remain stable.
 
 用語:
 
@@ -47,6 +53,7 @@ Operational split:
 - `docs/external-guides.json`: registry for long-form external guides cached outside git
 - `docs/EXTERNAL_GUIDES.md`: operating policy for external long-form guides
 - `docs/architecture-rules.json`: machine-readable layer dependency source of truth for `deny.toml` and `scripts/check_layers.sh`
+- `.claude/agent-profiles.json`: capability-to-provider mapping source of truth
 
 ## 3. Canonical User Interface
 
@@ -76,28 +83,28 @@ Note: For workspace architecture migration (crate map, dependency direction, enf
 use `/architecture-customizer` — a separate, dedicated entry point outside the `/track:*` namespace.
 
 For adding project-specific convention docs under `project-docs/conventions/`,
-use `/conventions:add <name>` — a separate helper command outside the `/track:*` namespace.
+use `/conventions:add <name>` — a separate formal entry point outside the `/track:*` namespace for project-specific implementation rules.
 
 ## 4. Delegation Rules
 
-Use the minimum capable tool.
+Use the minimum capable capability first, then resolve it via `.claude/agent-profiles.json`.
 
-- Claude Code:
+- Claude Code (`orchestrator` host):
   - normal edits
   - workflow control
   - file synchronization
   - user interaction
-- Codex CLI:
-  - architecture design
-  - difficult Rust implementation
-  - ownership / lifetime issues
-  - compile-error diagnosis
-  - code review
-- Gemini CLI:
-  - crate research
-  - codebase-wide analysis
-  - multimodal input
-  - external research
+- specialist capabilities:
+  - `planner`: architecture design, trait/module planning, trade-off evaluation
+  - `researcher`: crate research, codebase-wide analysis, external research
+  - `implementer`: difficult Rust implementation, refactoring, performance-oriented edits
+  - `reviewer`: code review, correctness analysis, idiomatic Rust checks
+  - `debugger`: compile-error diagnosis, failing test analysis
+  - `multimodal_reader`: PDF / image / audio / video understanding
+- provider resolution:
+  - default profile maps `planner` / `reviewer` / `debugger` to Codex CLI
+  - default profile maps `researcher` / `multimodal_reader` to Gemini CLI
+  - default profile maps `implementer` to Claude Code
 - Agent Teams:
   - `/track:implement`
   - `/track:review`
@@ -106,10 +113,11 @@ Use the minimum capable tool.
 
 If unsure:
 
-1. Research or multimodal need → Gemini
-2. Design or hard Rust reasoning → Codex
-3. Deterministic workflow execution → takt
-4. Everything else → Claude Code directly
+1. Workflow control or user interaction → Claude Code
+2. Research or multimodal need → `researcher` / `multimodal_reader`
+3. Design, review, or debugging need → `planner` / `reviewer` / `debugger`
+4. Deterministic workflow execution → takt
+5. Implementation work → `implementer`
 
 ## 5. Workflow Reference
 
@@ -204,6 +212,7 @@ Operational details live in:
 
 - `.claude/docs/WORKFLOW.md`
 - `.claude/docs/DESIGN.md`
+- `.claude/agent-profiles.json`
 - `.claude/rules/02-codex-delegation.md`
 - `.claude/rules/03-gemini-delegation.md`
 - `.claude/rules/07-dev-environment.md`

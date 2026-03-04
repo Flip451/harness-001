@@ -49,7 +49,8 @@ cargo make ci
 
 ## Project Bootstrap (Version Research)
 
-プロジェクト開始時に Gemini CLI で最新版を調査する：
+プロジェクト開始時に active `researcher` capability で最新版を調査する。
+既定 profile では Gemini CLI を使う：
 
 ```bash
 gemini -p "Research latest stable versions as of today:

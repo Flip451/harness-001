@@ -9,12 +9,12 @@
 
 ```
 1. 初期化 (track workflow)
-   └── /track:setup                         # 初回のみ（初期状態を整え、主要ドキュメントを読み込む）
+   └── /track:setup                         # 初回のみ（初期状態を整え、主要ドキュメントを確認・整備する）
 
 2. 計画フェーズ (Claude Code Orchestra)
    └── /track:plan <feature>                # tech-stack / version baseline / plan の確定
-       ├── Phase 1: Gemini でバージョン基準調査（Rust/toolchain/主要crate）
-       ├── Phase 1.5: Gemini でコードベース分析 + spec.md 読み込み
+       ├── Phase 1: active `researcher` capability でバージョン基準調査（既定 profile では Gemini）
+       ├── Phase 1.5: active `researcher` capability でコードベース分析 + spec.md 読み込み
        ├── Phase 2: track/tech-stack.md の `TODO:` をユーザー対話で解消
        ├── Phase 2.5: Agent Teams（Researcher ↔ Architect）
        └── Phase 3: 計画作成 → ユーザー承認 → plan.md 更新
@@ -146,7 +146,7 @@ cargo make test-doc            # doctest（docコメントの例示コード確�
 ## Track コマンド
 
 ```bash
-/track:setup                  # プロジェクト初期化（初期状態を整え、主要ドキュメントを読み込む）
+/track:setup                  # プロジェクト初期化（初期状態を整え、主要ドキュメントを確認・整備する）
 /track:new <name>             # 新トラック開始 → spec の器を作成
 /track:plan <feature>         # 調査・設計・plan 作成
 /track:full-cycle <task>      # 自律実装フルサイクル
@@ -163,12 +163,14 @@ cargo make test-doc            # doctest（docコメントの例示コード確�
 
 ## Context Management
 
+Specialist capability の provider は `.claude/agent-profiles.json` を正本とする。既定 profile では `planner` / `reviewer` / `debugger` が Codex、`researcher` / `multimodal_reader` が Gemini。
+
 | コンテキスト量 | 推奨方法 |
 |--------------|----------|
 | 短い質問 | 直接呼び出し |
-| 設計レビュー | Codex サブエージェント |
-| クレート調査 | Gemini サブエージェント |
-| コードベース全体分析 | Gemini 直接（1M context） |
+| 設計レビュー | active `reviewer` capability（既定 profile では Codex） |
+| クレート調査 | active `researcher` capability（既定 profile では Gemini） |
+| コードベース全体分析 | active `researcher` capability（既定 profile では Gemini 1M context） |
 | 並列実装/レビュー | Agent Teams |
 
 ## plan.md タスク状態

@@ -2,8 +2,8 @@
 name: track-plan
 description: |
   Start a new Rust feature with multi-agent collaboration.
-  Phase 1: Codebase understanding (Gemini 1M context).
-  Phase 2: Parallel research & design (Agent Teams: Researcher + Architect).
+  Phase 1: Codebase understanding via the active researcher capability.
+  Phase 2: Parallel research & design (Agent Teams: researcher + planner).
   Phase 3: Plan synthesis, user approval, and track update.
 metadata:
   short-description: Rust feature kickoff with Agent Teams (Plan phase)
@@ -11,7 +11,10 @@ metadata:
 
 # `/track:plan` Backing Skill
 
-**Gemini の 1M コンテキストと Agent Teams を活用したRust機能計画スキル。**
+**specialist capability と Agent Teams を活用した Rust 機能計画スキル。**
+
+実際にどの provider を使うかは `.claude/agent-profiles.json` を正本とする。
+以下の CLI 例は既定 profile を前提にしており、`researcher` / `multimodal_reader` = Gemini、`planner` = Codex を想定している。
 
 ## Overview
 
@@ -35,9 +38,9 @@ track/items/<id>/spec.md が存在する場合：
 
 ---
 
-## Phase 1: UNDERSTAND（Gemini + Claude Lead）
+## Phase 1: UNDERSTAND（researcher capability + Claude Lead）
 
-### Step 1: Version Baseline Research with Gemini (必須)
+### Step 1: Version Baseline Research with active `researcher` capability (必須)
 
 プロジェクト開始時に最新版を調査し、基準を確定する：
 
@@ -55,7 +58,7 @@ Include source links." 2>/dev/null
 - `Dockerfile` (`RUST_VERSION`, ツールバージョンARG)
 - `track/tech-stack.md` の MSRV 例と変更履歴
 
-### Step 2: Analyze Rust Codebase with Gemini
+### Step 2: Analyze Rust Codebase with active `researcher` capability
 
 ```
 Task tool:
@@ -118,14 +121,14 @@ Claude Code Agent Teams を使って並列実行する：
 ```
 Spawn two teammates:
 
-Teammate 1 — Researcher (Gemini CLI でクレートと設計パターンを調査):
+Teammate 1 — Researcher capability（既定 profile では Gemini CLI でクレートと設計パターンを調査）:
   - Research required crates (latest version, idiomatic usage, async support)
   - Find Rust-specific patterns for the feature
   - Check for similar implementations in the Rust ecosystem
   - Command: gemini -p "Research Rust crates needed for: {feature}" 2>/dev/null
   - Save to .claude/docs/research/{feature}-crates.md
 
-Teammate 2 — Architect (Codex CLI で Rust アーキテクチャを設計):
+Teammate 2 — Planner / Architect capability（既定 profile では Codex CLI で Rust アーキテクチャを設計）:
   - Design trait definitions (ports) and their implementations (adapters)
   - Plan ownership/lifetime structure
   - Design error types hierarchy
@@ -172,13 +175,13 @@ Rust TDD を前提としたタスク順序：
 ```markdown
 ## プロジェクト計画: {feature}
 
-### コードベース分析（Gemini 1M context）
+### コードベース分析（researcher capability; 既定 profile では Gemini 1M context）
 {Key findings}
 
 ### クレート調査（Researcher）
 {Crate recommendations, versions, notes}
 
-### Rust アーキテクチャ設計（Architect / Codex）
+### Rust アーキテクチャ設計（planner capability; 既定 profile では Codex）
 {Trait definitions, module structure}
 
 ### タスクリスト（TDDサイクル）

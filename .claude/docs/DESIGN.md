@@ -2,8 +2,8 @@
 
 > **TEMPLATE STUB** — Fill in the `{...}` placeholders during the first `/track:plan` run.
 > This document tracks architecture decisions made during development.
-> Updated by `/track:plan` workflow and Codex consultations.
-> All entries in English for Codex/Gemini compatibility.
+> Updated by `/track:plan` workflow and specialist capability consultations.
+> All entries in English for cross-provider compatibility.
 
 ## Overview
 
@@ -40,11 +40,13 @@ Example (Hexagonal Architecture):
 
 ## Agent Roles
 
-| Agent | Role |
+| Agent / Capability | Role |
 |-------|------|
 | Claude Code (main) | 全体統括、ユーザー対話 |
-| Codex CLI | Rust 設計・複雑なコード・デバッグ |
-| Gemini CLI | クレート調査・コードベース分析 |
+| `planner` / `reviewer` / `debugger` | Rust 設計・レビュー・デバッグ |
+| `researcher` / `multimodal_reader` | クレート調査・コードベース分析・外部資料読取 |
+
+補足: どの provider が各 capability を担当するかは `.claude/agent-profiles.json` を参照する。
 
 ## Key Design Decisions
 

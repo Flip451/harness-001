@@ -1,15 +1,17 @@
 ---
 name: gemini-system
 description: |
-  Use Gemini CLI for Rust codebase analysis, crate research, and multimodal file reading.
-  Gemini has 1M context window and Google Search grounding.
+  Use Gemini CLI when the active profile assigns researcher/multimodal_reader
+  capabilities to Gemini. Gemini has 1M context window and Google Search grounding.
 metadata:
   short-description: Use Gemini for Rust research & codebase analysis
 ---
 
 # /gemini-system — Gemini CLI Research Skill
 
-**Gemini CLI を使った Rust クレート調査・コードベース分析・マルチモーダル読取スキル。**
+**Gemini CLI を specialist provider として使うためのリサーチスキル。**
+
+最初に `.claude/agent-profiles.json` を確認し、対象 capability が Gemini に割り当てられている時だけこのスキルを使う。
 
 ## When to Use
 
@@ -18,6 +20,7 @@ metadata:
 - Multimodal file reading (PDF, video, audio, image)
 - Large-scale dependency analysis
 - Rust ecosystem surveys
+- `researcher` / `multimodal_reader` capability が Gemini に割り当てられている時
 
 ## Usage Patterns
 

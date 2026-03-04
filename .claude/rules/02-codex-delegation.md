@@ -1,24 +1,26 @@
-# Codex Delegation Rule
+# Codex Provider Guidance
 
-**Codex CLI は計画・設計と難しい Rust コード実装を担当する。**
+**Codex CLI は、active profile が `planner` / `reviewer` / `debugger` / `implementer` を Codex に割り当てた時の specialist provider として使う。**
 
-## Codex の2つの役割
+## 既定 profile での主担当 capability
 
-### 1. 計画・設計（Plan & Design）
+### 1. `planner` / `reviewer`
 
 - アーキテクチャ設計、モジュール構成
 - 実装計画の策定（ステップ分解、依存関係整理）
 - トレードオフ評価、技術選定
 - コードレビュー（品質・正確性分析）
 
-### 2. 難しいコード実装（Complex Implementation）
+### 2. `debugger` / `implementer`
 
 - Rust の所有権・ライフタイム設計
 - 複雑なトレイト境界・ジェネリクス
 - 非同期コードのデータ競合解析
 - 根本原因が不明なコンパイルエラーの診断
 
-## When to Consult Codex
+補足: どの capability が実際に Codex を使うかは `.claude/agent-profiles.json` を正本とする。
+
+## When Codex Is A Good Fit
 
 | 状況 | 例 |
 |------|------|
@@ -29,23 +31,23 @@
 | **比較検討** | 「Arc vs Rc どちらがいい？」「async-trait vs RPITIT?」 |
 | **コードレビュー** | 「このRustコードをレビューして」 |
 
-## How to Consult
+## How to Consult When Assigned
 
-### Read-only（設計・相談）
+### `planner` / `reviewer` 向け Read-only 例
 
 ```bash
 codex exec --model gpt-5.3-codex --sandbox read-only --full-auto \
   "Review this Rust trait design: {description}" 2>/dev/null
 ```
 
-### With file access（実装）
+### `implementer` 向け With file access 例
 
 ```bash
 codex exec --model gpt-5.3-codex --sandbox workspace-write --full-auto \
   "Implement this Rust feature: {description}" 2>/dev/null
 ```
 
-### Rust Compiler Error 診断
+### `debugger` 向け Rust Compiler Error 診断例
 
 ```bash
 codex exec --model gpt-5.3-codex --sandbox read-only --full-auto "

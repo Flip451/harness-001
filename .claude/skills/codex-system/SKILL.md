@@ -1,16 +1,18 @@
 ---
 name: codex-system
 description: |
-  Consult Codex CLI for Rust architecture design, planning, and complex implementation.
-  Use for: trait design, ownership/lifetime analysis, compiler error diagnosis,
-  implementation planning, and code review.
+  Consult Codex CLI when the active profile assigns planner/reviewer/debugger/implementer
+  capabilities to Codex. Use for: trait design, ownership/lifetime analysis,
+  compiler error diagnosis, implementation planning, and code review.
 metadata:
   short-description: Consult Codex for Rust design & complex tasks
 ---
 
 # /codex-system — Codex CLI Consultation Skill
 
-**Codex CLI を使った Rust 設計・計画・デバッグのスキル。**
+**Codex CLI を specialist provider として使うためのスキル。**
+
+最初に `.claude/agent-profiles.json` を確認し、対象 capability が Codex に割り当てられている時だけこのスキルを使う。
 
 ## When to Use
 
@@ -19,6 +21,7 @@ metadata:
 - Compiler error diagnosis (E-codes)
 - Implementation planning (TDD-friendly)
 - Complex Rust code review
+- `planner` / `reviewer` / `debugger` / `implementer` capability が Codex に割り当てられている時
 
 ## Usage Patterns
 

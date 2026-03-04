@@ -14,9 +14,11 @@
 - 必須: Docker + docker compose
 - 必須: `python3`
 - 必須: Claude Code が利用可能
-- 必須: Codex CLI が利用可能
-- 必須: Gemini CLI が利用可能
+- 既定 profile（`default`）を使う場合は Codex CLI が必須
+- 既定 profile（`default`）を使う場合は Gemini CLI が必須
 - 任意: `takt`（`/track:full-cycle` を使う場合のみ必要）
+
+補足: specialist capability の割り当ては `.claude/agent-profiles.json` で切り替えられる。既定 profile では `planner` / `reviewer` / `debugger` を Codex、`researcher` / `multimodal_reader` を Gemini、`implementer` を Claude Code が担当する。
 
 ### 0.2 最初にやること（初回のみ）
 
@@ -56,7 +58,7 @@ flowchart TD
 
 | コマンド | 役割 | いつ使うか |
 | ------- | ---- | --------- |
-| `/track:setup` | 初期状態を整えて主要ドキュメントを読み込む | テンプレート利用開始時 |
+| `/track:setup` | 初期状態を整えて主要ドキュメントを確認・整備する | テンプレート利用開始時 |
 | `/track:plan <feature>` | 調査・設計・plan 作成 | 実装前に tech-stack と計画を固める時 |
 | `/track:new <feature>` | 実装用トラックの器を作る | tech-stack 合意後に track/items を作る時 |
 | `/track:full-cycle <task>` | 自律実装 | 承認後にまとめて進めたい時 |
@@ -66,7 +68,7 @@ flowchart TD
 | `/track:ci` | 品質ゲート一括実行 | レビュー前・コミット前 |
 | `/track:commit <message>` | ガード付きコミット + 必要時の note 適用 | ユーザー向けの正規コミット経路として使う時 |
 | `/track:status` | 進捗確認 | 現在地を知りたい時 |
-| `/conventions:add <name>` | Project Conventions に規約文書を追加 | プロジェクト固有の実装規約を増やしたい時 |
+| `/conventions:add <name>` | Project Conventions の正式ルールを追加・管理 | プロジェクト固有の実装規約を一次資料として残したい時 |
 
 注: `<feature>` は作りたい機能名・作業名、`<task>` はその機能内で今回実行する具体的な作業のこと。まず `/track:plan <feature>` で技術方針を固め、その後 `/track:new <feature>` で実装トラックを作り、実行単位ごとに `<task>` を指定する（例: `/track:plan user-auth` → `/track:new user-auth` → `/track:full-cycle "login endpoint with JWT validation"`）。
 
@@ -79,7 +81,7 @@ flowchart TD
 - `/track:*` を入口にして、仕様から計画、実装、レビュー、コミットまでを一貫して進める
 - `track/items/` の `spec.md` / `plan.md` / `verification.md` を常に最新の正式な状態に保つ
 - `project-docs/conventions/` にプロジェクト固有の実装規約を集約し、テンプレート共通ルールと分離する
-- Claude Code を主操作面にしつつ、必要なときだけ内部で Codex / Gemini / takt を使う
+- Claude Code を主操作面にしつつ、必要なときだけ内部で specialist capability と takt を使う
 - ローカル実行は `docker compose` 前提で統一する
 
 ## 1.1 ドキュメントの責務分離
@@ -90,6 +92,23 @@ flowchart TD
 
 実装判断に迷ったら、まず `track/tech-stack.md` と `project-docs/conventions/README.md` を確認する。
 
+## 1.2 Project Conventions は早めに整備する
+
+`Project Conventions` は補助情報ではなく、プロジェクト固有ルールの正本として扱う。`project-docs/conventions/` は、実装・レビュー・AI 委譲の判断基準になる正式な文書群である。
+
+繰り返し参照される判断基準、設計制約、計装方針、テスト方針があるなら、会話やレビューコメントに閉じず `Project Conventions` へ昇格させる。
+
+新しい規約文書を追加する時は `[Claude Code]` `/conventions:add <name>` を使う。これは単なる補助コマンドではなく、プロジェクト固有の実装規約を追加・保守する正式な入口である。
+
+`<name>` は人が読むタイトルとして自由入力してよいが、日本語名や free-form title を使う場合は、Claude Code があわせて ASCII kebab-case の slug を確認し、ファイル名に使う。
+
+使い方:
+
+1. `[Claude Code]` `/conventions:add api-design`
+2. Claude Code が必要なら title, slug, 目的文だけ補足確認する
+3. Claude Code が `project-docs/conventions/<slug>.md` を作成し、`README.md` の索引を更新する
+4. Claude Code が `python3 scripts/convention_docs.py verify-index` と `cargo make verify-arch-docs` で整合を確認する
+
 ## 2. 役割分担
 
 - 開発者:
@@ -98,7 +117,8 @@ flowchart TD
   - スコープ変更や最終コミット可否を判断する
 - AI:
   - `/track:*` コマンドに沿って仕様、計画、実装、検証、更新を進める
-  - 必要に応じて Codex / Gemini / Agent Teams / takt を内部的に使う（内部の委譲ルールは §5 参照）
+  - 必要に応じて `planner` / `researcher` / `implementer` / `reviewer` / `debugger` / `multimodal_reader` を内部的に使う（実体は `.claude/agent-profiles.json` と §5 を参照）
+  - Agent Teams / takt も必要に応じて使う
   - 実行後に関連ドキュメントと進捗状態を同期する
 
 ## 3. `/track:*` ベースの運用フロー
@@ -108,7 +128,7 @@ flowchart TD
 基本的には次の順で進める。
 
 1. `[Claude Code]` `/track:setup`（初回のみ）
-   - テンプレートの初期状態を整え、主要ドキュメントを読み込む
+   - テンプレートの初期状態を整え、主要ドキュメントを確認・整備する
 2. `[Claude Code]` `/track:plan <feature>`
    - 仕様を前提に、実装前の調査と計画確定を行う入口。要件整理、技術調査、設計、計画作成、承認確認を行う
    - `track/tech-stack.md` の `TODO:` を解消し、version baseline を確定してから実装へ進む
@@ -144,7 +164,7 @@ flowchart TD
 2. Claude Code が `track/registry.md`, `track/items/<id>/spec.md`, `track/items/<id>/plan.md`, `track/items/<id>/verification.md` を読んで状況を整理し、次に使うべきコマンドを提案する
    - 例: `/track:plan`, `/track:implement`, `/track:review`, `/track:ci`
 3. 開発者が提案を採用するか、別の進め方を指示する
-4. Claude Code がコマンドを実行し、必要なら内部で Codex / Gemini / takt / Agent Teams を使う
+4. Claude Code がコマンドを実行し、必要なら active profile に応じて specialist capability / takt / Agent Teams を使う
 5. 実行後に `plan.md` と関連ドキュメントを更新する
 6. 1 に戻る
 
@@ -246,10 +266,10 @@ cargo make bacon       # 保存に追従して継続チェック
 cargo make bacon-test  # テスト寄りの継続チェック
 ```
 
-### 4.3 Claude Code で使う補助 slash command
+### 4.3 Claude Code で使う補助・管理系 slash command
 
-以下は Terminal コマンドではなく、Claude Code 上で使う補助的な slash command。
-`/track:*` の日常導線とは別系列で、必要な時だけ使う。
+以下は Terminal コマンドではなく、Claude Code 上で使う補助・管理系の slash command。
+`/track:*` の日常導線とは別系列だが、規約や外部ガイドのような一次資料を整備する正式な入口も含む。
 
 #### 4.3.1 外部の長文ガイドを導入する場合
 
@@ -286,29 +306,26 @@ cargo make guides-fetch <guide-id>      # 必要なガイドだけローカル�
 3. `id`, `raw_url`, `cache_path` の提案内容を確認する
 4. Claude Code が `docs/external-guides.json` へ反映し、`cargo make guides-list` で表示確認する
 
-#### 4.3.2 Project Conventions に規約を追加する場合
+#### 4.3.2 Project Conventions に正式な規約を追加する場合
 
-`project-docs/conventions/` に新しい規約文書を追加する時は `/conventions:add <name>` を使う。`/conventions:*` も `/track:*` とは別系列の Claude Code 用補助 slash command で、プロジェクト固有の規約整備にだけ使う。
-
-`<name>` は人が読むタイトルとして自由入力してよいが、日本語名や free-form title を使う場合は、Claude Code があわせて ASCII kebab-case の slug を確認し、ファイル名に使う。
-
-使い方:
-
-1. `[Claude Code]` `/conventions:add api-design`
-2. Claude Code が必要なら title, slug, 目的文だけ補足確認する
-3. Claude Code が `project-docs/conventions/<slug>.md` を作成し、`README.md` の索引を更新する
-4. Claude Code が `python3 scripts/convention_docs.py verify-index` と `cargo make verify-arch-docs` で整合を確認する
+詳細は §1.2 を参照。`/conventions:add <name>` は `Project Conventions` を一次資料として整備する正式入口であり、日常の `/track:*` 導線とは別系列でも重要度は高い。
 
 ## 5. AI 内部委譲ルール
 
 ユーザーは通常 `/track:*` を使えばよい。以下は内部委譲ルールの整理。
 
-- Claude Code（メイン）:
+- Claude Code（`orchestrator` host）:
   - ユーザー対話、タスク分解、最終統合、差分反映
-- Codex:
-  - 難易度の高いRust実装、設計相談、コンパイルエラー解析
-- Gemini:
-  - 最新バージョン調査、外部ライブラリ調査、広範囲分析
+- specialist capability:
+  - `planner`: 設計相談、実装計画、トレードオフ整理
+  - `researcher`: 最新バージョン調査、外部ライブラリ調査、広範囲分析
+  - `implementer`: 難易度の高いRust実装、リファクタリング
+  - `reviewer`: 実装レビュー、正確性確認
+  - `debugger`: コンパイルエラー解析、失敗テストの切り分け
+  - `multimodal_reader`: PDF / 画像 / 音声 / 動画の読取
+- provider resolution:
+  - 実際にどの model / CLI が各 capability を担当するかは `.claude/agent-profiles.json` で決まる
+  - 既定 profile は `planner` / `reviewer` / `debugger` = Codex、`researcher` / `multimodal_reader` = Gemini、`implementer` = Claude Code
 - Agent Teams（サブエージェント）:
   - 並列実装（`/track:implement`）・並列レビュー（`/track:review`）
   - ユーザーが途中で判断を挟む対話型実装
