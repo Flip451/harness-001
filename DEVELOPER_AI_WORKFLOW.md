@@ -261,6 +261,9 @@ cargo make bacon-test  # テスト寄りの継続チェック
 - `docs/EXTERNAL_GUIDES.md`
 - `docs/external-guides.json`
 
+`/track:plan`, `/track:implement`, `/track:full-cycle` では、プロンプトが
+`trigger_keywords` に一致すると該当ガイドの要約が追加コンテキストとして自動注入される。
+
 ```bash
 cargo make guides-setup                 # 導入フローを表示
 cargo make guides-list                  # 利用可能な外部ガイドを一覧表示
@@ -269,6 +272,9 @@ cargo make guides-fetch <guide-id>      # 必要なガイドだけローカル�
 ```
 
 注: 原文は `.cache/external-guides/` に保存され、git 管理しない。
+
+注: 層依存ルールの機械可読な真実の源泉は `docs/architecture-rules.json`。
+`deny.toml` と `scripts/check_layers.sh` はこの定義へ揃える。
 
 新しい外部ガイドを索引へ追加する時は `/guide:add` を使う。`/guide:*` は `/track:*` とは別系列の Claude Code 用補助 slash command で、日常のタスク進行には含めず、外部ガイドを追加したい時だけ使う。
 

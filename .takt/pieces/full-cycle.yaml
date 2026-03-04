@@ -51,8 +51,27 @@ movements:
       - condition: "Blocked by design issue requiring re-planning"
         next: rust-planner
       - condition: "Compilation errors unresolved after analysis"
-        next: ABORT
+        next: debug-research-phase
       - condition: "Tests failing after 3 implementation attempts"
+        next: debug-research-phase
+
+  - name: debug-research-phase
+    persona: rust-debugger
+    edit: true
+    required_permission_mode: edit
+    allowed_tools:
+      - Read
+      - Glob
+      - Grep
+      - Write
+      - Edit
+      - Bash
+    rules:
+      - condition: "Root cause identified and implementation can continue safely"
+        next: rust-implementer
+      - condition: "Root cause requires plan or spec changes"
+        next: rust-planner
+      - condition: "Still blocked after debug and targeted research"
         next: ABORT
 
   - name: quality-checker

@@ -10,8 +10,9 @@
 6. **CI グリーン**: `cargo make ci`（docker compose内実行）が通らない限りコミットしない
 7. **No Panics in Production**: `unwrap()` は本番コードでは使用しない
 8. **Rust Edition 2024**: 新規コードは Rust Edition 2024 前提で作成する
-9. **Layer 強制**: workspace の層依存ルールを常に維持する
+9. **Layer 強制**: workspace の層依存ルールは `docs/architecture-rules.json` を真実の源泉として常に維持する
 10. **外部長文ガイドの節約参照**: 深い外部指針が必要な時は `docs/external-guides.json` と `docs/EXTERNAL_GUIDES.md` を先に確認し、必要時だけ原文キャッシュを読む
+11. **自己修復優先**: 実装が 3 回以上詰まった時は即 ABORT せず、debug/research フェーズで原因を切り分ける
 
 ## Task Workflow
 
@@ -23,8 +24,9 @@
 4. **テスト作成（Red）**: テストを書き、失敗を確認する
 5. **実装（Green）**: テストを通す最小限のコードを書く
 6. **リファクタリング**: `cargo make fmt` と `cargo make clippy` を適用する
-7. **品質ゲート**: `cargo make ci` を通す
-8. **コミット**: `/track:commit <message>` を使う
+7. **詰まりの切り分け**: コンパイルエラーや失敗テストが続く場合は Codex/Gemini と外部ガイド要約を使って debug/research を行う
+8. **品質ゲート**: `cargo make ci` を通す
+9. **コミット**: `/track:commit <message>` を使う
 
 `plan.md` の状態記法（`[ ]`, `[~]`, `[x]`, `[x] <hash>`）や takt 実行との対応は
 `TAKT_TRACK_TRACEABILITY.md` を参照する。
@@ -37,6 +39,11 @@
 2. `/track:plan <feature>` で技術調査・version baseline・tech-stack.md 確定を行う
 3. `track/tech-stack.md` の `TODO:` を解消する
 4. 反映内容をユーザーに確認し、合意後に実装フェーズへ進む
+
+補足:
+
+- `/track:plan`, `/track:implement`, `/track:full-cycle` では `docs/external-guides.json` の `trigger_keywords` に一致した要約が自動で追加コンテキストに注入される
+- 層依存ルールを変更する場合は `docs/architecture-rules.json` を起点に `deny.toml` と `scripts/check_layers.sh` を更新する
 
 ### `/track:new` の扱い
 

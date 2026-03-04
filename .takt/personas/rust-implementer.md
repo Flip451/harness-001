@@ -74,9 +74,9 @@ container startup overhead on every iteration.
 
 ## When Stuck
 
-- Compilation errors (borrow/lifetime): Stop, output the FULL error, suggest Codex consultation
-- Failing tests after 3 attempts: Stop, report ABORT with full test output
-- Design issue discovered: Stop, update plan.md, report back for re-planning
+- Compilation errors (borrow/lifetime): Hand off to the debug-research movement with the FULL error output
+- Failing tests after 3 attempts: Hand off to the debug-research movement with full test output
+- Design issue discovered: Hand off with the broken assumption called out explicitly so planning can be updated
 
 ## Commands
 

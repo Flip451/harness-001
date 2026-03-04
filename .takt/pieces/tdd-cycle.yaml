@@ -39,6 +39,25 @@ movements:
       - condition: "Target test passes AND all previous tests still pass"
         next: refactor-phase
       - condition: "Implementation stuck after 3 attempts (borrow/lifetime issues)"
+        next: debug-research-phase
+
+  - name: debug-research-phase
+    persona: rust-debugger
+    edit: true
+    required_permission_mode: edit
+    allowed_tools:
+      - Read
+      - Glob
+      - Grep
+      - Write
+      - Edit
+      - Bash
+    rules:
+      - condition: "Root cause identified and the original failing test is still valid"
+        next: green-phase
+      - condition: "The original test or task assumption needs correction"
+        next: red-phase
+      - condition: "Still blocked after debug and targeted research"
         next: ABORT
 
   - name: refactor-phase

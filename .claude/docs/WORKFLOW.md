@@ -78,8 +78,12 @@ rust-planner
 
 rust-implementer
   → tests pass → quality-checker
-  → compilation errors → ABORT
-  → tests failing (after 3 tries) → ABORT
+  → compile/test blockers → debug-research
+
+debug-research
+  → fix path clear → rust-implementer
+  → plan/spec mismatch → rust-planner
+  → still blocked → ABORT
 
 quality-checker
   → all checks pass → COMPLETE
