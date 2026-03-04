@@ -1,5 +1,6 @@
 import io
 import json
+import os
 import tempfile
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
@@ -94,6 +95,73 @@ class ExternalGuidesTest(unittest.TestCase):
         )
 
         self.assertEqual(matches, [])
+
+    def test_find_relevant_guides_for_track_workflow_reads_latest_track_context(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            root = Path(tmp_dir)
+            track_dir = root / "track" / "items" / "demo"
+            track_dir.mkdir(parents=True, exist_ok=True)
+            (track_dir / "spec.md").write_text("Schema work touches alpha tables.\n", encoding="utf-8")
+            (track_dir / "plan.md").write_text("Review migration ordering.\n", encoding="utf-8")
+            (track_dir / "verification.md").write_text("pending\n", encoding="utf-8")
+
+            matches = external_guides.find_relevant_guides_for_track_workflow(
+                "/track:implement current task",
+                self.registry,
+                track_context=external_guides.latest_track_context(root),
+            )
+
+        self.assertEqual(len(matches), 1)
+        guide, trigger = matches[0]
+        self.assertEqual(guide["id"], "guide-a")
+        self.assertEqual(trigger, "alpha")
+
+    def test_latest_track_context_returns_empty_when_tracks_are_missing(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            root = Path(tmp_dir)
+
+            self.assertEqual(external_guides.latest_track_context(root), "")
+
+    def test_latest_track_dir_prefers_latest_required_file_mtime(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            root = Path(tmp_dir)
+            older = root / "track" / "items" / "old"
+            newer = root / "track" / "items" / "new"
+            older.mkdir(parents=True, exist_ok=True)
+            newer.mkdir(parents=True, exist_ok=True)
+
+            for name in ("spec.md", "plan.md", "verification.md"):
+                old_target = older / name
+                new_target = newer / name
+                old_target.write_text("old\n", encoding="utf-8")
+                new_target.write_text("new\n", encoding="utf-8")
+                os.utime(old_target, (10, 10))
+                os.utime(new_target, (5, 5))
+
+            os.utime(older / "plan.md", (20, 20))
+
+            self.assertEqual(external_guides.latest_track_dir(root), older)
+
+    def test_latest_track_context_reads_available_spec_without_plan(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            root = Path(tmp_dir)
+            track_dir = root / "track" / "items" / "demo"
+            track_dir.mkdir(parents=True, exist_ok=True)
+            (track_dir / "spec.md").write_text("spec only\n", encoding="utf-8")
+
+            self.assertEqual(external_guides.latest_track_context(root), "spec only\n")
+
+    def test_find_relevant_guides_for_track_workflow_uses_prompt_only_when_context_empty(self) -> None:
+        matches = external_guides.find_relevant_guides_for_track_workflow(
+            "/track:plan beta rollout",
+            self.registry,
+            track_context="",
+        )
+
+        self.assertEqual(len(matches), 1)
+        guide, trigger = matches[0]
+        self.assertEqual(guide["id"], "guide-a")
+        self.assertEqual(trigger, "beta")
 
     def test_main_dispatches_help(self) -> None:
         stdout = io.StringIO()

@@ -42,7 +42,7 @@
 
 補足:
 
-- `/track:plan`, `/track:implement`, `/track:full-cycle` では `docs/external-guides.json` の `trigger_keywords` に一致した要約が自動で追加コンテキストに注入される
+- `/track:plan`, `/track:implement`, `/track:full-cycle` では、ユーザープロンプトと最新トラックの `spec.md` / `plan.md` を走査し、`docs/external-guides.json` の `trigger_keywords` に一致した要約が自動で追加コンテキストに注入される
 - 層依存ルールを変更する場合は `docs/architecture-rules.json` を起点に `deny.toml` と `scripts/check_layers.sh` を更新する
 
 ### `/track:new` の扱い

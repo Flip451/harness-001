@@ -60,9 +60,9 @@ cargo make guides-fetch <guide-id>
 2. 関連性が高い時だけ `.cache/external-guides/...` の本文を読む
 3. 採用した判断を `track/spec` / `track/plan` / 設計文書に要約で残す
 
-`/track:plan`, `/track:implement`, `/track:full-cycle` では、入力プロンプトが
-`trigger_keywords` に一致した場合、対応ガイドの `summary` / `project_usage` が
-Claude Code の追加コンテキストへ自動注入される。
+`/track:plan`, `/track:implement`, `/track:full-cycle` では、入力プロンプトに加えて
+最新トラックの `spec.md` / `plan.md` も走査し、`trigger_keywords` に一致した場合は
+対応ガイドの `summary` / `project_usage` が Claude Code の追加コンテキストへ自動注入される。
 
 ### 更新時
 

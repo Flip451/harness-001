@@ -46,12 +46,15 @@ def layer_rules(rules: dict) -> list[dict]:
         crate = layer.get("crate")
         path = layer.get("path")
         may_depend_on = layer.get("may_depend_on", [])
+        deny_reason = layer.get("deny_reason", "")
         if not isinstance(crate, str) or not crate:
             raise ValueError("layer 'crate' must be a non-empty string")
         if not isinstance(path, str) or not path:
             raise ValueError(f"layer '{crate}' must define a non-empty 'path'")
         if not isinstance(may_depend_on, list) or any(not isinstance(item, str) or not item for item in may_depend_on):
             raise ValueError(f"layer '{crate}' has invalid 'may_depend_on' entries")
+        if not isinstance(deny_reason, str):
+            raise ValueError(f"layer '{crate}' has invalid 'deny_reason'")
         if crate in seen_crates:
             raise ValueError(f"duplicate crate in architecture rules: {crate}")
         if path in seen_paths:
@@ -63,6 +66,7 @@ def layer_rules(rules: dict) -> list[dict]:
                 "crate": crate,
                 "path": path,
                 "may_depend_on": list(may_depend_on),
+                "deny_reason": deny_reason,
             }
         )
 
@@ -99,7 +103,12 @@ def expected_deny_rules(rules: dict) -> list[dict]:
     for crate in crate_names(rules):
         wrappers = sorted(dependents[crate])
         if wrappers:
-            derived.append({"crate": crate, "wrappers": wrappers})
+            layer = next(layer for layer in layers if layer["crate"] == crate)
+            if not layer["deny_reason"].strip():
+                raise ValueError(
+                    f"layer '{crate}' must define a non-empty 'deny_reason' when it has dependents"
+                )
+            derived.append({"crate": crate, "wrappers": wrappers, "reason": layer["deny_reason"]})
     return derived
 
 
@@ -128,15 +137,23 @@ def parse_deny_rules(deny_text: str) -> list[dict]:
     if not match:
         return []
 
+    body = match.group(1)
     rules: list[dict] = []
-    for crate_match in re.finditer(
-        r'\{\s*crate\s*=\s*"([^"]+)"\s*,\s*wrappers\s*=\s*\[(.*?)\]',
-        match.group(1),
-        re.DOTALL,
-    ):
+    entries = list(re.finditer(r"\{([^{}]+)\}", body, re.DOTALL))
+    if body.strip() and not entries:
+        raise ValueError("deny.toml deny array contains malformed entries")
+
+    for entry_match in entries:
+        entry = entry_match.group(1)
+        crate_match = re.search(r'\bcrate\s*=\s*"([^"]+)"', entry)
+        wrappers_match = re.search(r"\bwrappers\s*=\s*\[(.*?)\]", entry, re.DOTALL)
+        reason_match = re.search(r'\breason\s*=\s*"([^"]*)"', entry)
+        if crate_match is None or wrappers_match is None or reason_match is None:
+            raise ValueError(f"deny.toml deny entry is missing required fields: {{{entry.strip()}}}")
         crate = crate_match.group(1)
-        wrappers = sorted(re.findall(r'"([^"]+)"', crate_match.group(2)))
-        rules.append({"crate": crate, "wrappers": wrappers})
+        wrappers = sorted(re.findall(r'"([^"]+)"', wrappers_match.group(1)))
+        reason = reason_match.group(1)
+        rules.append({"crate": crate, "wrappers": wrappers, "reason": reason})
     return rules
 
 
@@ -168,13 +185,17 @@ def verify_sync(root: Path | None = None) -> list[str]:
 
     actual_members = parse_workspace_members(cargo_text)
     expected_members = [layer["path"] for layer in layers]
-    if actual_members != expected_members:
+    if sorted(actual_members) != sorted(expected_members):
         errors.append(
             "Cargo.toml workspace members mismatch: "
             f"expected {expected_members}, got {actual_members}"
         )
 
-    actual_deny = sorted(parse_deny_rules(deny_text), key=lambda item: item["crate"])
+    try:
+        actual_deny = sorted(parse_deny_rules(deny_text), key=lambda item: item["crate"])
+    except ValueError as err:
+        errors.append(f"Failed to parse deny.toml: {err}")
+        actual_deny = []
     expected_deny = sorted(expected_deny_rules(rules), key=lambda item: item["crate"])
     if actual_deny != expected_deny:
         errors.append(

@@ -10,7 +10,7 @@ Use this workflow when architecture changes are requested.
 ## Workflow
 
 1. Clarify target architecture in Japanese with concrete crate map.
-2. Translate target architecture into explicit dependency rules.
+2. Translate target architecture into explicit dependency rules and deny reasons.
 3. Update enforcement first, then code layout, then docs.
 4. Run architecture checks and stop if any gate fails.
 

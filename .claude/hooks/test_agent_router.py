@@ -2,6 +2,7 @@ import importlib.util
 import sys
 import unittest
 from pathlib import Path
+from unittest import mock
 
 
 def load_agent_router_module():
@@ -121,7 +122,7 @@ class AgentRouterTest(unittest.TestCase):
         self.assertIn("SQL conventions", message)
 
     def test_build_user_prompt_context_combines_workflow_hint_and_external_guides(self) -> None:
-        with unittest.mock.patch.object(
+        with mock.patch.object(
             agent_router,
             "find_external_guide_matches",
             return_value=[
@@ -142,11 +143,26 @@ class AgentRouterTest(unittest.TestCase):
         self.assertIn(agent_router.EXTERNAL_GUIDES_PREFIX, context)
 
     def test_find_external_guide_matches_only_runs_for_track_execution_prompts(self) -> None:
-        with unittest.mock.patch.object(agent_router.external_guides, "find_relevant_guides") as find_guides:
+        with mock.patch.object(
+            agent_router.external_guides,
+            "find_relevant_guides_for_track_workflow",
+        ) as find_guides:
             matches = agent_router.find_external_guide_matches("Please review postgres guidance")
 
         self.assertEqual(matches, [])
         find_guides.assert_not_called()
+
+    def test_find_external_guide_matches_calls_external_guides_for_track_prompts(self) -> None:
+        expected = [({"id": "pg-guide", "summary": [], "project_usage": []}, "postgres")]
+        with mock.patch.object(
+            agent_router.external_guides,
+            "find_relevant_guides_for_track_workflow",
+            return_value=expected,
+        ) as find_guides:
+            matches = agent_router.find_external_guide_matches("/track:plan postgres migration")
+
+        self.assertEqual(matches, expected)
+        find_guides.assert_called_once_with("/track:plan postgres migration")
 
     def test_workflow_trigger_does_not_match_specific_word_fragment(self) -> None:
         agent, trigger, is_multimodal = agent_router.detect_agent(

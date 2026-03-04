@@ -216,7 +216,7 @@ def find_external_guide_matches(prompt: str) -> list[tuple[dict, str]]:
     if not should_inject_external_guides(prompt):
         return []
     try:
-        return external_guides.find_relevant_guides(prompt)
+        return external_guides.find_relevant_guides_for_track_workflow(prompt)
     except Exception:
         return []
 

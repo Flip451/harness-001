@@ -76,6 +76,44 @@ def trigger_matches(prompt_lower: str, trigger: str) -> bool:
     return trigger.lower() in prompt_lower
 
 
+def latest_track_dir(root: Path | None = None) -> Path | None:
+    repo_root = root or project_root()
+    track_root = repo_root / "track" / "items"
+    if not track_root.exists():
+        return None
+
+    dirs = [path for path in track_root.iterdir() if path.is_dir()]
+    if not dirs:
+        return None
+
+    required_files = ("spec.md", "plan.md", "verification.md")
+
+    def track_mtime(track_dir: Path) -> float:
+        mtimes: list[float] = []
+        for name in required_files:
+            path = track_dir / name
+            if path.exists():
+                mtimes.append(path.stat().st_mtime)
+        if not mtimes:
+            mtimes.append(track_dir.stat().st_mtime)
+        return max(mtimes)
+
+    return max(dirs, key=track_mtime)
+
+
+def latest_track_context(root: Path | None = None) -> str:
+    track_dir = latest_track_dir(root)
+    if track_dir is None:
+        return ""
+
+    parts: list[str] = []
+    for name in ("spec.md", "plan.md"):
+        path = track_dir / name
+        if path.exists():
+            parts.append(path.read_text(encoding="utf-8"))
+    return "\n".join(parts)
+
+
 def find_relevant_guides(prompt: str, registry: dict | None = None, limit: int = 3) -> list[tuple[dict, str]]:
     prompt_lower = prompt.lower()
     active_registry = registry if registry is not None else load_registry()
@@ -88,6 +126,29 @@ def find_relevant_guides(prompt: str, registry: dict | None = None, limit: int =
                 break
 
     return matches[:limit]
+
+
+def find_relevant_guides_for_track_workflow(
+    prompt: str,
+    registry: dict | None = None,
+    track_context: str | None = None,
+    limit: int = 3,
+) -> list[tuple[dict, str]]:
+    """
+    Match guide triggers against track workflow context.
+
+    `track_context=None` means "load the latest track context from disk".
+    `track_context=""` means "skip track file context and use only the prompt".
+    """
+    active_registry = registry if registry is not None else load_registry()
+    context_parts = [prompt]
+    if track_context is None:
+        context_parts.append(latest_track_context())
+    elif track_context:
+        context_parts.append(track_context)
+
+    combined_context = "\n".join(part for part in context_parts if part)
+    return find_relevant_guides(combined_context, active_registry, limit=limit)
 
 
 def add_guide(registry: dict, argv: list[str]) -> int:

@@ -261,8 +261,9 @@ cargo make bacon-test  # テスト寄りの継続チェック
 - `docs/EXTERNAL_GUIDES.md`
 - `docs/external-guides.json`
 
-`/track:plan`, `/track:implement`, `/track:full-cycle` では、プロンプトが
-`trigger_keywords` に一致すると該当ガイドの要約が追加コンテキストとして自動注入される。
+`/track:plan`, `/track:implement`, `/track:full-cycle` では、プロンプトと最新トラックの
+`spec.md` / `plan.md` を走査し、`trigger_keywords` に一致すると該当ガイドの要約が
+追加コンテキストとして自動注入される。
 
 ```bash
 cargo make guides-setup                 # 導入フローを表示

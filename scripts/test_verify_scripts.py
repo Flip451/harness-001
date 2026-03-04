@@ -58,14 +58,15 @@ class VerifyScriptsTest(unittest.TestCase):
                 {
                     "version": 1,
                     "layers": [
-                        {"crate": "domain", "path": "libs/domain", "may_depend_on": []},
-                        {"crate": "usecase", "path": "libs/usecase", "may_depend_on": ["domain"]},
-                        {"crate": "infrastructure", "path": "libs/infrastructure", "may_depend_on": ["domain"]},
-                        {"crate": "api", "path": "apps/api", "may_depend_on": ["usecase"]},
+                        {"crate": "domain", "path": "libs/domain", "may_depend_on": [], "deny_reason": "domain"},
+                        {"crate": "usecase", "path": "libs/usecase", "may_depend_on": ["domain"], "deny_reason": "usecase"},
+                        {"crate": "infrastructure", "path": "libs/infrastructure", "may_depend_on": ["domain"], "deny_reason": "infra"},
+                        {"crate": "api", "path": "apps/api", "may_depend_on": ["usecase"], "deny_reason": "api"},
                         {
                             "crate": "server",
                             "path": "apps/server",
                             "may_depend_on": ["api", "domain", "infrastructure", "usecase"],
+                            "deny_reason": "",
                         },
                     ],
                 },
