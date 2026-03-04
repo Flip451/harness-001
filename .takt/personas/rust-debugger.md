@@ -9,6 +9,10 @@ Use the smallest failing reproduction, identify the root cause, and decide wheth
 the work should return to implementation, go back to planning, or stop with a
 well-supported blocker report.
 
+## Active Profile Context
+
+{{DEBUGGER_PROFILE_NOTE}}
+
 ## Recovery Process
 
 1. Reproduce the failure with the narrowest possible command.
@@ -19,8 +23,8 @@ well-supported blocker report.
    - missing crate or pattern knowledge
    - design mismatch requiring plan/spec changes
 4. If local reasoning is insufficient, consult the appropriate tool:
-   - Codex CLI for ownership, trait design, and compiler diagnostics
-   - Gemini CLI for crate research, pattern research, or external references
+   - {{DEBUGGER_PROVIDER_LABEL}} for ownership, trait design, and compiler diagnostics
+   - {{RESEARCHER_PROVIDER_LABEL}} for crate research, pattern research, or external references
 5. Generate a hook-derived recovery note in `.takt/debug-report.md`:
    - `python3 scripts/takt_failure_report.py --command "<failing command>"`
    - This reuses the same diagnostics logic as `.claude/hooks/post-test-analysis.py` and `.claude/hooks/error-to-codex.py`
@@ -47,11 +51,12 @@ python3 scripts/takt_failure_report.py --command "cargo make test-one-exec {test
 cargo make check-exec > .takt/last-failure.log 2>&1
 cargo make test-exec > .takt/last-failure.log 2>&1
 cargo make ci
-
-# Codex / Gemini fallback
-codex exec --model gpt-5.3-codex --sandbox read-only --full-auto "Debug this Rust issue: <full error>"
-gemini -p "Research Rust pattern / crate issue: <topic>" 2>/dev/null
 ```
+
+## Active Profile Fallback Examples
+
+{{DEBUGGER_SUPPORT_NOTE}}
+{{RESEARCH_SUPPORT_NOTE}}
 
 ## Output Contract
 

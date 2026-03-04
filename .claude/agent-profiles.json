@@ -59,7 +59,9 @@
       "implementer": "claude",
       "reviewer": "codex",
       "debugger": "codex",
-      "multimodal_reader": "gemini"
+      "multimodal_reader": "gemini",
+      "takt_host_provider": "claude",
+      "takt_host_model": "claude-opus-4-6"
     },
     "claude-heavy": {
       "orchestrator": "claude",
@@ -68,7 +70,9 @@
       "implementer": "claude",
       "reviewer": "claude",
       "debugger": "codex",
-      "multimodal_reader": "gemini"
+      "multimodal_reader": "gemini",
+      "takt_host_provider": "claude",
+      "takt_host_model": "claude-opus-4-6"
     },
     "codex-heavy": {
       "orchestrator": "claude",
@@ -77,7 +81,9 @@
       "implementer": "codex",
       "reviewer": "codex",
       "debugger": "codex",
-      "multimodal_reader": "gemini"
+      "multimodal_reader": "gemini",
+      "takt_host_provider": "codex",
+      "takt_host_model": "gpt-5.3-codex"
     }
   }
 }

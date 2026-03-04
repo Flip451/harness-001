@@ -23,6 +23,9 @@ REQUIRED_CAPABILITIES = (
     "multimodal_reader",
 )
 ORCHESTRATOR_PROVIDER = "claude"
+TAKT_HOST_PROVIDER_KEY = "takt_host_provider"
+TAKT_HOST_MODEL_KEY = "takt_host_model"
+TAKT_SUPPORTED_HOST_PROVIDERS = ("claude", "codex")
 
 
 class AgentProfilesError(ValueError):
@@ -177,6 +180,29 @@ def validate_profiles(profiles: dict[str, Any]) -> None:
                     f"'{capability}'"
                 )
 
+        takt_host_provider_name = mapping.get(TAKT_HOST_PROVIDER_KEY)
+        if not isinstance(takt_host_provider_name, str) or not takt_host_provider_name:
+            raise AgentProfilesError(
+                f"Profile '{profile_name}' must define a non-empty {TAKT_HOST_PROVIDER_KEY}"
+            )
+        if takt_host_provider_name not in TAKT_SUPPORTED_HOST_PROVIDERS:
+            supported_hosts = ", ".join(TAKT_SUPPORTED_HOST_PROVIDERS)
+            raise AgentProfilesError(
+                f"Profile '{profile_name}' {TAKT_HOST_PROVIDER_KEY} must be one of: "
+                f"{supported_hosts}"
+            )
+        if takt_host_provider_name not in providers:
+            raise AgentProfilesError(
+                f"Profile '{profile_name}' {TAKT_HOST_PROVIDER_KEY} references unknown provider "
+                f"'{takt_host_provider_name}'"
+            )
+
+        takt_host_model = mapping.get(TAKT_HOST_MODEL_KEY)
+        if not isinstance(takt_host_model, str) or not takt_host_model.strip():
+            raise AgentProfilesError(
+                f"Profile '{profile_name}' must define a non-empty {TAKT_HOST_MODEL_KEY}"
+            )
+
 
 def active_profile_name(
     profiles: dict[str, Any] | None = None, path: str | Path | None = None
@@ -190,7 +216,7 @@ def active_profile_name(
 
 def active_profile(
     profiles: dict[str, Any] | None = None, path: str | Path | None = None
-) -> dict[str, str]:
+) -> dict[str, Any]:
     resolved_profiles = profiles if profiles is not None else load_profiles(path)
     profile_name = active_profile_name(resolved_profiles)
     profile = resolved_profiles["profiles"].get(profile_name)
@@ -222,15 +248,21 @@ def provider_definition(
     return provider
 
 
-def provider_label(
-    capability: str, profiles: dict[str, Any] | None = None, path: str | Path | None = None
+def provider_label_for_name(
+    provider_name: str, profiles: dict[str, Any] | None = None, path: str | Path | None = None
 ) -> str:
-    provider_name = resolve_provider(capability, profiles=profiles, path=path)
     provider = provider_definition(provider_name, profiles=profiles, path=path)
     label = provider.get("label")
     if not isinstance(label, str) or not label:
         raise AgentProfilesError(f"Provider '{provider_name}' does not define a valid label")
     return label
+
+
+def provider_label(
+    capability: str, profiles: dict[str, Any] | None = None, path: str | Path | None = None
+) -> str:
+    provider_name = resolve_provider(capability, profiles=profiles, path=path)
+    return provider_label_for_name(provider_name, profiles=profiles, path=path)
 
 
 def provider_example(
@@ -262,17 +294,53 @@ def render_provider_example(
     return example.replace("{task}", task).replace("{path}", file_path)
 
 
+def profile_value(
+    key: str, profiles: dict[str, Any] | None = None, path: str | Path | None = None
+) -> str:
+    profile = active_profile(profiles=profiles, path=path)
+    value = profile.get(key)
+    if not isinstance(value, str) or not value.strip():
+        raise AgentProfilesError(f"Profile key '{key}' is not configured in the active profile")
+    return value
+
+
+def takt_host_provider(
+    profiles: dict[str, Any] | None = None, path: str | Path | None = None
+) -> str:
+    provider_name = profile_value(TAKT_HOST_PROVIDER_KEY, profiles=profiles, path=path)
+    if provider_name not in TAKT_SUPPORTED_HOST_PROVIDERS:
+        supported_hosts = ", ".join(TAKT_SUPPORTED_HOST_PROVIDERS)
+        raise AgentProfilesError(
+            f"Active profile {TAKT_HOST_PROVIDER_KEY} must be one of: {supported_hosts}"
+        )
+    return provider_name
+
+
+def takt_host_model(
+    profiles: dict[str, Any] | None = None, path: str | Path | None = None
+) -> str:
+    return profile_value(TAKT_HOST_MODEL_KEY, profiles=profiles, path=path)
+
+
+def takt_host_label(
+    profiles: dict[str, Any] | None = None, path: str | Path | None = None
+) -> str:
+    provider_name = takt_host_provider(profiles=profiles, path=path)
+    return provider_label_for_name(provider_name, profiles=profiles, path=path)
+
+
 def provider_command_prefixes(
     profiles: dict[str, Any] | None = None, path: str | Path | None = None
 ) -> tuple[str, ...]:
     resolved_profiles = profiles if profiles is not None else load_profiles(path)
     active_providers = {
-        provider_name
-        for provider_name in active_profile(profiles=resolved_profiles).values()
-        if isinstance(provider_name, str) and provider_name
+        active_profile(profiles=resolved_profiles).get(capability)
+        for capability in REQUIRED_CAPABILITIES
     }
     prefixes: set[str] = set()
     for provider_name in active_providers:
+        if not isinstance(provider_name, str) or not provider_name:
+            continue
         provider = provider_definition(provider_name, profiles=resolved_profiles)
         invoke_examples = provider.get("invoke_examples", {})
         if not isinstance(invoke_examples, dict):

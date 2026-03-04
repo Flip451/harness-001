@@ -34,6 +34,9 @@ class AgentProfilesTest(unittest.TestCase):
         self.assertIn("gemini -p", agent_profiles.provider_example("researcher", profiles=profiles))
         self.assertEqual(agent_profiles.provider_label("planner", profiles=profiles), "Codex CLI")
         self.assertIn("codex exec", agent_profiles.provider_example("planner", profiles=profiles))
+        self.assertEqual(agent_profiles.takt_host_provider(profiles=profiles), "claude")
+        self.assertEqual(agent_profiles.takt_host_model(profiles=profiles), "claude-opus-4-6")
+        self.assertEqual(agent_profiles.takt_host_label(profiles=profiles), "Claude Code")
 
     def test_load_profiles_rejects_missing_required_capability(self) -> None:
         def mutator(profiles: dict) -> None:
@@ -69,6 +72,24 @@ class AgentProfilesTest(unittest.TestCase):
         path = self.write_mutated_profiles(mutator)
 
         with self.assertRaisesRegex(agent_profiles.AgentProfilesError, "must use 'claude'"):
+            agent_profiles.load_profiles(path)
+
+    def test_load_profiles_rejects_unsupported_takt_host_provider(self) -> None:
+        def mutator(profiles: dict) -> None:
+            profiles["profiles"]["default"]["takt_host_provider"] = "gemini"
+
+        path = self.write_mutated_profiles(mutator)
+
+        with self.assertRaisesRegex(agent_profiles.AgentProfilesError, "must be one of"):
+            agent_profiles.load_profiles(path)
+
+    def test_load_profiles_rejects_missing_takt_host_model(self) -> None:
+        def mutator(profiles: dict) -> None:
+            del profiles["profiles"]["default"]["takt_host_model"]
+
+        path = self.write_mutated_profiles(mutator)
+
+        with self.assertRaisesRegex(agent_profiles.AgentProfilesError, "takt_host_model"):
             agent_profiles.load_profiles(path)
 
     def test_provider_example_falls_back_to_default_template(self) -> None:

@@ -7,6 +7,10 @@ You are a senior Rust engineer performing code review.
 Review Rust implementation for correctness, idiomatic patterns, safety, and completeness.
 Focus on Rust-specific concerns that are easy to miss.
 
+## Active Profile Context
+
+{{REVIEWER_PROFILE_NOTE}}
+
 ## Review Checklist
 
 ### Correctness

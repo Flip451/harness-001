@@ -47,6 +47,7 @@ args = [
   "scripts.test_convention_docs",
   "scripts.test_external_guides",
   "scripts.test_takt_failure_report",
+  "scripts.test_takt_profile",
 ]
 
 [tasks.scripts-selftest]
@@ -70,38 +71,44 @@ args = [
 [tasks.takt-add]
 description = "[wrapper] Add a task to takt queue (piece selected interactively)"
 env = { TAKT_SESSION = "1" }
-command = "takt"
-args = ["add", "${@}"]
+command = "python3"
+args = ["scripts/takt_profile.py", "add-task", "${@}"]
 
 [tasks.takt-run]
 description = "[wrapper] Run pending tasks from .takt/tasks.yaml"
 env = { TAKT_SESSION = "1" }
-command = "takt"
-args = ["run"]
+command = "python3"
+args = ["scripts/takt_profile.py", "run-queue"]
+
+[tasks.takt-render-personas]
+description = "[wrapper] Render takt runtime personas from the active profile"
+env = { TAKT_SESSION = "1" }
+command = "python3"
+args = ["scripts/takt_profile.py", "render-personas"]
 
 [tasks.takt-full-cycle]
 description = "[wrapper] Run full-cycle piece directly with guardrails"
 env = { TAKT_SESSION = "1" }
-command = "takt"
-args = ["--piece", "full-cycle", "--task", "${@}", "--skip-git", "--pipeline"]
+command = "python3"
+args = ["scripts/takt_profile.py", "run-piece", "full-cycle", "${@}"]
 
 [tasks.takt-spec-to-impl]
 description = "[wrapper] Run spec-to-impl piece directly with guardrails"
 env = { TAKT_SESSION = "1" }
-command = "takt"
-args = ["--piece", "spec-to-impl", "--task", "${@}", "--skip-git", "--pipeline"]
+command = "python3"
+args = ["scripts/takt_profile.py", "run-piece", "spec-to-impl", "${@}"]
 
 [tasks.takt-impl-review]
 description = "[wrapper] Run impl-review piece directly with guardrails"
 env = { TAKT_SESSION = "1" }
-command = "takt"
-args = ["--piece", "impl-review", "--task", "${@}", "--skip-git", "--pipeline"]
+command = "python3"
+args = ["scripts/takt_profile.py", "run-piece", "impl-review", "${@}"]
 
 [tasks.takt-tdd-cycle]
 description = "[wrapper] Run tdd-cycle piece directly with guardrails"
 env = { TAKT_SESSION = "1" }
-command = "takt"
-args = ["--piece", "tdd-cycle", "--task", "${@}", "--skip-git", "--pipeline"]
+command = "python3"
+args = ["scripts/takt_profile.py", "run-piece", "tdd-cycle", "${@}"]
 
 [tasks.build-tools]
 description = "[wrapper] Build tools image"
