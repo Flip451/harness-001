@@ -12,13 +12,14 @@
 ### 0.1 前提条件
 
 - 必須: Docker + docker compose
-- 必須: `python3`
+- 必須: Python 3.10+
 - 必須: Claude Code が利用可能
 - 既定 profile（`default`）を使う場合は Codex CLI が必須
 - 既定 profile（`default`）を使う場合は Gemini CLI が必須
 - 任意: `takt`（`/track:full-cycle` を使う場合のみ必要）
 
 補足: specialist capability の割り当ては `.claude/agent-profiles.json` で切り替えられる。既定 profile では `planner` / `reviewer` / `debugger` を Codex、`researcher` / `multimodal_reader` を Gemini、`implementer` を Claude Code が担当する。
+Python wrapper は `PYTHON_BIN` を優先し、未指定時は `python3` on PATH、最後に `/usr/bin/python3` を試す。
 
 ### 0.2 最初にやること（初回のみ）
 

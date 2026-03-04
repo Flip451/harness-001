@@ -4,8 +4,8 @@
 
 ## Host Requirements
 
-- `python3` is required on the host machine.
-- `cargo make` の Python wrapper は system Python (`/usr/bin/python3`) を使う。
+- Python 3.10+ is required on the host machine.
+- `cargo make` の Python wrapper は `PYTHON_BIN` を優先し、未指定時は `python3` on PATH、最後に `/usr/bin/python3` を試す。
 - Claude hooks in `.claude/hooks/` run via `python3`.
 - `cargo make guides-*` also uses `python3 scripts/external_guides.py`.
 

@@ -643,7 +643,7 @@ class VerifyScriptsTest(unittest.TestCase):
         self.assertIn("- `verify-tech-stack`", quality_checker)
         self.assertIn("spec.md, plan.md, and verification.md", quality_checker)
 
-    def test_takt_wrappers_use_system_python_and_wrapper_only_guidance(self) -> None:
+    def test_takt_wrappers_use_python_wrapper_and_wrapper_only_guidance(self) -> None:
         makefile = (PROJECT_ROOT / "Makefile.toml").read_text(encoding="utf-8")
         for task_name in (
             "takt-add",
@@ -655,14 +655,19 @@ class VerifyScriptsTest(unittest.TestCase):
             "takt-tdd-cycle",
         ):
             self.assertIn(f"[tasks.{task_name}]", makefile)
-        self.assertIn('command = "/usr/bin/python3"', makefile)
-        self.assertNotIn('command = "python3"\nargs = ["scripts/takt_profile.py"', makefile)
+        self.assertIn('command = "bash"', makefile)
+        self.assertIn('scripts/run-python.sh', makefile)
+        self.assertNotIn('command = "/usr/bin/python3"', makefile)
 
         for rel_path in ("LOCAL_DEVELOPMENT.md", "DEVELOPER_AI_WORKFLOW.md", "track/workflow.md"):
             content = (PROJECT_ROOT / rel_path).read_text(encoding="utf-8")
             self.assertIn("profile-aware", content)
             self.assertIn("wrapper", content)
             self.assertNotIn("`takt prompt` を直接使う場合だけ", content)
+        self.assertIn("Python 3.10+", (PROJECT_ROOT / "LOCAL_DEVELOPMENT.md").read_text(encoding="utf-8"))
+        self.assertIn("PYTHON_BIN", (PROJECT_ROOT / "LOCAL_DEVELOPMENT.md").read_text(encoding="utf-8"))
+        self.assertIn("Python 3.10+", (PROJECT_ROOT / "DEVELOPER_AI_WORKFLOW.md").read_text(encoding="utf-8"))
+        self.assertIn("PYTHON_BIN", (PROJECT_ROOT / "DEVELOPER_AI_WORKFLOW.md").read_text(encoding="utf-8"))
 
 
 if __name__ == "__main__":
