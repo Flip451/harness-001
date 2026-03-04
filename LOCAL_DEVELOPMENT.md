@@ -79,8 +79,17 @@ cargo make tools-down
 - Fetch one external guide locally: `cargo make guides-fetch <guide-id>`
 - Run takt full-cycle directly: `cargo make takt-full-cycle "task summary"`
 - Queue a takt task interactively: `cargo make takt-add "task summary"` then `cargo make takt-run`
+- Re-render takt runtime personas after profile changes: `cargo make takt-render-personas`
 
 外部長文ガイドの運用ルールは `docs/EXTERNAL_GUIDES.md` を参照する。
+takt wrapper (`cargo make takt-*`) は active profile を使って runtime persona と host/provider を自動適用する。
+`takt prompt` を直接使う場合だけ、先に `cargo make takt-render-personas` を実行する。
+
+Queue 運用の最短手順:
+
+1. `cargo make takt-add "task summary"`
+2. `cargo make takt-run`
+3. pending task に複数 profile snapshot が混在していたら、queue を整理してから再実行する
 
 ## Troubleshooting
 

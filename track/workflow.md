@@ -144,11 +144,20 @@ cargo make takt-full-cycle "task summary"   # 自動フルサイクル
 cargo make takt-spec-to-impl "task summary" # 仕様→実装
 cargo make takt-impl-review "review scope"  # 実装→レビュー
 cargo make takt-tdd-cycle "target scope"    # TDDサイクル（単一機能）
+cargo make takt-render-personas             # active profile から runtime persona を再生成
 
 # もしくはキュー運用
 cargo make takt-add "task summary"
 cargo make takt-run
 ```
+
+`cargo make takt-*` は active profile を使って runtime persona と host/provider を自動適用する。
+
+Queue 運用の最短手順:
+
+1. `cargo make takt-add "task summary"`
+2. `cargo make takt-run`
+3. queue に複数 profile snapshot が混在していたら、整理してから再実行する
 
 ## Git Notes (実装トレーサビリティ)
 

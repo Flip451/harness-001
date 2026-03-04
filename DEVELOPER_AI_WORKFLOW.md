@@ -210,7 +210,17 @@ cargo make takt-impl-review "<task>"   # 実装〜レビューを自律実行
 cargo make takt-tdd-cycle "<task>"     # TDD サイクルを自律実行
 cargo make takt-add "<task>"           # タスクをキューに積む
 cargo make takt-run                    # キュー内のタスクを順次実行
+cargo make takt-render-personas        # active profile から runtime persona を再生成
 ```
+
+`cargo make takt-*` は active profile を使って runtime persona と host/provider を自動適用する。
+`takt prompt` を直接使う場合だけ、先に `cargo make takt-render-personas` を実行する。
+
+Queue 運用の最短手順:
+
+1. `cargo make takt-add "<task>"`
+2. `cargo make takt-run`
+3. queue に複数 profile snapshot が混在していたら、整理してから再実行する
 
 #### 高速確認（exec 系）
 

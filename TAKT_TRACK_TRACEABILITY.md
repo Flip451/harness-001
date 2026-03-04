@@ -107,3 +107,7 @@ cargo make note "note text here"                # inline text
 git notes show HEAD
 git notes list
 ```
+
+`cargo make takt-add` は active profile snapshot を task entry に保存する。
+`cargo make takt-run` はその snapshot で host/provider を再現し、pending task に複数 snapshot が
+混在している場合は provider drift を避けるため abort する。
