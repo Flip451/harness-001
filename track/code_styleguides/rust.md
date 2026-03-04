@@ -23,6 +23,10 @@ use_small_heuristics = "Max"
 
 ## Module Organization
 
+Use `docs/architecture-rules.json` as the source of truth for actual workspace member paths and dependency direction.
+
+Default layered layout example:
+
 ```
 apps/
 ├── api/
@@ -37,6 +41,8 @@ libs/
 └── infrastructure/
     └── src/lib.rs
 ```
+
+Different root directories are allowed as long as workspace member paths, dependency rules, and docs stay synchronized.
 
 ## Error Types
 

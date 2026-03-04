@@ -4,6 +4,7 @@ import tempfile
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
+from unittest import mock
 
 import scripts.architecture_rules as architecture_rules
 
@@ -258,6 +259,123 @@ class ArchitectureRulesTest(unittest.TestCase):
 
             self.assertEqual(architecture_rules.verify_sync(root), [])
 
+    def test_claude_workspace_map_paths_extract_workspace_members_from_tree(self) -> None:
+        claude_text = "\n".join(
+            [
+                "## 7. Workspace Map",
+                "",
+                "```text",
+                "Cargo.toml",
+                "apps/",
+                "├── api/",
+                "│   └── src/",
+                "└── server/",
+                "libs/",
+                "├── domain/",
+                "├── usecase/",
+                "└── infrastructure/",
+                "track/",
+                "└── items/<id>/",
+                "```",
+            ]
+        )
+
+        self.assertEqual(
+            architecture_rules.claude_workspace_map_paths(claude_text),
+            {
+                "apps",
+                "apps/api",
+                "apps/api/src",
+                "apps/server",
+                "libs",
+                "libs/domain",
+                "libs/usecase",
+                "libs/infrastructure",
+                "track",
+                "track/items/<id>",
+            },
+        )
+
+    def test_verify_claude_workspace_map_accepts_matching_tree(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            root = Path(tmp_dir)
+            docs_dir = root / "docs"
+            docs_dir.mkdir(parents=True, exist_ok=True)
+            (docs_dir / "architecture-rules.json").write_text(
+                json.dumps(
+                    {
+                        "version": 1,
+                        "layers": [
+                            {"crate": "domain", "path": "libs/domain", "may_depend_on": [], "deny_reason": "domain"},
+                            {"crate": "api", "path": "apps/api", "may_depend_on": ["domain"], "deny_reason": ""},
+                        ],
+                    },
+                    ensure_ascii=False,
+                    indent=2,
+                )
+                + "\n",
+                encoding="utf-8",
+            )
+            (root / "CLAUDE.md").write_text(
+                "\n".join(
+                    [
+                        "## 7. Workspace Map",
+                        "",
+                        "```text",
+                        "apps/",
+                        "└── api/",
+                        "libs/",
+                        "└── domain/",
+                        "```",
+                    ]
+                )
+                + "\n",
+                encoding="utf-8",
+            )
+
+            self.assertEqual(architecture_rules.verify_claude_workspace_map(root), [])
+
+    def test_verify_claude_workspace_map_reports_missing_workspace_member(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            root = Path(tmp_dir)
+            docs_dir = root / "docs"
+            docs_dir.mkdir(parents=True, exist_ok=True)
+            (docs_dir / "architecture-rules.json").write_text(
+                json.dumps(
+                    {
+                        "version": 1,
+                        "layers": [
+                            {"crate": "domain", "path": "libs/domain", "may_depend_on": [], "deny_reason": "domain"},
+                            {"crate": "api", "path": "apps/api", "may_depend_on": ["domain"], "deny_reason": ""},
+                        ],
+                    },
+                    ensure_ascii=False,
+                    indent=2,
+                )
+                + "\n",
+                encoding="utf-8",
+            )
+            (root / "CLAUDE.md").write_text(
+                "\n".join(
+                    [
+                        "## 7. Workspace Map",
+                        "",
+                        "```text",
+                        "libs/",
+                        "└── domain/",
+                        "```",
+                    ]
+                )
+                + "\n",
+                encoding="utf-8",
+            )
+
+            errors = architecture_rules.verify_claude_workspace_map(root)
+
+        self.assertEqual(len(errors), 1)
+        self.assertIn("Workspace Map is missing workspace members", errors[0])
+        self.assertIn("apps/api", errors[0])
+
     def test_parse_deny_rules_accepts_reordered_fields(self) -> None:
         deny_text = "\n".join(
             [
@@ -349,7 +467,7 @@ class ArchitectureRulesTest(unittest.TestCase):
             stdout = io.StringIO()
             stderr = io.StringIO()
             with redirect_stdout(stdout), redirect_stderr(stderr):
-                with unittest.mock.patch.object(architecture_rules, "project_root", return_value=root):
+                with mock.patch.object(architecture_rules, "project_root", return_value=root):
                     code = architecture_rules.main(["architecture_rules.py", "verify-sync"])
 
         self.assertEqual(code, 1)

@@ -9,9 +9,10 @@ Execution:
 - Translate the target architecture into explicit dependency rules and denial reasons.
 - Update `docs/architecture-rules.json` first, then enforcement, then crate layout, then documentation.
 - Run the architecture validation gates in order and stop if any gate fails.
+- The default template uses `apps/` and `libs/`, but other workspace roots are allowed if enforcement and docs stay in sync.
 
 Required workflow:
-1. Define the target crate map under `apps/` and `libs/`.
+1. Define the target crate map as workspace member paths.
 2. Define which crates may depend on which crates.
 3. Update architecture enforcement:
    - `Cargo.toml`

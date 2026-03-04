@@ -40,6 +40,10 @@ if ! "$PYTHON_BIN" scripts/architecture_rules.py verify-sync; then
   FAILED=1
 fi
 
+if ! "$PYTHON_BIN" scripts/architecture_rules.py verify-claude-workspace-map; then
+  FAILED=1
+fi
+
 while IFS= read -r member; do
   [ -z "$member" ] && continue
   require_line "Cargo.toml" "\"$member\"" "workspace member $member"
@@ -77,10 +81,8 @@ require_line "track/workflow.md" '`cargo make verify-orchestra` passes' 'workflo
 require_line "track/workflow.md" '`cargo make verify-latest-track` passes' 'workflow latest-track gate'
 require_line "track/workflow.md" '/track:revert' 'workflow revert command'
 require_line "track/workflow.md" 'D[Infra Layer] --> C' 'workflow mermaid dependency direction'
-require_line "track/code_styleguides/rust.md" 'apps/' 'styleguide workspace section'
-require_line "track/code_styleguides/rust.md" 'libs/' 'styleguide workspace section'
-require_line "CLAUDE.md" 'apps/' 'CLAUDE workspace tree'
-require_line "CLAUDE.md" 'libs/' 'CLAUDE workspace tree'
+require_line "track/code_styleguides/rust.md" 'docs/architecture-rules.json' 'styleguide workspace source of truth'
+require_line "track/code_styleguides/rust.md" 'Default layered layout example:' 'styleguide default layout example'
 require_line "TAKT_TRACK_TRACEABILITY.md" '役割分担（固定）' 'traceability role section'
 require_line "TAKT_TRACK_TRACEABILITY.md" 'scripts-selftest-local' 'traceability scripts selftest gate'
 require_line "TAKT_TRACK_TRACEABILITY.md" 'hooks-selftest-local' 'traceability hooks selftest gate'

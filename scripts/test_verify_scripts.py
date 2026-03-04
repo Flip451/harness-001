@@ -31,6 +31,49 @@ class VerifyScriptsTest(unittest.TestCase):
                 check=False,
             )
 
+    def claude_workspace_map_fixture(self) -> str:
+        return "\n".join(
+            [
+                "project-docs/conventions/",
+                "",
+                "## 7. Workspace Map",
+                "",
+                "```text",
+                "Cargo.toml",
+                "apps/",
+                "├── api/",
+                "└── server/",
+                "libs/",
+                "├── domain/",
+                "├── usecase/",
+                "└── infrastructure/",
+                "project-docs/",
+                "└── conventions/",
+                "track/",
+                "└── items/<id>/",
+                "```",
+            ]
+        ) + "\n"
+
+    def styleguide_workspace_section_fixture(self) -> str:
+        return "\n".join(
+            [
+                "Use `docs/architecture-rules.json` as the source of truth for actual workspace member paths and dependency direction.",
+                "",
+                "Default layered layout example:",
+                "",
+                "```text",
+                "apps/",
+                "├── api/",
+                "└── server/",
+                "libs/",
+                "├── domain/",
+                "├── usecase/",
+                "└── infrastructure/",
+                "```",
+            ]
+        ) + "\n"
+
     def setup_verify_architecture_docs_fixture(self, root: Path) -> None:
         scripts_dir = root / "scripts"
         (scripts_dir / "convention_docs.py").write_text(
@@ -120,8 +163,8 @@ class VerifyScriptsTest(unittest.TestCase):
         )
         styleguide_dir = root / "track" / "code_styleguides"
         styleguide_dir.mkdir(parents=True, exist_ok=True)
-        (styleguide_dir / "rust.md").write_text("apps/\nlibs/\n", encoding="utf-8")
-        (root / "CLAUDE.md").write_text("apps/\nlibs/\n", encoding="utf-8")
+        (styleguide_dir / "rust.md").write_text(self.styleguide_workspace_section_fixture(), encoding="utf-8")
+        (root / "CLAUDE.md").write_text(self.claude_workspace_map_fixture(), encoding="utf-8")
         (root / ".codex").mkdir(parents=True, exist_ok=True)
         (root / ".codex" / "instructions.md").write_text("base instructions\n", encoding="utf-8")
         (docs_dir / "README.md").write_text("base docs\n", encoding="utf-8")
@@ -508,6 +551,22 @@ class VerifyScriptsTest(unittest.TestCase):
         self.assertIn("deny.toml layer policy mismatch", result.stdout + result.stderr)
         self.assertIn("verify_architecture_docs FAILED", result.stdout)
 
+    def test_verify_architecture_docs_rejects_missing_claude_workspace_member(self) -> None:
+        def setup(root: Path) -> None:
+            self.setup_verify_architecture_docs_fixture(root)
+            claude_path = root / "CLAUDE.md"
+            claude_path.write_text(
+                claude_path.read_text(encoding="utf-8").replace("└── server/\n", ""),
+                encoding="utf-8",
+            )
+
+        result = self.run_script("verify_architecture_docs.sh", setup)
+
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("Workspace Map is missing workspace members", result.stdout + result.stderr)
+        self.assertIn("apps/server", result.stdout + result.stderr)
+        self.assertIn("verify_architecture_docs FAILED", result.stdout)
+
     def test_verify_architecture_docs_accepts_fully_bootstrapped_conventions(self) -> None:
         def setup(root: Path) -> None:
             self.setup_verify_architecture_docs_fixture(root)
@@ -527,7 +586,6 @@ class VerifyScriptsTest(unittest.TestCase):
                 encoding="utf-8",
             )
             (conventions_dir / "api-design.md").write_text("# API Design\n", encoding="utf-8")
-            (root / "CLAUDE.md").write_text("apps/\nlibs/\nproject-docs/conventions/\n", encoding="utf-8")
             (root / ".codex" / "instructions.md").write_text("project-docs/conventions/\n", encoding="utf-8")
             (root / "docs" / "README.md").write_text("project-docs/conventions/\n", encoding="utf-8")
             (root / "DEVELOPER_AI_WORKFLOW.md").write_text(

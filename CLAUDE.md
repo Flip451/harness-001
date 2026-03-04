@@ -163,6 +163,9 @@ After such changes, run `cargo make ci`.
 
 ## 7. Workspace Map
 
+This tree should mirror the current workspace member paths from `docs/architecture-rules.json`.
+The default template uses `apps/` and `libs/`, but other roots are allowed when this map stays in sync.
+
 ```text
 Cargo.toml                  # workspace definition
 apps/

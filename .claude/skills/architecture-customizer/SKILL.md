@@ -16,15 +16,16 @@ Use this workflow when architecture changes are requested.
 
 ## Step 1: Define Target Crate Map
 
-Write the target map before any edits:
+Write the target map before any edits using workspace member paths:
 
 ```text
-apps/<entry-1>
-apps/<entry-2>
-libs/<layer-1>
-libs/<layer-2>
+<root-a>/<crate-a>
+<root-a>/<crate-b>
+<root-b>/<crate-c>
 ...
 ```
+
+Default template examples often use `apps/<entry>` and `libs/<layer>`, but other roots are allowed if `docs/architecture-rules.json`, enforcement, and docs are updated together.
 
 Define which crates may depend on which crates.
 

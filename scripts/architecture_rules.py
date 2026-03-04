@@ -27,6 +27,10 @@ def deny_toml_path() -> Path:
     return project_root() / "deny.toml"
 
 
+def claude_md_path() -> Path:
+    return project_root() / "CLAUDE.md"
+
+
 def load_rules() -> dict:
     with open(rules_path(), encoding="utf-8") as handle:
         return json.load(handle)
@@ -157,6 +161,115 @@ def parse_deny_rules(deny_text: str) -> list[dict]:
     return rules
 
 
+def extract_workspace_map_block(claude_text: str) -> list[str]:
+    lines = claude_text.splitlines()
+    in_section = False
+    in_code_block = False
+    block: list[str] = []
+
+    for line in lines:
+        stripped = line.strip()
+        if not in_section:
+            if stripped == "## 7. Workspace Map":
+                in_section = True
+            continue
+
+        if not in_code_block:
+            if stripped == "```text":
+                in_code_block = True
+                continue
+            if stripped.startswith("## "):
+                break
+            continue
+
+        if stripped == "```":
+            return block
+        block.append(line.rstrip("\n"))
+
+    if not in_section:
+        raise ValueError("CLAUDE.md is missing the '## 7. Workspace Map' section")
+    if not in_code_block:
+        raise ValueError("CLAUDE.md Workspace Map section is missing a ```text code block")
+    raise ValueError("CLAUDE.md Workspace Map code block is not closed")
+
+
+WORKSPACE_TREE_ENTRY_PATTERN = re.compile(
+    r"^(?P<prefix>(?:(?:│   )|(?:    ))*)(?P<branch>├── |└── )(?P<entry>.+)$"
+)
+
+
+def claude_workspace_map_paths(claude_text: str) -> set[str]:
+    block = extract_workspace_map_block(claude_text)
+    stack: list[str] = []
+    paths: set[str] = set()
+
+    for raw_line in block:
+        content = raw_line.split("#", 1)[0].rstrip()
+        if not content.strip():
+            continue
+
+        tree_match = WORKSPACE_TREE_ENTRY_PATTERN.match(content)
+        if tree_match:
+            entry = tree_match.group("entry").strip()
+            depth = len(tree_match.group("prefix")) // 4 + 1
+        else:
+            entry = content.strip()
+            depth = 0
+
+        if not entry.endswith("/"):
+            if depth == 0:
+                stack = []
+            continue
+
+        directory = entry[:-1]
+        if depth == 0:
+            stack = [directory]
+        else:
+            if len(stack) < depth:
+                raise ValueError(
+                    f"CLAUDE.md Workspace Map has an invalid tree structure near '{raw_line.strip()}'"
+                )
+            stack = stack[:depth]
+            stack.append(directory)
+
+        paths.add("/".join(stack))
+
+    return paths
+
+
+def verify_claude_workspace_map(root: Path | None = None) -> list[str]:
+    repo_root = root or project_root()
+    claude_file = repo_root / "CLAUDE.md"
+    rules_file = repo_root / "docs" / "architecture-rules.json"
+
+    errors: list[str] = []
+    try:
+        claude_text = claude_file.read_text(encoding="utf-8")
+    except OSError as err:
+        return [f"Failed to read CLAUDE.md: {err}"]
+
+    try:
+        with open(rules_file, encoding="utf-8") as handle:
+            rules = json.load(handle)
+        expected_members = workspace_members(rules)
+    except (OSError, json.JSONDecodeError, ValueError) as err:
+        return [f"Failed to load architecture rules: {err}"]
+
+    try:
+        workspace_map_paths = claude_workspace_map_paths(claude_text)
+    except ValueError as err:
+        return [str(err)]
+
+    missing = [member for member in expected_members if member not in workspace_map_paths]
+    if missing:
+        errors.append(
+            "CLAUDE.md Workspace Map is missing workspace members: "
+            + ", ".join(missing)
+        )
+
+    return errors
+
+
 def verify_sync(root: Path | None = None) -> list[str]:
     repo_root = root or project_root()
     rules_file = repo_root / "docs" / "architecture-rules.json"
@@ -228,11 +341,22 @@ def run_verify_sync() -> int:
     return 0
 
 
+def run_verify_claude_workspace_map() -> int:
+    errors = verify_claude_workspace_map()
+    if errors:
+        for error in errors:
+            print(f"[ERROR] {error}", file=sys.stderr)
+        return 1
+    print("[OK] CLAUDE.md Workspace Map covers all workspace members")
+    return 0
+
+
 def show_help() -> int:
     print("Usage:")
     print("  python3 scripts/architecture_rules.py workspace-members")
     print("  python3 scripts/architecture_rules.py direct-checks")
     print("  python3 scripts/architecture_rules.py verify-sync")
+    print("  python3 scripts/architecture_rules.py verify-claude-workspace-map")
     return 0
 
 
@@ -244,6 +368,8 @@ def main(argv: list[str] | None = None) -> int:
     command = args[1]
     if command == "verify-sync":
         return run_verify_sync()
+    if command == "verify-claude-workspace-map":
+        return run_verify_claude_workspace_map()
 
     rules = load_rules()
     if command == "workspace-members":
