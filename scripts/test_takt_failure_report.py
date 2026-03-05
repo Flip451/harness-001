@@ -72,6 +72,26 @@ class TaktFailureReportTest(unittest.TestCase):
             self.assertEqual(code, 1)
             self.assertIn("Output file not found", stderr.getvalue())
 
+    def test_main_accepts_cargo_make_separator(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            root = Path(tmp_dir)
+            output_file = root / ".takt" / "last-failure.log"
+            output_file.parent.mkdir(parents=True, exist_ok=True)
+            output_file.write_text("error[E0382]: use of moved value\n", encoding="utf-8")
+
+            with mock.patch.object(takt_failure_report, "project_root", return_value=root):
+                code = takt_failure_report.main(
+                    [
+                        "takt_failure_report.py",
+                        "--",
+                        "--command",
+                        "cargo make test-one-exec failing_test",
+                    ]
+                )
+
+            self.assertEqual(code, 0)
+            self.assertTrue((root / ".takt" / "debug-report.md").exists())
+
     def test_main_rejects_paths_outside_project_root(self) -> None:
         with tempfile.TemporaryDirectory() as tmp_dir:
             root = Path(tmp_dir)

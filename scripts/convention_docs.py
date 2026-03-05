@@ -233,9 +233,9 @@ def verify_index() -> int:
     actual = match.group(0)
     if actual != expected:
         print("[ERROR] Convention README index is out of sync.", file=sys.stderr)
-        print("To fix: run `python3 scripts/convention_docs.py update-index`.", file=sys.stderr)
+        print("To fix: run `cargo make conventions-update-index`.", file=sys.stderr)
         print(
-            "If you just added a convention document, re-run `python3 scripts/convention_docs.py add ...`.",
+            "If you just added a convention document, re-run `cargo make conventions-add ...`.",
             file=sys.stderr,
         )
         return 1
@@ -259,7 +259,11 @@ def build_parser() -> argparse.ArgumentParser:
 
 def main(argv: list[str]) -> int:
     parser = build_parser()
-    args = parser.parse_args(argv[1:])
+    cli_args = argv[1:]
+    # `cargo make <task> -- ...` may pass `--` between subcommand and its args.
+    if len(cli_args) >= 2 and cli_args[1] == "--":
+        cli_args = [cli_args[0], *cli_args[2:]]
+    args = parser.parse_args(cli_args)
 
     if args.command == "add":
         return add_document(args.name, args.title, args.summary, args.slug)

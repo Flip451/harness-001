@@ -9,9 +9,9 @@ Execution rules:
 - Ask only for missing values. Minimum required input is the convention name.
 - If the user gives a free-form title or non-ASCII name, suggest and confirm an ASCII kebab-case slug separately.
 - Suggest a concise title and one-line purpose summary if the user did not provide them.
-- Prefer `python3 scripts/convention_docs.py add <name> --slug <slug> --title <title> --summary <summary>` when a separate slug is needed.
+- Prefer `cargo make conventions-add -- <name> --slug <slug> --title <title> --summary <summary>` when a separate slug is needed.
 - After creation, run:
-  - `python3 scripts/convention_docs.py verify-index`
+  - `cargo make conventions-verify-index`
   - `cargo make verify-arch-docs`
 - If the new convention changes user-facing workflow guidance, update:
   - `CLAUDE.md`

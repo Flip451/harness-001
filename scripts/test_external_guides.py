@@ -171,6 +171,7 @@ class ExternalGuidesTest(unittest.TestCase):
 
         self.assertEqual(code, 0)
         self.assertIn("cargo make guides-list", stdout.getvalue())
+        self.assertIn("cargo make guides-add --", stdout.getvalue())
 
     def test_main_help_does_not_require_registry(self) -> None:
         stdout = io.StringIO()
@@ -222,6 +223,37 @@ class ExternalGuidesTest(unittest.TestCase):
         self.assertEqual(added["raw_url"], "https://raw.githubusercontent.com/example/repo/main/docs/guide.md")
         self.assertEqual(added["cache_path"], ".cache/external-guides/new-guide.md")
         self.assertEqual(added["trigger_keywords"], ["sql"])
+
+    def test_add_guide_accepts_cargo_make_separator(self) -> None:
+        registry = json.loads(json.dumps(self.registry))
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            root = Path(tmp_dir)
+            docs_dir = root / "docs"
+            docs_dir.mkdir(parents=True, exist_ok=True)
+            registry_file = docs_dir / "external-guides.json"
+            registry_file.write_text(json.dumps(registry, ensure_ascii=False, indent=2), encoding="utf-8")
+
+            with mock.patch.object(external_guides, "project_root", return_value=root):
+                code = external_guides.main(
+                    [
+                        "external_guides.py",
+                        "add",
+                        "--",
+                        "--id",
+                        "separator-guide",
+                        "--title",
+                        "Separator Guide",
+                        "--source-url",
+                        "https://example.com/guide.md",
+                        "--license",
+                        "MIT",
+                    ]
+                )
+
+            updated = json.loads(registry_file.read_text(encoding="utf-8"))
+
+        self.assertEqual(code, 0)
+        self.assertTrue(any(guide["id"] == "separator-guide" for guide in updated["guides"]))
 
     def test_add_guide_rejects_duplicate_id(self) -> None:
         registry = json.loads(json.dumps(self.registry))

@@ -39,18 +39,61 @@ require_line "$SETTINGS" '.claude/hooks/post-implementation-review.py' 'post-imp
 # Delegation runtime capabilities.
 require_line "$SETTINGS" 'Bash(codex:*)' 'codex permission'
 require_line "$SETTINGS" 'Bash(gemini:*)' 'gemini permission'
-require_line "$SETTINGS" 'Bash(takt:*)' 'takt permission'
 require_line "$SETTINGS" '"CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS": "1"' 'agent teams enabled'
-require_line "$SETTINGS" 'Bash(python3 scripts/architecture_rules.py:*)' 'architecture rules python permission'
-require_line "$SETTINGS" 'Bash(python3 scripts/convention_docs.py:*)' 'convention docs python permission'
-require_line "$SETTINGS" 'Bash(python3 scripts/external_guides.py:*)' 'external guides python permission'
-require_line "$SETTINGS" 'Bash(python3 scripts/takt_failure_report.py:*)' 'takt failure report python permission'
-require_line "$SETTINGS" 'Bash(python3 -m unittest:*)' 'python unittest permission'
+require_line "$SETTINGS" 'Bash(cargo make architecture-rules-verify-sync:*)' 'architecture rules wrapper permission'
+require_line "$SETTINGS" 'Bash(cargo make conventions-add:*)' 'convention docs wrapper permission'
+require_line "$SETTINGS" 'Bash(cargo make guides-add:*)' 'external guides wrapper permission'
+require_line "$SETTINGS" 'Bash(cargo make takt-failure-report:*)' 'takt failure report wrapper permission'
+require_line "$SETTINGS" 'Bash(cargo make ci:*)' 'cargo make ci permission'
+require_line "$SETTINGS" 'Bash(cargo make build-tools:*)' 'cargo make build-tools permission'
+require_line "$SETTINGS" 'Bash(cargo make takt-full-cycle:*)' 'cargo make takt-full-cycle permission'
+require_line "$SETTINGS" 'Bash(cargo make note:*)' 'cargo make note permission'
 
 # Verify that git add and git commit are NOT in the allow list.
 # Both are routed through cargo make add / cargo make commit (enforced by the hook).
 # Bash(git:*) would silently allow all git subcommands; granular read-only entries are used instead.
-for forbidden in '"Bash(git:*)"' '"Bash(git add:*)"' '"Bash(git commit:*)"' '"Bash(xargs:*)"' '"Bash(python3:*)"'; do
+for forbidden in \
+  '"Bash(git:*)"' \
+  '"Bash(git add:*)"' \
+  '"Bash(git commit:*)"' \
+  '"Bash(git remote:*)"' \
+  '"Bash(git tag:*)"' \
+  '"Bash(cat:*)"' \
+  '"Bash(ls:*)"' \
+  '"Bash(find:*)"' \
+  '"Bash(grep:*)"' \
+  '"Bash(head:*)"' \
+  '"Bash(tail:*)"' \
+  '"Bash(wc:*)"' \
+  '"Bash(sort:*)"' \
+  '"Bash(uniq:*)"' \
+  '"Bash(diff:*)"' \
+  '"Bash(echo:*)"' \
+  '"Bash(pwd:*)"' \
+  '"Bash(cd:*)"' \
+  '"Bash(mkdir:*)"' \
+  '"Bash(touch:*)"' \
+  '"Bash(cp:*)"' \
+  '"Bash(mv:*)"' \
+  '"Bash(chmod:*)"' \
+  '"Bash(cargo:*)"' \
+  '"Bash(takt:*)"' \
+  '"Bash(docker:*)"' \
+  '"Bash(docker-compose:*)"' \
+  '"Bash(rustup:*)"' \
+  '"Bash(rustfmt:*)"' \
+  '"Bash(jq:*)"' \
+  '"Bash(sed:*)"' \
+  '"Bash(awk:*)"' \
+  '"Bash(env:*)"' \
+  '"Bash(xargs:*)"' \
+  '"Bash(python3:*)"' \
+  '"Bash(pytest:*)"' \
+  '"Bash(python3 scripts/architecture_rules.py:*)"' \
+  '"Bash(python3 scripts/convention_docs.py:*)"' \
+  '"Bash(python3 scripts/external_guides.py:*)"' \
+  '"Bash(python3 scripts/takt_failure_report.py:*)"' \
+; do
   if rg -qF "$forbidden" "$SETTINGS"; then
     echo "[ERROR] $SETTINGS contains $forbidden — direct git staging/commit would be silently allowed"
     FAILED=1
@@ -62,6 +105,14 @@ done
 require_line "$SETTINGS" 'Bash(git status:*)' 'git status permission'
 require_line "$SETTINGS" 'Bash(git diff:*)' 'git diff permission'
 require_line "$SETTINGS" 'Bash(git log:*)' 'git log permission'
+require_line "$SETTINGS" 'Bash(git branch:*)' 'git branch permission (create/rename)'
+
+# Guarded staging/commit paths should be permitted via cargo make wrappers.
+require_line "$SETTINGS" 'Bash(cargo make add:*)' 'cargo make add permission'
+require_line "$SETTINGS" 'Bash(cargo make commit:*)' 'cargo make commit permission'
+
+# Private local tasks must not be invokable directly from host shell.
+require_line "$SETTINGS" 'Bash(cargo make --allow-private:*)' 'host allow-private deny rule'
 
 # Verify the hard-block hook file exists and blocks both git add and git commit.
 BLOCK_HOOK=".claude/hooks/block-direct-git-ops.py"
@@ -86,6 +137,12 @@ else
     FAILED=1
   else
     echo "[OK] $BLOCK_HOOK: git commit block confirmed"
+  fi
+  if ! rg -q 'GIT_BRANCH_DELETE_MESSAGE' "$BLOCK_HOOK"; then
+    echo "[ERROR] $BLOCK_HOOK does not block git branch delete"
+    FAILED=1
+  else
+    echo "[OK] $BLOCK_HOOK: git branch delete block confirmed"
   fi
 fi
 

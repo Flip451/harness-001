@@ -156,7 +156,10 @@ def build_parser() -> argparse.ArgumentParser:
 
 def main(argv: list[str] | None = None) -> int:
     parser = build_parser()
-    args = parser.parse_args(argv[1:] if argv is not None else None)
+    raw_args = argv[1:] if argv is not None else None
+    if raw_args and raw_args[0] == "--":
+        raw_args = raw_args[1:]
+    args = parser.parse_args(raw_args)
 
     try:
         output_path = resolve_project_path(args.output_file)

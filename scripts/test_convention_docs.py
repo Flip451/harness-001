@@ -138,6 +138,19 @@ class ConventionDocsTest(unittest.TestCase):
             self.assertTrue(created.exists())
             self.assertIn("# 計装方針", created.read_text(encoding="utf-8"))
 
+    def test_add_document_accepts_cargo_make_separator(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            root = Path(tmp_dir)
+            conventions = root / "project-docs" / "conventions"
+            conventions.mkdir(parents=True, exist_ok=True)
+            (conventions / "README.md").write_text(README_TEMPLATE, encoding="utf-8")
+
+            with mock.patch.object(convention_docs, "project_root", return_value=root):
+                code = convention_docs.main(["convention_docs.py", "add", "--", "api-design"])
+
+            self.assertEqual(code, 0)
+            self.assertTrue((conventions / "api-design.md").exists())
+
     def test_add_document_rejects_non_kebab_case_slug(self) -> None:
         with tempfile.TemporaryDirectory() as tmp_dir:
             root = Path(tmp_dir)

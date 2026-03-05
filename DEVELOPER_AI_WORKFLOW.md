@@ -19,7 +19,7 @@
 - 任意: `takt`（`/track:full-cycle` を使う場合のみ必要）
 
 補足: specialist capability の割り当ては `.claude/agent-profiles.json` で切り替えられる。既定 profile では `planner` / `reviewer` / `debugger` を Codex、`researcher` / `multimodal_reader` を Gemini、`implementer` を Claude Code が担当する。
-Python wrapper は `PYTHON_BIN` を優先し、未指定時は `python3` on PATH、最後に `/usr/bin/python3` を試す。
+`guides-*` / `conventions-*` / `architecture-rules-*` / `takt-failure-report` / `takt-*` は `cargo make` wrapper 経由で実行し、内部で `python3` を呼び出す。Python test（`guides-selftest` / `scripts-selftest` / `hooks-selftest`）は Docker 経由で `pytest` を実行する。`*-local` タスクは内部専用（private）とする。
 
 ### 0.2 最初にやること（初回のみ）
 
@@ -114,7 +114,7 @@ flowchart TD
 1. `[Claude Code]` `/conventions:add api-design`
 2. Claude Code が必要なら title, slug, 目的文だけ補足確認する
 3. Claude Code が `project-docs/conventions/<slug>.md` を作成し、`README.md` の索引を更新する
-4. Claude Code が `python3 scripts/convention_docs.py verify-index` と `cargo make verify-arch-docs` で整合を確認する
+4. Claude Code が `cargo make conventions-verify-index` と `cargo make verify-arch-docs` で整合を確認する
 
 ## 2. 役割分担
 
@@ -307,6 +307,7 @@ cargo make guides-setup                 # 導入フローを表示
 cargo make guides-list                  # 利用可能な外部ガイドを一覧表示
 cargo make guides-usage                 # 最小コンテキスト参照ルールを表示
 cargo make guides-fetch <guide-id>      # 必要なガイドだけローカルに取得
+cargo make guides-add -- ...            # ガイド定義を正規化して追加
 ```
 
 注: 原文は `.cache/external-guides/` に保存され、git 管理しない。

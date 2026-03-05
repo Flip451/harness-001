@@ -7,9 +7,10 @@ Read `START_HERE_HUMAN.md` first if you are new to this repository.
 ## Host Requirements
 
 - Python 3.10+ is required on the host machine.
-- `cargo make` の Python wrapper は `PYTHON_BIN` を優先し、未指定時は `python3` on PATH、最後に `/usr/bin/python3` を試す。
+- `guides-*` / `conventions-*` / `architecture-rules-*` / `takt-failure-report` / `takt-*` は `cargo make` wrapper で内部的に `python3` を実行する。
+- Python test は Docker 経由で実行する（`cargo make guides-selftest`, `cargo make scripts-selftest`, `cargo make hooks-selftest`）。
+- `*-local` タスクは内部専用（private）で、直接実行しない。
 - Claude hooks in `.claude/hooks/` run via `python3`.
-- `cargo make guides-*` also uses `python3 scripts/external_guides.py`.
 
 1. Build tool image:
 

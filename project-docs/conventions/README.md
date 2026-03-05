@@ -51,7 +51,7 @@
 
 ## Current Files
 
-この一覧は `python3 scripts/convention_docs.py add ...` により自動更新される。既知の主要カテゴリは推奨読順で並び、それ以外はファイル名順で並ぶ。
+この一覧は `cargo make conventions-add ...` により自動更新される。既知の主要カテゴリは推奨読順で並び、それ以外はファイル名順で並ぶ。
 
 <!-- convention-docs:start -->
 - No convention documents yet. Add one with `/conventions:add <name>`.

@@ -14,7 +14,6 @@ PROJECT_ROOT = Path(__file__).resolve().parent.parent
 GUIDES_STUB = textwrap.dedent(
     """\
     import json
-    import os
     import sys
 
     print(
@@ -23,7 +22,60 @@ GUIDES_STUB = textwrap.dedent(
                 "script": "external_guides.py",
                 "argv": sys.argv[1:],
                 "python": sys.executable,
-                "python_bin": os.environ.get("PYTHON_BIN"),
+            }
+        )
+    )
+    """
+)
+
+
+CONVENTIONS_STUB = textwrap.dedent(
+    """\
+    import json
+    import sys
+
+    print(
+        json.dumps(
+            {
+                "script": "convention_docs.py",
+                "argv": sys.argv[1:],
+                "python": sys.executable,
+            }
+        )
+    )
+    """
+)
+
+
+ARCH_RULES_STUB = textwrap.dedent(
+    """\
+    import json
+    import sys
+
+    print(
+        json.dumps(
+            {
+                "script": "architecture_rules.py",
+                "argv": sys.argv[1:],
+                "python": sys.executable,
+            }
+        )
+    )
+    """
+)
+
+
+TAKT_FAILURE_STUB = textwrap.dedent(
+    """\
+    import json
+    import sys
+
+    print(
+        json.dumps(
+            {
+                "script": "takt_failure_report.py",
+                "argv": sys.argv[1:],
+                "python": sys.executable,
             }
         )
     )
@@ -43,7 +95,6 @@ TAKT_STUB = textwrap.dedent(
                 "script": "takt_profile.py",
                 "argv": sys.argv[1:],
                 "python": sys.executable,
-                "python_bin": os.environ.get("PYTHON_BIN"),
                 "takt_session": os.environ.get("TAKT_SESSION"),
             }
         )
@@ -75,11 +126,10 @@ class MakeWrappersTest(unittest.TestCase):
 
     def make_fixture(self, root: Path) -> None:
         self.write_text(root / "Makefile.toml", (PROJECT_ROOT / "Makefile.toml").read_text(encoding="utf-8"))
-        self.write_text(
-            root / "scripts" / "run-python.sh",
-            (PROJECT_ROOT / "scripts" / "run-python.sh").read_text(encoding="utf-8"),
-        )
         self.write_text(root / "scripts" / "external_guides.py", GUIDES_STUB)
+        self.write_text(root / "scripts" / "convention_docs.py", CONVENTIONS_STUB)
+        self.write_text(root / "scripts" / "architecture_rules.py", ARCH_RULES_STUB)
+        self.write_text(root / "scripts" / "takt_failure_report.py", TAKT_FAILURE_STUB)
         self.write_text(root / "scripts" / "takt_profile.py", TAKT_STUB)
 
         for test_name in (
@@ -88,13 +138,43 @@ class MakeWrappersTest(unittest.TestCase):
             "test_convention_docs.py",
             "test_external_guides.py",
             "test_make_wrappers.py",
-            "test_run_python_wrapper.py",
             "test_takt_failure_report.py",
             "test_takt_profile.py",
         ):
             self.write_text(root / "scripts" / test_name, PASSING_TEST)
 
         self.write_text(root / ".claude" / "hooks" / "test_wrapper_hook.py", PASSING_TEST)
+        self.make_python3_stub(root)
+        self.make_pytest_stub(root)
+
+    def make_python3_stub(self, root: Path) -> Path:
+        python3_path = root / "bin" / "python3"
+        self.write_text(
+            python3_path,
+            textwrap.dedent(
+                f"""\
+                #!/usr/bin/env bash
+                exec "{sys.executable}" "$@"
+                """
+            ),
+        )
+        os.chmod(python3_path, 0o755)
+        return python3_path
+
+    def make_pytest_stub(self, root: Path) -> Path:
+        pytest_path = root / "bin" / "pytest"
+        self.write_text(
+            pytest_path,
+            textwrap.dedent(
+                """\
+                #!/usr/bin/env bash
+                echo "pytest stub: $*"
+                exit 0
+                """
+            ),
+        )
+        os.chmod(pytest_path, 0o755)
+        return pytest_path
 
     def make_docker_stub(self, root: Path) -> Path:
         docker_path = root / "bin" / "docker"
@@ -129,11 +209,18 @@ class MakeWrappersTest(unittest.TestCase):
         task: str,
         *args: str,
         env_updates: dict[str, str] | None = None,
+        allow_private: bool = False,
     ) -> subprocess.CompletedProcess[str]:
+        env = {**os.environ, **(env_updates or {})}
+        env["PATH"] = str(root / "bin") + os.pathsep + env["PATH"]
+        command = ["cargo", "make"]
+        if allow_private:
+            command.append("--allow-private")
+        command.extend([task, *args])
         return subprocess.run(
-            ["cargo", "make", task, *args],
+            command,
             cwd=root,
-            env={**os.environ, "PYTHON_BIN": sys.executable, **(env_updates or {})},
+            env=env,
             text=True,
             capture_output=True,
             check=False,
@@ -156,6 +243,11 @@ class MakeWrappersTest(unittest.TestCase):
                 ("guides-fetch", ("demo-guide",), ["fetch", "demo-guide"]),
                 ("guides-usage", (), ["usage"]),
                 ("guides-setup", (), ["setup"]),
+                (
+                    "guides-add",
+                    ("--", "--id", "demo-guide", "--title", "Demo Guide", "--source-url", "https://example.com/demo.md", "--license", "MIT"),
+                    ["add", "--", "--id", "demo-guide", "--title", "Demo Guide", "--source-url", "https://example.com/demo.md", "--license", "MIT"],
+                ),
             )
             for task, args, expected in cases:
                 result = self.run_make(root, task, *args)
@@ -163,8 +255,60 @@ class MakeWrappersTest(unittest.TestCase):
                 payload = self.parse_json_line(result.stdout)
                 self.assertEqual(payload["script"], "external_guides.py")
                 self.assertEqual(payload["argv"], expected)
-                self.assertEqual(payload["python"], sys.executable)
-                self.assertEqual(payload["python_bin"], sys.executable)
+                self.assertIn("python", str(payload["python"]))
+
+    def test_conventions_wrappers_smoke(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            root = Path(tmp_dir)
+            self.make_fixture(root)
+
+            cases = (
+                (
+                    "conventions-add",
+                    ("api-design",),
+                    ["add", "api-design"],
+                ),
+                ("conventions-update-index", (), ["update-index"]),
+                ("conventions-verify-index", (), ["verify-index"]),
+            )
+            for task, args, expected in cases:
+                result = self.run_make(root, task, *args)
+                self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                payload = self.parse_json_line(result.stdout)
+                self.assertEqual(payload["script"], "convention_docs.py")
+                self.assertEqual(payload["argv"], expected)
+                self.assertIn("python", str(payload["python"]))
+
+    def test_architecture_rules_wrappers_smoke(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            root = Path(tmp_dir)
+            self.make_fixture(root)
+
+            cases = (
+                ("architecture-rules-workspace-members", ["workspace-members"]),
+                ("architecture-rules-direct-checks", ["direct-checks"]),
+                ("architecture-rules-verify-sync", ["verify-sync"]),
+                ("architecture-rules-verify-claude-workspace-map", ["verify-claude-workspace-map"]),
+            )
+            for task, expected in cases:
+                result = self.run_make(root, task)
+                self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                payload = self.parse_json_line(result.stdout)
+                self.assertEqual(payload["script"], "architecture_rules.py")
+                self.assertEqual(payload["argv"], expected)
+                self.assertIn("python", str(payload["python"]))
+
+    def test_takt_failure_report_wrapper_smoke(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            root = Path(tmp_dir)
+            self.make_fixture(root)
+
+            result = self.run_make(root, "takt-failure-report", "--", "--command", "cargo make test")
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            payload = self.parse_json_line(result.stdout)
+            self.assertEqual(payload["script"], "takt_failure_report.py")
+            self.assertEqual(payload["argv"], ["--", "--command", "cargo make test"])
+            self.assertIn("python", str(payload["python"]))
 
     def test_selftest_wrappers_smoke(self) -> None:
         with tempfile.TemporaryDirectory() as tmp_dir:
@@ -173,11 +317,11 @@ class MakeWrappersTest(unittest.TestCase):
 
             # make_fixture replaces every referenced selftest target with PASSING_TEST,
             # so this smoke test validates wrapper wiring without executing production tests.
-            for task in ("guides-selftest", "scripts-selftest-local", "hooks-selftest-local"):
-                result = self.run_make(root, task)
+            for task in ("guides-selftest-local", "scripts-selftest-local", "hooks-selftest-local"):
+                result = self.run_make(root, task, allow_private=True)
                 self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
                 combined_output = result.stdout + result.stderr
-                self.assertIn("OK", combined_output)
+                self.assertIn("pytest stub:", combined_output)
 
     def test_takt_wrappers_smoke(self) -> None:
         with tempfile.TemporaryDirectory() as tmp_dir:
@@ -199,8 +343,7 @@ class MakeWrappersTest(unittest.TestCase):
                 payload = self.parse_json_line(result.stdout)
                 self.assertEqual(payload["script"], "takt_profile.py")
                 self.assertEqual(payload["argv"], expected)
-                self.assertEqual(payload["python"], sys.executable)
-                self.assertEqual(payload["python_bin"], sys.executable)
+                self.assertIn("python", str(payload["python"]))
                 self.assertEqual(payload["takt_session"], "1")
 
     def test_docker_wrappers_smoke(self) -> None:
@@ -210,8 +353,9 @@ class MakeWrappersTest(unittest.TestCase):
             self.make_docker_stub(root)
 
             cases = (
-                ("scripts-selftest", (), ["compose", "run", "--rm", "tools", "cargo", "make", "scripts-selftest-local"]),
-                ("hooks-selftest", (), ["compose", "run", "--rm", "tools", "cargo", "make", "hooks-selftest-local"]),
+                ("guides-selftest", (), ["compose", "run", "--rm", "tools", "cargo", "make", "--allow-private", "guides-selftest-local"]),
+                ("scripts-selftest", (), ["compose", "run", "--rm", "tools", "cargo", "make", "--allow-private", "scripts-selftest-local"]),
+                ("hooks-selftest", (), ["compose", "run", "--rm", "tools", "cargo", "make", "--allow-private", "hooks-selftest-local"]),
                 ("build-tools", (), ["compose", "build", "tools"]),
                 ("build-dev", (), ["compose", "-f", "compose.yml", "-f", "compose.dev.yml", "build", "app"]),
                 ("up", (), ["compose", "-f", "compose.yml", "-f", "compose.dev.yml", "up", "-d", "app"]),
@@ -221,34 +365,34 @@ class MakeWrappersTest(unittest.TestCase):
                 ("shell", (), ["compose", "run", "--rm", "tools", "bash"]),
                 ("tools-up", (), ["compose", "up", "-d", "tools-daemon"]),
                 ("tools-down", (), ["compose", "stop", "tools-daemon"]),
-                ("fmt-exec", (), ["compose", "exec", "-T", "tools-daemon", "cargo", "make", "fmt-local"]),
-                ("clippy-exec", (), ["compose", "exec", "-T", "tools-daemon", "cargo", "make", "clippy-local"]),
-                ("test-exec", (), ["compose", "exec", "-T", "tools-daemon", "cargo", "make", "test-local"]),
+                ("fmt-exec", (), ["compose", "exec", "-T", "tools-daemon", "cargo", "make", "--allow-private", "fmt-local"]),
+                ("clippy-exec", (), ["compose", "exec", "-T", "tools-daemon", "cargo", "make", "--allow-private", "clippy-local"]),
+                ("test-exec", (), ["compose", "exec", "-T", "tools-daemon", "cargo", "make", "--allow-private", "test-local"]),
                 ("test-one-exec", ("server::tests",), ["compose", "exec", "-T", "tools-daemon", "cargo", "nextest", "run", "server::tests"]),
-                ("check-exec", (), ["compose", "exec", "-T", "tools-daemon", "cargo", "make", "check-local"]),
-                ("machete-exec", (), ["compose", "exec", "-T", "tools-daemon", "cargo", "make", "machete-local"]),
-                ("deny-exec", (), ["compose", "exec", "-T", "tools-daemon", "cargo", "make", "deny-local"]),
-                ("llvm-cov-exec", (), ["compose", "exec", "-T", "tools-daemon", "cargo", "make", "llvm-cov-local"]),
-                ("fmt", (), ["compose", "run", "--rm", "tools", "cargo", "make", "fmt-local"]),
-                ("fmt-check", (), ["compose", "run", "--rm", "tools", "cargo", "make", "fmt-check-local"]),
-                ("clippy", (), ["compose", "run", "--rm", "tools", "cargo", "make", "clippy-local"]),
-                ("test", (), ["compose", "run", "--rm", "tools", "cargo", "make", "test-local"]),
-                ("test-doc", (), ["compose", "run", "--rm", "tools", "cargo", "make", "test-doc-local"]),
-                ("test-nocapture", (), ["compose", "run", "--rm", "tools", "cargo", "make", "test-nocapture-local"]),
+                ("check-exec", (), ["compose", "exec", "-T", "tools-daemon", "cargo", "make", "--allow-private", "check-local"]),
+                ("machete-exec", (), ["compose", "exec", "-T", "tools-daemon", "cargo", "make", "--allow-private", "machete-local"]),
+                ("deny-exec", (), ["compose", "exec", "-T", "tools-daemon", "cargo", "make", "--allow-private", "deny-local"]),
+                ("llvm-cov-exec", (), ["compose", "exec", "-T", "tools-daemon", "cargo", "make", "--allow-private", "llvm-cov-local"]),
+                ("fmt", (), ["compose", "run", "--rm", "tools", "cargo", "make", "--allow-private", "fmt-local"]),
+                ("fmt-check", (), ["compose", "run", "--rm", "tools", "cargo", "make", "--allow-private", "fmt-check-local"]),
+                ("clippy", (), ["compose", "run", "--rm", "tools", "cargo", "make", "--allow-private", "clippy-local"]),
+                ("test", (), ["compose", "run", "--rm", "tools", "cargo", "make", "--allow-private", "test-local"]),
+                ("test-doc", (), ["compose", "run", "--rm", "tools", "cargo", "make", "--allow-private", "test-doc-local"]),
+                ("test-nocapture", (), ["compose", "run", "--rm", "tools", "cargo", "make", "--allow-private", "test-nocapture-local"]),
                 ("bacon", (), ["compose", "-f", "compose.yml", "-f", "compose.dev.yml", "run", "--rm", "app", "bacon"]),
                 ("bacon-test", (), ["compose", "-f", "compose.yml", "-f", "compose.dev.yml", "run", "--rm", "app", "bacon", "test", "--headless"]),
-                ("check", (), ["compose", "run", "--rm", "tools", "cargo", "make", "check-local"]),
-                ("deny", (), ["compose", "run", "--rm", "tools", "cargo", "make", "deny-local"]),
-                ("machete", (), ["compose", "run", "--rm", "tools", "cargo", "make", "machete-local"]),
-                ("clippy-tests", (), ["compose", "run", "--rm", "tools", "cargo", "make", "clippy-tests-local"]),
-                ("llvm-cov", (), ["compose", "run", "--rm", "tools", "cargo", "make", "llvm-cov-local"]),
-                ("check-layers", (), ["compose", "run", "--rm", "tools", "cargo", "make", "check-layers-local"]),
-                ("verify-arch-docs", (), ["compose", "run", "--rm", "tools", "cargo", "make", "verify-arch-docs-local"]),
-                ("verify-plan-progress", (), ["compose", "run", "--rm", "tools", "cargo", "make", "verify-plan-progress-local"]),
-                ("verify-track-metadata", (), ["compose", "run", "--rm", "tools", "cargo", "make", "verify-track-metadata-local"]),
-                ("verify-tech-stack", (), ["compose", "run", "--rm", "tools", "cargo", "make", "verify-tech-stack-local"]),
-                ("verify-orchestra", (), ["compose", "run", "--rm", "tools", "cargo", "make", "verify-orchestra-local"]),
-                ("ci", (), ["compose", "run", "--rm", "tools", "cargo", "make", "ci-local"]),
+                ("check", (), ["compose", "run", "--rm", "tools", "cargo", "make", "--allow-private", "check-local"]),
+                ("deny", (), ["compose", "run", "--rm", "tools", "cargo", "make", "--allow-private", "deny-local"]),
+                ("machete", (), ["compose", "run", "--rm", "tools", "cargo", "make", "--allow-private", "machete-local"]),
+                ("clippy-tests", (), ["compose", "run", "--rm", "tools", "cargo", "make", "--allow-private", "clippy-tests-local"]),
+                ("llvm-cov", (), ["compose", "run", "--rm", "tools", "cargo", "make", "--allow-private", "llvm-cov-local"]),
+                ("check-layers", (), ["compose", "run", "--rm", "tools", "cargo", "make", "--allow-private", "check-layers-local"]),
+                ("verify-arch-docs", (), ["compose", "run", "--rm", "tools", "cargo", "make", "--allow-private", "verify-arch-docs-local"]),
+                ("verify-plan-progress", (), ["compose", "run", "--rm", "tools", "cargo", "make", "--allow-private", "verify-plan-progress-local"]),
+                ("verify-track-metadata", (), ["compose", "run", "--rm", "tools", "cargo", "make", "--allow-private", "verify-track-metadata-local"]),
+                ("verify-tech-stack", (), ["compose", "run", "--rm", "tools", "cargo", "make", "--allow-private", "verify-tech-stack-local"]),
+                ("verify-orchestra", (), ["compose", "run", "--rm", "tools", "cargo", "make", "--allow-private", "verify-orchestra-local"]),
+                ("ci", (), ["compose", "run", "--rm", "tools", "cargo", "make", "--allow-private", "ci-local"]),
                 ("clean", (), ["compose", "down", "--volumes", "--remove-orphans"]),
             )
 

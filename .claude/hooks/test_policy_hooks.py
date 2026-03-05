@@ -16,6 +16,10 @@ class PolicyHooksTest(unittest.TestCase):
         self.assertTrue(should_block)
         self.assertEqual(message, block_direct_git_ops.GIT_ADD_MESSAGE)
 
+        should_block, message = block_direct_git_ops.check_command("git branch -d old-branch")
+        self.assertTrue(should_block)
+        self.assertEqual(message, block_direct_git_ops.GIT_BRANCH_DELETE_MESSAGE)
+
     def test_block_direct_git_ops_rejects_nested_shell_git_add(self) -> None:
         should_block, message = block_direct_git_ops.check_command("bash -lc 'git add src/lib.rs'")
         self.assertTrue(should_block)
@@ -61,12 +65,25 @@ class PolicyHooksTest(unittest.TestCase):
             should_block, _ = block_direct_git_ops.check_command(cmd)
             self.assertFalse(should_block, f"should not block: {cmd}")
 
+    def test_block_direct_git_ops_allows_git_branch_create_and_rename(self) -> None:
+        for cmd in ["git branch feature/new-api", "git branch -m feature/old feature/new", "git branch -M main trunk"]:
+            should_block, message = block_direct_git_ops.check_command(cmd)
+            self.assertFalse(should_block, f"should not block: {cmd}")
+            self.assertEqual(message, "")
+
+    def test_block_direct_git_ops_allows_guarded_make_paths(self) -> None:
+        for cmd in ["cargo make add src/lib.rs", 'cargo make commit "message"']:
+            should_block, message = block_direct_git_ops.check_command(cmd)
+            self.assertFalse(should_block, f"should not block: {cmd}")
+            self.assertEqual(message, "")
+
     def test_block_direct_git_ops_exposes_constants_checked_by_orchestra_guardrails(self) -> None:
         # verify_orchestra_guardrails.sh uses rg to find GIT_ADD_MESSAGE and GIT_COMMIT_MESSAGE
         # as proof that the blocking mechanism is in place. This test ensures those symbols
         # exist and contain meaningful content so a rename does not silently break CI.
         self.assertIn("git add", block_direct_git_ops.GIT_ADD_MESSAGE.lower())
         self.assertIn("git commit", block_direct_git_ops.GIT_COMMIT_MESSAGE.lower())
+        self.assertIn("git branch", block_direct_git_ops.GIT_BRANCH_DELETE_MESSAGE.lower())
 
 
 if __name__ == "__main__":

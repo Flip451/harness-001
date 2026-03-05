@@ -353,10 +353,10 @@ def run_verify_claude_workspace_map() -> int:
 
 def show_help() -> int:
     print("Usage:")
-    print("  python3 scripts/architecture_rules.py workspace-members")
-    print("  python3 scripts/architecture_rules.py direct-checks")
-    print("  python3 scripts/architecture_rules.py verify-sync")
-    print("  python3 scripts/architecture_rules.py verify-claude-workspace-map")
+    print("  cargo make architecture-rules-workspace-members")
+    print("  cargo make architecture-rules-direct-checks")
+    print("  cargo make architecture-rules-verify-sync")
+    print("  cargo make architecture-rules-verify-claude-workspace-map")
     return 0
 
 

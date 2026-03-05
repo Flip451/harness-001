@@ -151,8 +151,15 @@ def find_relevant_guides_for_track_workflow(
     return find_relevant_guides(combined_context, active_registry, limit=limit)
 
 
+def strip_make_separator(args: list[str]) -> list[str]:
+    # `cargo make <task> -- ...` forwards a literal `--` token. Ignore it.
+    if args and args[0] == "--":
+        return args[1:]
+    return args
+
+
 def add_guide(registry: dict, argv: list[str]) -> int:
-    args = argv[2:]
+    args = strip_make_separator(argv[2:])
     entry = {
         "trigger_keywords": [],
         "summary": [],
@@ -344,15 +351,20 @@ def show_help() -> int:
     print("  cargo make guides-fetch <guide-id ...>")
     print("  cargo make guides-usage")
     print("  cargo make guides-setup")
-    print("  python3 scripts/external_guides.py add --id <id> --title <title> --source-url <url> --license <license> [--raw-url <url>] [--cache-path <path>] [--trigger <kw>]... [--summary <text>]... [--project-usage <text>]...")
+    print(
+        "  cargo make guides-add -- --id <id> --title <title> --source-url <url> --license <license> [--raw-url <url>] [--cache-path <path>] [--trigger <kw>]... [--summary <text>]... [--project-usage <text>]..."
+    )
     print()
     print("Example:")
-    print('  python3 scripts/external_guides.py add --id pg-guide --title "PostgreSQL Guide" --source-url "https://github.com/example/repo/blob/main/docs/postgres.md" --license "CC-BY-4.0" --trigger postgres --summary "Use for schema review" --project-usage "Check before changing SQL conventions"')
+    print(
+        '  cargo make guides-add -- --id pg-guide --title "PostgreSQL Guide" --source-url "https://github.com/example/repo/blob/main/docs/postgres.md" --license "CC-BY-4.0" --trigger postgres --summary "Use for schema review" --project-usage "Check before changing SQL conventions"'
+    )
     return 0
 
 
 def main(argv: list[str]) -> int:
     command = argv[1] if len(argv) > 1 else "help"
+    command_args = strip_make_separator(argv[2:])
 
     if command in {"help", "--help", "-h"}:
         return show_help()
@@ -362,7 +374,7 @@ def main(argv: list[str]) -> int:
     if command == "list":
         return list_guides(registry)
     if command == "fetch":
-        return fetch_guides(registry, argv[2:])
+        return fetch_guides(registry, command_args)
     if command == "add":
         return add_guide(registry, argv)
     if command == "usage":

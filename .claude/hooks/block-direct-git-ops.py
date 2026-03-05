@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-PreToolUse hook: Block direct git add and git commit commands.
+PreToolUse hook: Block direct git add/commit and git branch delete commands.
 """
 
 import json
@@ -19,6 +19,10 @@ GIT_COMMIT_MESSAGE = (
 GIT_ADD_MESSAGE = (
     f"{GIT_POLICY_PREFIX} Direct `git add` is blocked.\n"
     "Run `cargo make add <files>` instead."
+)
+GIT_BRANCH_DELETE_MESSAGE = (
+    f"{GIT_POLICY_PREFIX} Direct `git branch -d/-D/--delete` is blocked.\n"
+    "Branch create/rename is allowed, but branch deletion must be done manually by the user."
 )
 SHELL_COMMAND_FLAGS = {"-c", "-lc"}
 KNOWN_SHELLS = {"bash", "sh", "zsh", "dash", "ksh"}
@@ -153,6 +157,41 @@ def _git_subcommand(command: str) -> str | None:
     return None
 
 
+def _is_git_branch_delete(command: str) -> bool:
+    tokens = _tokenize(command)
+    if not tokens:
+        return False
+
+    direct_index = _skip_env_prefix(tokens)
+    if direct_index >= len(tokens) or os.path.basename(tokens[direct_index]).lower() != "git":
+        return False
+
+    index = direct_index + 1
+    while index < len(tokens):
+        token = tokens[index]
+        if token == "--":
+            index += 1
+            break
+        if token == "-c":
+            index += 2
+            continue
+        if token.startswith("-"):
+            index += 1
+            continue
+        break
+
+    if index >= len(tokens) or tokens[index].lower() != "branch":
+        return False
+
+    index += 1
+    while index < len(tokens):
+        token = tokens[index]
+        if token in {"-d", "-D", "--delete"}:
+            return True
+        index += 1
+    return False
+
+
 def check_command(command: str) -> tuple[bool, str]:
     if not command:
         return False, ""
@@ -174,6 +213,9 @@ def check_command(command: str) -> tuple[bool, str]:
 
     if subcommand == "add":
         return True, GIT_ADD_MESSAGE
+
+    if subcommand == "branch" and _is_git_branch_delete(command):
+        return True, GIT_BRANCH_DELETE_MESSAGE
 
     return False, ""
 

@@ -25,13 +25,13 @@ Execution rules:
 - Offer `cargo make guides-fetch <id>` as the next step, but do not require it if network is unavailable.
 
 Suggested implementation path:
-- Prefer `python3 scripts/external_guides.py add ...` to write the normalized entry.
+- Prefer `cargo make guides-add ...` to write the normalized entry.
 - When showing a shell example, quote multi-word scalar values such as title, summary, and project usage.
 
 Example:
 
 ```bash
-python3 scripts/external_guides.py add \
+cargo make guides-add -- \
   --id pg-guide \
   --title "PostgreSQL Guide" \
   --source-url "https://github.com/example/repo/blob/main/docs/postgres.md" \
