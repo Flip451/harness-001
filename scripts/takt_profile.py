@@ -287,7 +287,29 @@ def encode_task_scalar(value: Any) -> str:
         return "null"
     if isinstance(value, bool):
         return "true" if value else "false"
-    return str(value)
+    text = str(value).replace("\r\n", "\n").replace("\r", "\n").replace("\n", " ")
+    if not task_scalar_requires_quotes(text):
+        return text
+    escaped = text.replace("'", "''")
+    return "'" + escaped + "'"
+
+
+def task_scalar_requires_quotes(value: str) -> bool:
+    if not value:
+        return True
+    if value != value.strip():
+        return True
+    if any(char in value for char in ("\n", "\r", "\t")):
+        return True
+    if ":" in value:
+        return True
+    if "#" in value:
+        return True
+    if value.lower() in {"true", "false", "null", "~", "yes", "no", "on", "off"}:
+        return True
+    if value[0] in "-?:,[]{}&*!|>@`%\"'":
+        return True
+    return False
 
 
 def parse_task_scalar(value: str) -> Any:
@@ -299,7 +321,10 @@ def parse_task_scalar(value: str) -> Any:
     if stripped == "null":
         return None
     if len(stripped) >= 2 and stripped[0] == stripped[-1] and stripped[0] in {"'", '"'}:
-        return stripped[1:-1]
+        unquoted = stripped[1:-1]
+        if stripped[0] == "'":
+            return unquoted.replace("''", "'")
+        return unquoted
     return stripped
 
 

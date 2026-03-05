@@ -465,6 +465,45 @@ class TaktProfileTest(unittest.TestCase):
             self.assertIn("status: pending", tasks_text)
             self.assertIn("agent_failure_streak: 0", tasks_text)
 
+    def test_write_tasks_file_quotes_yaml_sensitive_strings(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            root = Path(tmp_dir)
+            self.copy_fixture_tree(root)
+            tasks = [
+                {
+                    "name": "sample-queue-task",
+                    "status": "pending",
+                    "slug": "sample-queue-task",
+                    "summary": "sample queue task",
+                    "task_dir": ".takt/tasks/20260304-164008-sample-queue-task",
+                    "created_at": "2026-03-04T16:40:08.902Z",
+                    "agent_loop_analysis_rationale": "Don't loop: same failure #123",
+                    "agent_loop_analysis_provider": "'leading-quote",
+                    "agent_loop_analysis_decision": '"leading-dquote',
+                    "agent_loop_analysis_confidence": "'both'",
+                    "agent_circuit_breaker_reason": "line one\nline two",
+                }
+            ]
+
+            takt_profile.write_tasks_file(tasks, root)
+
+            tasks_text = (root / ".takt" / "tasks.yaml").read_text(encoding="utf-8")
+            self.assertIn("created_at: '2026-03-04T16:40:08.902Z'", tasks_text)
+            self.assertIn("agent_loop_analysis_rationale: 'Don''t loop: same failure #123'", tasks_text)
+            self.assertIn("agent_loop_analysis_provider: '''leading-quote'", tasks_text)
+            self.assertIn("agent_loop_analysis_decision: '\"leading-dquote'", tasks_text)
+            self.assertIn("agent_loop_analysis_confidence: '''both'''", tasks_text)
+            self.assertIn("agent_circuit_breaker_reason: line one line two", tasks_text)
+            self.assertNotIn("agent_circuit_breaker_reason: line one\nline two", tasks_text)
+
+            parsed_tasks = takt_profile.parse_tasks_file(root)
+            self.assertEqual(parsed_tasks[0]["created_at"], "2026-03-04T16:40:08.902Z")
+            self.assertEqual(parsed_tasks[0]["agent_loop_analysis_rationale"], "Don't loop: same failure #123")
+            self.assertEqual(parsed_tasks[0]["agent_loop_analysis_provider"], "'leading-quote")
+            self.assertEqual(parsed_tasks[0]["agent_loop_analysis_decision"], '"leading-dquote')
+            self.assertEqual(parsed_tasks[0]["agent_loop_analysis_confidence"], "'both'")
+            self.assertEqual(parsed_tasks[0]["agent_circuit_breaker_reason"], "line one line two")
+
     def test_main_prints_host_provider(self) -> None:
         stdout = io.StringIO()
         with redirect_stdout(stdout):
