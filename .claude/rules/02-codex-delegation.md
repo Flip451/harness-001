@@ -59,6 +59,31 @@ Analyze root cause (ownership/lifetime/trait bound) and suggest a fix.
 " 2>/dev/null
 ```
 
+## Sandbox and Hook Coverage Warning
+
+Claude Code hooks (`block-direct-git-ops.py`, `check-codex-before-write.py`, etc.) only intercept
+**Claude Code's own tool calls**. They do NOT apply to operations performed inside a Codex subprocess.
+
+| Sandbox | File writes | Git operations | Hook coverage |
+|---------|-------------|----------------|---------------|
+| `read-only` | Blocked by sandbox | Blocked by sandbox | N/A |
+| `workspace-write` | Allowed | **Allowed — hooks do NOT fire** | None |
+
+**Consequences when using `workspace-write`:**
+
+- Codex can run `git add` / `git commit` / `git push` directly, bypassing `block-direct-git-ops.py`.
+- Codex can write any file, bypassing `check-codex-before-write.py`.
+
+**Rules for `workspace-write` usage:**
+
+1. Prefer `read-only` for `planner` / `reviewer` / `debugger` — they should never need to write files.
+2. When `implementer` is routed to Codex with `workspace-write`, instruct Codex explicitly:
+   - Do not run `git add` or `git commit` directly.
+   - Do not run `git push` under any circumstance.
+   - Use `cargo make add` / `cargo make commit` if staging or committing is needed.
+3. Do not change `.takt/config.yaml` `provider` to `codex`. The takt provider must remain `claude`
+   so that hook protections apply to all operations performed during autonomous task execution.
+
 ## Language Protocol
 
 1. Ask Codex in **English**

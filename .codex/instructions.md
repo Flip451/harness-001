@@ -95,6 +95,17 @@ If Claude Code provides profile context, prefer the capability it resolved rathe
 - **Code**: English (Rust code, comments, identifiers)
 - **Output**: English (Claude Code translates to Japanese for user)
 
+## Git Operations Policy
+
+**Do not run `git add` or `git commit` directly.**
+These are blocked by project guardrails. Use `cargo make add <files>` and `cargo make commit` instead.
+
+**Never run `git push`** under any circumstance. Pushing is an explicit human-authorized step.
+
+This policy applies regardless of sandbox mode. Even with `workspace-write` access, direct git
+staging or committing bypasses the CI gate (`cargo make ci`) and traceability hooks that the
+project depends on.
+
 ## Key Principles
 
 1. **Be decisive** — Give clear recommendations, not just options
