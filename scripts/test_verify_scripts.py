@@ -669,6 +669,19 @@ class VerifyScriptsTest(unittest.TestCase):
         self.assertIn("Python 3.10+", (PROJECT_ROOT / "DEVELOPER_AI_WORKFLOW.md").read_text(encoding="utf-8"))
         self.assertIn("PYTHON_BIN", (PROJECT_ROOT / "DEVELOPER_AI_WORKFLOW.md").read_text(encoding="utf-8"))
 
+    def test_human_onboarding_doc_exists_and_is_wired(self) -> None:
+        onboarding = (PROJECT_ROOT / "START_HERE_HUMAN.md").read_text(encoding="utf-8")
+        self.assertIn("人間と AI の責務境界", onboarding)
+        self.assertIn("必須レビュー・承認ポイント", onboarding)
+        self.assertIn("人間が手動編集しないファイル", onboarding)
+        self.assertIn(".takt/tasks.yaml", onboarding)
+        self.assertIn(".takt/runtime/personas/*.md", onboarding)
+        self.assertIn(".takt/debug-report.md", onboarding)
+
+        for rel_path in ("DEVELOPER_AI_WORKFLOW.md", "LOCAL_DEVELOPMENT.md", "track/workflow.md"):
+            content = (PROJECT_ROOT / rel_path).read_text(encoding="utf-8")
+            self.assertIn("START_HERE_HUMAN.md", content)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -2,6 +2,8 @@
 
 ## Guiding Principles
 
+`START_HERE_HUMAN.md` は人間向けの最初の入口として扱う。
+
 1. **仕様が真実の源泉**: すべての作業は `track/items/<id>/spec.md` から始まる
 2. **型が嘘をつかない**: 実装前に型設計（ドメイン型・エラー型・トレイト）を確定する
 3. **テスト駆動**: 実装前にテストを書く（TDD: Red → Green → Refactor）

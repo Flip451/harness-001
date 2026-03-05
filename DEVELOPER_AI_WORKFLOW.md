@@ -23,6 +23,12 @@ Python wrapper は `PYTHON_BIN` を優先し、未指定時は `python3` on PATH
 
 ### 0.2 最初にやること（初回のみ）
 
+`[Read First]`
+
+```text
+START_HERE_HUMAN.md
+```
+
 `[Terminal]`
 
 ```bash

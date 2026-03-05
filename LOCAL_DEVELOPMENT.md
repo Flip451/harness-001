@@ -2,6 +2,8 @@
 
 ## Quick Start
 
+Read `START_HERE_HUMAN.md` first if you are new to this repository.
+
 ## Host Requirements
 
 - Python 3.10+ is required on the host machine.
