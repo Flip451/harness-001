@@ -86,6 +86,23 @@ class RunPythonWrapperTest(unittest.TestCase):
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
             self.assertIn("python3 --sentinel", result.stdout)
 
+    def test_empty_fallback_bin_disables_default_fallback(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            root = Path(tmp_dir)
+            path_dir = root / "path-bin"
+            path_dir.mkdir()
+            self.write_executable(path_dir / "python3", fake_python_script("python3", True, fail_hard=True))
+
+            env = {
+                **os.environ,
+                "PATH": f"{path_dir}:{os.environ['PATH']}",
+                "PYTHON_FALLBACK_BIN": "",
+            }
+            result = self.run_wrapper(["--sentinel"], env)
+
+            self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+            self.assertIn("Python 3.10+ interpreter not found", result.stderr)
+
     def test_falls_back_when_path_python3_is_broken(self) -> None:
         with tempfile.TemporaryDirectory() as tmp_dir:
             root = Path(tmp_dir)

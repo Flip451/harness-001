@@ -171,6 +171,8 @@ class MakeWrappersTest(unittest.TestCase):
             root = Path(tmp_dir)
             self.make_fixture(root)
 
+            # make_fixture replaces every referenced selftest target with PASSING_TEST,
+            # so this smoke test validates wrapper wiring without executing production tests.
             for task in ("guides-selftest", "scripts-selftest-local", "hooks-selftest-local"):
                 result = self.run_make(root, task)
                 self.assertEqual(result.returncode, 0, result.stdout + result.stderr)

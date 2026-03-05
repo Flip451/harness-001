@@ -13,7 +13,9 @@ if command -v python3 >/dev/null 2>&1; then
   candidates+=("python3")
 fi
 
-fallback_bin="${PYTHON_FALLBACK_BIN:-/usr/bin/python3}"
+# Use default fallback only when the env var is truly unset.
+# Setting PYTHON_FALLBACK_BIN="" intentionally disables fallback.
+fallback_bin="${PYTHON_FALLBACK_BIN-/usr/bin/python3}"
 if [[ -n "${fallback_bin}" ]]; then
   candidates+=("${fallback_bin}")
 fi
