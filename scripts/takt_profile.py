@@ -7,8 +7,12 @@ from __future__ import annotations
 
 import argparse
 from copy import deepcopy
+from datetime import datetime, timezone
 import importlib.util
+import json
+import os
 import re
+import shlex
 import subprocess
 import sys
 from pathlib import Path
@@ -18,6 +22,24 @@ PLACEHOLDER_PATTERN = re.compile(r"{{([A-Z0-9_]+)}}")
 TASK_ITEM_PREFIX = "  - "
 TASK_FIELD_PREFIX = "    "
 QUEUE_SNAPSHOT_PROFILE_NAME = "__takt_queue_snapshot__"
+DEFAULT_CIRCUIT_BREAKER_FAILURE_LIMIT = 3
+CIRCUIT_BREAKER_FAILURE_LIMIT_ENV = "TAKT_CIRCUIT_BREAKER_LIMIT"
+TASK_STATUS_PENDING = "pending"
+TASK_STATUS_BLOCKED = "blocked"
+TASK_FAILURE_STREAK_KEY = "agent_failure_streak"
+TASK_LAST_FAILURE_AT_KEY = "agent_last_failure_at"
+TASK_LAST_FAILURE_EXIT_CODE_KEY = "agent_last_failure_exit_code"
+TASK_BLOCKED_AT_KEY = "agent_circuit_breaker_blocked_at"
+TASK_BLOCKED_REASON_KEY = "agent_circuit_breaker_reason"
+TASK_LOOP_ANALYSIS_PROVIDER_KEY = "agent_loop_analysis_provider"
+TASK_LOOP_ANALYSIS_DECISION_KEY = "agent_loop_analysis_decision"
+TASK_LOOP_ANALYSIS_CONFIDENCE_KEY = "agent_loop_analysis_confidence"
+TASK_LOOP_ANALYSIS_RATIONALE_KEY = "agent_loop_analysis_rationale"
+TASK_LOOP_ANALYSIS_AT_KEY = "agent_loop_analysis_at"
+LOOP_ANALYSIS_DECISION_LOOP = "loop"
+LOOP_ANALYSIS_DECISION_TRANSIENT = "transient"
+LOOP_ANALYSIS_DECISION_UNKNOWN = "unknown"
+PENDING_HANDOFF_FILE = "pending-handoff.md"
 ROLE_NAMES = {
     "planner": "planning",
     "implementer": "implementation",
@@ -290,7 +312,7 @@ def parse_tasks_file(root: Path | None = None) -> list[dict[str, Any]]:
     current: dict[str, Any] | None = None
 
     for raw_line in task_file.read_text(encoding="utf-8").splitlines():
-        if raw_line == "tasks:" or not raw_line.strip():
+        if raw_line in {"tasks:", "tasks: []"} or not raw_line.strip():
             continue
         if raw_line.startswith(TASK_ITEM_PREFIX):
             if current is not None:
@@ -314,6 +336,23 @@ def parse_tasks_file(root: Path | None = None) -> list[dict[str, Any]]:
     return tasks
 
 
+def write_tasks_file(tasks: list[dict[str, Any]], root: Path | None = None) -> None:
+    task_file = tasks_path(root)
+    task_file.parent.mkdir(parents=True, exist_ok=True)
+    if not tasks:
+        task_file.write_text("tasks: []\n", encoding="utf-8")
+        return
+
+    lines = ["tasks:\n"]
+    for task in tasks:
+        first = True
+        for key, value in task.items():
+            prefix = TASK_ITEM_PREFIX if first else TASK_FIELD_PREFIX
+            lines.append(f"{prefix}{key}: {encode_task_scalar(value)}\n")
+            first = False
+    task_file.write_text("".join(lines), encoding="utf-8")
+
+
 def active_profile_snapshot(
     root: Path | None = None, profiles: dict[str, Any] | None = None
 ) -> dict[str, str]:
@@ -334,6 +373,7 @@ def active_profile_snapshot(
     snapshot[f"agent_{module.TAKT_HOST_MODEL_KEY}"] = module.takt_host_model(
         profiles=resolved_profiles
     )
+    snapshot[TASK_FAILURE_STREAK_KEY] = "0"
     return snapshot
 
 
@@ -364,6 +404,404 @@ def task_display_name(task: dict[str, Any]) -> str:
         if isinstance(value, str) and value:
             return value
     return "<unknown-task>"
+
+
+def circuit_breaker_failure_limit() -> int:
+    raw_limit = os.environ.get(
+        CIRCUIT_BREAKER_FAILURE_LIMIT_ENV,
+        str(DEFAULT_CIRCUIT_BREAKER_FAILURE_LIMIT),
+    ).strip()
+    try:
+        limit = int(raw_limit)
+    except ValueError as err:
+        raise ValueError(
+            f"{CIRCUIT_BREAKER_FAILURE_LIMIT_ENV} must be an integer, got: {raw_limit!r}"
+        ) from err
+    if limit < 1:
+        raise ValueError(f"{CIRCUIT_BREAKER_FAILURE_LIMIT_ENV} must be >= 1, got: {limit}")
+    return limit
+
+
+def now_utc_iso() -> str:
+    return datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
+
+
+def first_pending_task(tasks: list[dict[str, Any]]) -> dict[str, Any] | None:
+    for task in tasks:
+        if task.get("status") == TASK_STATUS_PENDING:
+            return task
+    return None
+
+
+def find_task_index(tasks: list[dict[str, Any]], target_task: dict[str, Any]) -> int | None:
+    identity_keys = ("task_dir", "slug", "name", "summary", "created_at")
+    for identity_key in identity_keys:
+        identity_value = target_task.get(identity_key)
+        if not isinstance(identity_value, str) or not identity_value:
+            continue
+        for index, task in enumerate(tasks):
+            if task.get(identity_key) == identity_value:
+                return index
+    return None
+
+
+def read_failure_streak(task: dict[str, Any]) -> int:
+    raw_value = task.get(TASK_FAILURE_STREAK_KEY)
+    if raw_value is None:
+        return 0
+    try:
+        streak = int(str(raw_value))
+    except ValueError as err:
+        raise ValueError(
+            f"Task '{task_display_name(task)}' has invalid {TASK_FAILURE_STREAK_KEY}: {raw_value!r}"
+        ) from err
+    if streak < 0:
+        raise ValueError(
+            f"Task '{task_display_name(task)}' has invalid {TASK_FAILURE_STREAK_KEY}: {raw_value!r}"
+        )
+    return streak
+
+
+def handoff_path(root: Path | None = None) -> Path:
+    resolved_root = root or project_root()
+    return resolved_root / ".takt" / PENDING_HANDOFF_FILE
+
+
+def read_text_excerpt(path: Path, max_chars: int = 2400) -> str:
+    if not path.exists():
+        return "(not available)"
+    text = path.read_text(encoding="utf-8", errors="replace").strip()
+    if not text:
+        return "(empty)"
+    if len(text) <= max_chars:
+        return text
+    return text[:max_chars].rstrip() + "\n... (truncated)"
+
+
+def sanitize_loop_prompt(text: str) -> str:
+    return " ".join(text.replace('"', "'").split())
+
+
+def sanitize_task_field_value(value: Any) -> str:
+    text = str(value)
+    return text.replace("\r", " ").replace("\n", " ").strip()
+
+
+def build_loop_analysis_prompt(
+    task: dict[str, Any],
+    failure_streak: int,
+    failure_limit: int,
+    root: Path | None = None,
+) -> str:
+    resolved_root = root or project_root()
+    failure_excerpt = read_text_excerpt(resolved_root / ".takt" / "last-failure.log")
+    debug_excerpt = read_text_excerpt(resolved_root / ".takt" / "debug-report.md")
+    return (
+        "You are analyzing a repeated takt queue failure for loop detection.\n"
+        f"Task: {task_display_name(task)}\n"
+        f"Piece: {task.get('piece', '<unknown-piece>')}\n"
+        f"Failure streak: {failure_streak}\n"
+        f"Analysis trigger threshold: {failure_limit}\n\n"
+        "Failure output excerpt:\n"
+        f"{failure_excerpt}\n\n"
+        "Debug report excerpt:\n"
+        f"{debug_excerpt}\n\n"
+        "Decide whether this is a self-healing loop (same root cause repeating without progress).\n"
+        "Return ONLY JSON with this schema:\n"
+        '{"loop_detected": true|false, "confidence": 0.0-1.0, "rationale": "short reason"}'
+    )
+
+
+def extract_first_json_object(text: str) -> dict[str, Any] | None:
+    stripped = text.strip()
+    if not stripped:
+        return None
+    if stripped.startswith("{") and stripped.endswith("}"):
+        try:
+            payload = json.loads(stripped)
+        except json.JSONDecodeError:
+            payload = None
+        if isinstance(payload, dict):
+            return payload
+
+    for line in stripped.splitlines():
+        line_text = line.strip()
+        if not (line_text.startswith("{") and line_text.endswith("}")):
+            continue
+        try:
+            payload = json.loads(line_text)
+        except json.JSONDecodeError:
+            continue
+        if isinstance(payload, dict):
+            return payload
+
+    for start in range(len(stripped)):
+        if stripped[start] != "{":
+            continue
+        depth = 0
+        for end in range(start, len(stripped)):
+            char = stripped[end]
+            if char == "{":
+                depth += 1
+            elif char == "}":
+                depth -= 1
+                if depth == 0:
+                    candidate = stripped[start : end + 1]
+                    try:
+                        payload = json.loads(candidate)
+                    except json.JSONDecodeError:
+                        break
+                    if isinstance(payload, dict):
+                        return payload
+                    break
+    return None
+
+
+def parse_loop_analysis_result(output: str) -> dict[str, Any]:
+    payload = extract_first_json_object(output)
+    if payload is None:
+        return {
+            "decision": LOOP_ANALYSIS_DECISION_UNKNOWN,
+            "confidence": 0.0,
+            "rationale": "Loop analysis response did not contain valid JSON.",
+        }
+
+    loop_detected = payload.get("loop_detected")
+    if not isinstance(loop_detected, bool):
+        return {
+            "decision": LOOP_ANALYSIS_DECISION_UNKNOWN,
+            "confidence": 0.0,
+            "rationale": "Loop analysis JSON is missing boolean field 'loop_detected'.",
+        }
+
+    raw_confidence = payload.get("confidence", 0.0)
+    try:
+        confidence = float(raw_confidence)
+    except (TypeError, ValueError):
+        confidence = 0.0
+    confidence = max(0.0, min(1.0, confidence))
+
+    raw_rationale = payload.get("rationale", "")
+    rationale = str(raw_rationale).strip() if raw_rationale is not None else ""
+    if not rationale:
+        rationale = "No rationale was provided by loop analysis."
+
+    return {
+        "decision": LOOP_ANALYSIS_DECISION_LOOP if loop_detected else LOOP_ANALYSIS_DECISION_TRANSIENT,
+        "confidence": confidence,
+        "rationale": rationale,
+    }
+
+
+def researcher_analysis_command(
+    prompt: str,
+    profiles: dict[str, Any],
+    root: Path | None = None,
+) -> tuple[str, list[str]]:
+    resolved_root = root or project_root()
+    module = load_agent_profiles_module(resolved_root)
+    provider_name = module.resolve_provider("researcher", profiles=profiles)
+    rendered = module.render_provider_example(
+        "researcher",
+        task=sanitize_loop_prompt(prompt),
+        profiles=profiles,
+    )
+    tokens = shlex.split(rendered)
+    command: list[str] = []
+    for token in tokens:
+        if token in {"|", "||", "&&", ";", "<", ">", "1>", "2>", "&>", "2>&1"}:
+            continue
+        if re.fullmatch(r"\d?>/.*", token):
+            continue
+        command.append(token)
+    return provider_name, command
+
+
+def analyze_loop_with_researcher(
+    task: dict[str, Any],
+    failure_streak: int,
+    failure_limit: int,
+    profiles: dict[str, Any],
+    root: Path | None = None,
+) -> dict[str, Any]:
+    resolved_root = root or project_root()
+    prompt = build_loop_analysis_prompt(
+        task=task,
+        failure_streak=failure_streak,
+        failure_limit=failure_limit,
+        root=resolved_root,
+    )
+    provider_name, command = researcher_analysis_command(prompt, profiles, resolved_root)
+    if not command:
+        return {
+            "provider": provider_name,
+            "decision": LOOP_ANALYSIS_DECISION_UNKNOWN,
+            "confidence": 0.0,
+            "rationale": "No executable researcher command could be derived from active profile.",
+        }
+
+    try:
+        result = subprocess.run(
+            command,
+            cwd=resolved_root,
+            text=True,
+            capture_output=True,
+            check=False,
+            timeout=120,
+        )
+    except FileNotFoundError:
+        return {
+            "provider": provider_name,
+            "decision": LOOP_ANALYSIS_DECISION_UNKNOWN,
+            "confidence": 0.0,
+            "rationale": f"Researcher command is not available on PATH: {command[0]}",
+        }
+    except subprocess.TimeoutExpired:
+        return {
+            "provider": provider_name,
+            "decision": LOOP_ANALYSIS_DECISION_UNKNOWN,
+            "confidence": 0.0,
+            "rationale": "Researcher analysis timed out.",
+        }
+    except OSError as err:
+        return {
+            "provider": provider_name,
+            "decision": LOOP_ANALYSIS_DECISION_UNKNOWN,
+            "confidence": 0.0,
+            "rationale": f"Researcher analysis failed to start: {err}",
+        }
+
+    combined_output = "\n".join(part for part in (result.stdout, result.stderr) if part)
+    parsed = parse_loop_analysis_result(combined_output)
+    parsed["provider"] = provider_name
+    if result.returncode != 0 and parsed["decision"] == LOOP_ANALYSIS_DECISION_UNKNOWN:
+        parsed["rationale"] = (
+            f"Researcher analysis exited with status {result.returncode}. {parsed['rationale']}"
+        )
+    return parsed
+
+
+def write_handoff_file(
+    task: dict[str, Any],
+    failure_streak: int,
+    failure_limit: int,
+    exit_code: int,
+    loop_analysis: dict[str, Any] | None,
+    root: Path | None = None,
+) -> Path:
+    resolved_root = root or project_root()
+    path = handoff_path(resolved_root)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    lines = [
+        "# Takt Circuit Breaker Handoff",
+        "",
+        f"- generated_at: {now_utc_iso()}",
+        f"- status: {TASK_STATUS_BLOCKED}",
+        f"- reason: exceeded {failure_limit} consecutive queue failures",
+        f"- failure_streak: {failure_streak}",
+        f"- last_exit_code: {exit_code}",
+        f"- task: {task_display_name(task)}",
+        f"- piece: {task.get('piece', '<unknown-piece>')}",
+        f"- task_dir: {task.get('task_dir', '<unknown-task-dir>')}",
+    ]
+    if loop_analysis is not None:
+        lines.extend(
+            [
+                f"- loop_analysis_provider: {loop_analysis.get('provider', 'unknown')}",
+                f"- loop_analysis_decision: {loop_analysis.get('decision', LOOP_ANALYSIS_DECISION_UNKNOWN)}",
+                f"- loop_analysis_confidence: {loop_analysis.get('confidence', 0.0)}",
+                f"- loop_analysis_rationale: {loop_analysis.get('rationale', '')}",
+            ]
+        )
+    lines.extend(
+        [
+            "",
+            "## Next Actions (Human)",
+            "",
+            "1. Inspect `.takt/last-failure.log` and `.takt/debug-report.md`.",
+            "2. Decide whether to re-plan, fix manually, or cancel the task.",
+            "3. If resuming automation, update task state from `blocked` to `pending` and reset failure streak.",
+        ]
+    )
+    path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    return path
+
+
+def update_failure_state_after_run(
+    run_exit_code: int,
+    target_task: dict[str, Any],
+    failure_limit: int,
+    profiles: dict[str, Any],
+    root: Path | None = None,
+) -> tuple[int, bool, Path | None, dict[str, Any] | None]:
+    tasks = parse_tasks_file(root)
+    task_index = find_task_index(tasks, target_task)
+    if task_index is None:
+        if run_exit_code == 0:
+            return 0, False, None, None
+        fallback_task = first_pending_task(tasks)
+        if fallback_task is None:
+            return 0, False, None, None
+        print(
+            "warning: could not find the original pending task while recording failure state; "
+            f"falling back to first pending task '{task_display_name(fallback_task)}'.",
+            file=sys.stderr,
+        )
+        task_index = tasks.index(fallback_task)
+
+    task = tasks[task_index]
+    handoff_file: Path | None = None
+    loop_analysis: dict[str, Any] | None = None
+    if run_exit_code == 0:
+        task[TASK_FAILURE_STREAK_KEY] = "0"
+        tasks[task_index] = task
+        write_tasks_file(tasks, root)
+        return 0, False, None, None
+
+    failure_streak = read_failure_streak(task) + 1
+    task[TASK_FAILURE_STREAK_KEY] = str(failure_streak)
+    task[TASK_LAST_FAILURE_AT_KEY] = now_utc_iso()
+    task[TASK_LAST_FAILURE_EXIT_CODE_KEY] = str(run_exit_code)
+
+    blocked = False
+    if failure_streak >= failure_limit:
+        loop_analysis = analyze_loop_with_researcher(
+            task=task,
+            failure_streak=failure_streak,
+            failure_limit=failure_limit,
+            profiles=profiles,
+            root=root,
+        )
+        task[TASK_LOOP_ANALYSIS_PROVIDER_KEY] = str(loop_analysis.get("provider", "unknown"))
+        task[TASK_LOOP_ANALYSIS_DECISION_KEY] = str(
+            loop_analysis.get("decision", LOOP_ANALYSIS_DECISION_UNKNOWN)
+        )
+        task[TASK_LOOP_ANALYSIS_CONFIDENCE_KEY] = str(loop_analysis.get("confidence", 0.0))
+        task[TASK_LOOP_ANALYSIS_RATIONALE_KEY] = sanitize_task_field_value(
+            loop_analysis.get("rationale", "")
+        )
+        task[TASK_LOOP_ANALYSIS_AT_KEY] = now_utc_iso()
+
+        blocked = loop_analysis.get("decision") == LOOP_ANALYSIS_DECISION_LOOP
+        if blocked:
+            task["status"] = TASK_STATUS_BLOCKED
+            task[TASK_BLOCKED_AT_KEY] = now_utc_iso()
+            task[TASK_BLOCKED_REASON_KEY] = (
+                "Circuit breaker opened after loop analysis confirmed a repeated no-progress failure."
+            )
+
+    tasks[task_index] = task
+    write_tasks_file(tasks, root)
+    if blocked:
+        handoff_file = write_handoff_file(
+            task=task,
+            failure_streak=failure_streak,
+            failure_limit=failure_limit,
+            exit_code=run_exit_code,
+            loop_analysis=loop_analysis,
+            root=root,
+        )
+    return failure_streak, blocked, handoff_file, loop_analysis
 
 
 def task_snapshot(task: dict[str, Any], root: Path | None = None) -> dict[str, str] | None:
@@ -496,12 +934,58 @@ def run_piece(piece: str, task: str, root: Path | None = None) -> int:
 
 def run_queue(root: Path | None = None) -> int:
     resolved_root = root or project_root()
+    tasks = parse_tasks_file(resolved_root)
+    target_task = first_pending_task(tasks)
+    if target_task is None:
+        return 0
+
+    failure_limit = circuit_breaker_failure_limit()
     profiles = queue_profiles(resolved_root)
     render_personas(resolved_root, profiles=profiles)
-    return subprocess.call(
+    exit_code = subprocess.call(
         takt_command_for_queue(resolved_root, profiles),
         cwd=resolved_root,
     )
+    failure_streak, blocked, handoff_file, loop_analysis = update_failure_state_after_run(
+        run_exit_code=exit_code,
+        target_task=target_task,
+        failure_limit=failure_limit,
+        profiles=profiles,
+        root=resolved_root,
+    )
+    if exit_code != 0:
+        task_name = task_display_name(target_task)
+        if loop_analysis is not None:
+            analysis_provider = str(loop_analysis.get("provider", "unknown"))
+            analysis_decision = str(loop_analysis.get("decision", LOOP_ANALYSIS_DECISION_UNKNOWN))
+            try:
+                analysis_confidence = float(loop_analysis.get("confidence", 0.0))
+            except (TypeError, ValueError):
+                analysis_confidence = 0.0
+            print(
+                f"Loop analysis via {analysis_provider}: "
+                f"decision={analysis_decision}, confidence={analysis_confidence:.2f}",
+                file=sys.stderr,
+            )
+        if blocked:
+            print(
+                f"Circuit breaker opened for '{task_name}' after loop detection "
+                f"({failure_streak} consecutive failures).",
+                file=sys.stderr,
+            )
+            if handoff_file is not None:
+                relative = handoff_file.relative_to(resolved_root)
+                print(
+                    f"Generated human handoff: {relative}",
+                    file=sys.stderr,
+                )
+        else:
+            print(
+                f"takt queue task '{task_name}' failed "
+                f"({failure_streak} consecutive failures).",
+                file=sys.stderr,
+            )
+    return exit_code
 
 
 def add_task(task: str | None = None, root: Path | None = None) -> int:

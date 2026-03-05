@@ -39,6 +39,47 @@ class TaktProfileTest(unittest.TestCase):
             )
         (root / ".takt" / "tasks.yaml").write_text("tasks: []\n", encoding="utf-8")
 
+    def write_single_queue_task(
+        self,
+        root: Path,
+        *,
+        status: str = "pending",
+        failure_streak: int | None = None,
+    ) -> None:
+        lines = [
+            "tasks:",
+            "  - worktree: true",
+            "    piece: full-cycle",
+            "    auto_pr: true",
+            "    draft_pr: true",
+            "    name: sample-queue-task",
+            f"    status: {status}",
+            "    slug: sample-queue-task",
+            "    summary: sample queue task",
+            "    task_dir: .takt/tasks/20260304-164008-sample-queue-task",
+            "    created_at: 2026-03-04T16:40:08.902Z",
+            "    started_at: null",
+            "    completed_at: null",
+            "    owner_pid: null",
+            "    agent_profile_name: default",
+            "    agent_profile_version: 1",
+            "    agent_orchestrator: claude",
+            "    agent_planner: codex",
+            "    agent_researcher: gemini",
+            "    agent_implementer: claude",
+            "    agent_reviewer: codex",
+            "    agent_debugger: codex",
+            "    agent_multimodal_reader: gemini",
+            "    agent_takt_host_provider: claude",
+            "    agent_takt_host_model: claude-opus-4-6",
+        ]
+        if failure_streak is not None:
+            lines.append(f"    agent_failure_streak: {failure_streak}")
+        (root / ".takt" / "tasks.yaml").write_text(
+            "\n".join(lines) + "\n",
+            encoding="utf-8",
+        )
+
     def test_default_host_values_follow_active_profile(self) -> None:
         self.assertEqual(takt_profile.host_provider(), "claude")
         self.assertEqual(takt_profile.host_model(), "claude-opus-4-6")
@@ -289,6 +330,140 @@ class TaktProfileTest(unittest.TestCase):
             with mock.patch.object(takt_profile, "project_root", return_value=root):
                 with self.assertRaisesRegex(ValueError, "multiple agent profile snapshots"):
                     takt_profile.queue_profiles()
+
+    def test_run_queue_returns_zero_when_no_pending_tasks(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            root = Path(tmp_dir)
+            self.copy_fixture_tree(root)
+
+            with mock.patch.object(takt_profile, "project_root", return_value=root):
+                with mock.patch("scripts.takt_profile.subprocess.call") as call:
+                    code = takt_profile.run_queue()
+
+            self.assertEqual(code, 0)
+            call.assert_not_called()
+
+    def test_run_queue_failure_increments_task_failure_streak(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            root = Path(tmp_dir)
+            self.copy_fixture_tree(root)
+            self.write_single_queue_task(root, failure_streak=1)
+
+            stderr = io.StringIO()
+            with mock.patch.object(takt_profile, "project_root", return_value=root):
+                with mock.patch.object(takt_profile, "render_personas"):
+                    with mock.patch.object(takt_profile, "circuit_breaker_failure_limit", return_value=3):
+                        with mock.patch("scripts.takt_profile.subprocess.call", return_value=1):
+                            with redirect_stderr(stderr):
+                                code = takt_profile.run_queue()
+
+            self.assertEqual(code, 1)
+            tasks_text = (root / ".takt" / "tasks.yaml").read_text(encoding="utf-8")
+            self.assertIn("status: pending", tasks_text)
+            self.assertIn("agent_failure_streak: 2", tasks_text)
+            self.assertIn("takt queue task 'sample-queue-task' failed (2 consecutive failures).", stderr.getvalue())
+            self.assertFalse((root / ".takt" / takt_profile.PENDING_HANDOFF_FILE).exists())
+
+    def test_run_queue_limit_failure_stays_pending_when_analysis_is_not_loop(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            root = Path(tmp_dir)
+            self.copy_fixture_tree(root)
+            self.write_single_queue_task(root, failure_streak=2)
+
+            stderr = io.StringIO()
+            with mock.patch.object(takt_profile, "project_root", return_value=root):
+                with mock.patch.object(takt_profile, "render_personas"):
+                    with mock.patch(
+                        "scripts.takt_profile.analyze_loop_with_researcher",
+                        return_value={
+                            "provider": "gemini",
+                            "decision": takt_profile.LOOP_ANALYSIS_DECISION_TRANSIENT,
+                            "confidence": 0.92,
+                            "rationale": "Transient failure,\nnot an infinite loop.",
+                        },
+                    ):
+                        with mock.patch.object(takt_profile, "circuit_breaker_failure_limit", return_value=3):
+                            with mock.patch("scripts.takt_profile.subprocess.call", return_value=1):
+                                with redirect_stderr(stderr):
+                                    code = takt_profile.run_queue()
+
+            self.assertEqual(code, 1)
+            tasks_text = (root / ".takt" / "tasks.yaml").read_text(encoding="utf-8")
+            self.assertIn("status: pending", tasks_text)
+            self.assertIn("agent_failure_streak: 3", tasks_text)
+            self.assertIn("agent_loop_analysis_provider: gemini", tasks_text)
+            self.assertIn("agent_loop_analysis_decision: transient", tasks_text)
+            self.assertIn("agent_loop_analysis_confidence: 0.92", tasks_text)
+            self.assertIn("agent_loop_analysis_rationale: Transient failure, not an infinite loop.", tasks_text)
+            self.assertNotIn("agent_loop_analysis_rationale: Transient failure,\nnot an infinite loop.", tasks_text)
+            parsed_tasks = takt_profile.parse_tasks_file(root)
+            self.assertEqual(len(parsed_tasks), 1)
+            self.assertFalse((root / ".takt" / takt_profile.PENDING_HANDOFF_FILE).exists())
+            combined = stderr.getvalue()
+            self.assertIn("Loop analysis via gemini: decision=transient, confidence=0.92", combined)
+            self.assertIn("takt queue task 'sample-queue-task' failed (3 consecutive failures).", combined)
+
+    def test_run_queue_blocks_task_when_analysis_detects_loop_and_writes_handoff(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            root = Path(tmp_dir)
+            self.copy_fixture_tree(root)
+            self.write_single_queue_task(root, failure_streak=2)
+
+            stderr = io.StringIO()
+            with mock.patch.object(takt_profile, "project_root", return_value=root):
+                with mock.patch.object(takt_profile, "render_personas"):
+                    with mock.patch(
+                        "scripts.takt_profile.analyze_loop_with_researcher",
+                        return_value={
+                            "provider": "gemini",
+                            "decision": takt_profile.LOOP_ANALYSIS_DECISION_LOOP,
+                            "confidence": 0.95,
+                            "rationale": "Same failure signature repeated with no progress.",
+                        },
+                    ):
+                        with mock.patch.object(takt_profile, "circuit_breaker_failure_limit", return_value=3):
+                            with mock.patch("scripts.takt_profile.subprocess.call", return_value=1):
+                                with redirect_stderr(stderr):
+                                    code = takt_profile.run_queue()
+
+            self.assertEqual(code, 1)
+            tasks_text = (root / ".takt" / "tasks.yaml").read_text(encoding="utf-8")
+            self.assertIn("status: blocked", tasks_text)
+            self.assertIn("agent_failure_streak: 3", tasks_text)
+            self.assertIn("agent_circuit_breaker_blocked_at:", tasks_text)
+            self.assertIn("agent_circuit_breaker_reason:", tasks_text)
+            self.assertIn("agent_loop_analysis_decision: loop", tasks_text)
+            self.assertIn("agent_loop_analysis_confidence: 0.95", tasks_text)
+            handoff_file = root / ".takt" / takt_profile.PENDING_HANDOFF_FILE
+            self.assertTrue(handoff_file.exists())
+            handoff = handoff_file.read_text(encoding="utf-8")
+            self.assertIn("# Takt Circuit Breaker Handoff", handoff)
+            self.assertIn("status: blocked", handoff)
+            self.assertIn("sample-queue-task", handoff)
+            self.assertIn("loop_analysis_decision: loop", handoff)
+            combined = stderr.getvalue()
+            self.assertIn("Loop analysis via gemini: decision=loop, confidence=0.95", combined)
+            self.assertIn(
+                "Circuit breaker opened for 'sample-queue-task' after loop detection (3 consecutive failures).",
+                combined,
+            )
+            self.assertIn("Generated human handoff: .takt/pending-handoff.md", combined)
+
+    def test_run_queue_success_resets_task_failure_streak(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            root = Path(tmp_dir)
+            self.copy_fixture_tree(root)
+            self.write_single_queue_task(root, failure_streak=2)
+
+            with mock.patch.object(takt_profile, "project_root", return_value=root):
+                with mock.patch.object(takt_profile, "render_personas"):
+                    with mock.patch("scripts.takt_profile.subprocess.call", return_value=0):
+                        code = takt_profile.run_queue()
+
+            self.assertEqual(code, 0)
+            tasks_text = (root / ".takt" / "tasks.yaml").read_text(encoding="utf-8")
+            self.assertIn("status: pending", tasks_text)
+            self.assertIn("agent_failure_streak: 0", tasks_text)
 
     def test_main_prints_host_provider(self) -> None:
         stdout = io.StringIO()
