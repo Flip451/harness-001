@@ -16,6 +16,8 @@ class VerifyScriptsTest(unittest.TestCase):
             root = Path(tmp_dir)
             scripts_dir = root / "scripts"
             scripts_dir.mkdir(parents=True, exist_ok=True)
+            for source_path in (PROJECT_ROOT / "scripts").glob("*.py"):
+                (scripts_dir / source_path.name).write_text(source_path.read_text(encoding="utf-8"), encoding="utf-8")
             target_script = scripts_dir / script_name
             target_script.write_text(
                 (PROJECT_ROOT / "scripts" / script_name).read_text(encoding="utf-8"),
@@ -36,6 +38,8 @@ class VerifyScriptsTest(unittest.TestCase):
             root = Path(tmp_dir)
             scripts_dir = root / "scripts"
             scripts_dir.mkdir(parents=True, exist_ok=True)
+            for source_path in (PROJECT_ROOT / "scripts").glob("*.py"):
+                (scripts_dir / source_path.name).write_text(source_path.read_text(encoding="utf-8"), encoding="utf-8")
             target_script = scripts_dir / script_name
             target_script.write_text(
                 (PROJECT_ROOT / "scripts" / script_name).read_text(encoding="utf-8"),
@@ -171,7 +175,7 @@ class VerifyScriptsTest(unittest.TestCase):
             encoding="utf-8",
         )
         (scripts_dir / "check_layers.sh").write_text(
-            'python3 scripts/architecture_rules.py direct-checks\n',
+            'python3 scripts/check_layers.py\n',
             encoding="utf-8",
         )
         (root / "track").mkdir(parents=True, exist_ok=True)
@@ -271,7 +275,7 @@ class VerifyScriptsTest(unittest.TestCase):
         self.assertIn("Invalid task state format", result.stdout)
         self.assertIn("1. [/] invalid state", result.stdout)
 
-    def test_verify_plan_progress_rejects_multiple_numbered_in_progress_tasks(self) -> None:
+    def test_verify_plan_progress_allows_multiple_numbered_in_progress_tasks(self) -> None:
         def setup(root: Path) -> None:
             track_dir = root / "track" / "items" / "demo"
             track_dir.mkdir(parents=True, exist_ok=True)
@@ -280,8 +284,20 @@ class VerifyScriptsTest(unittest.TestCase):
 
         result = self.run_script("verify_plan_progress.sh", setup)
 
-        self.assertEqual(result.returncode, 1)
-        self.assertIn("Multiple in-progress tasks ([~]) found: 2", result.stdout)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn("In-progress task count is acceptable: 2", result.stdout)
+
+    def test_verify_plan_progress_accepts_uppercase_done_marker(self) -> None:
+        def setup(root: Path) -> None:
+            track_dir = root / "track" / "items" / "demo"
+            track_dir.mkdir(parents=True, exist_ok=True)
+            (track_dir / "spec.md").write_text("# spec\n", encoding="utf-8")
+            (track_dir / "plan.md").write_text("1. [X] done\n2. [ ] next\n", encoding="utf-8")
+
+        result = self.run_script("verify_plan_progress.sh", setup)
+
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn("Task state format is valid.", result.stdout)
 
     def test_verify_track_metadata_rejects_invalid_json(self) -> None:
         def setup(root: Path) -> None:
@@ -399,74 +415,106 @@ class VerifyScriptsTest(unittest.TestCase):
             older.mkdir(parents=True, exist_ok=True)
             newer.mkdir(parents=True, exist_ok=True)
 
-            for path in ("spec.md", "plan.md", "verification.md"):
+            for path, content in (
+                ("spec.md", "ok\n"),
+                ("plan.md", "- [ ] old task\n"),
+                ("verification.md", "verified\n"),
+            ):
                 target = older / path
-                target.write_text("ok\n", encoding="utf-8")
+                target.write_text(content, encoding="utf-8")
                 os.utime(target, (10, 10))
 
-            for path in ("spec.md", "plan.md"):
+            (older / "metadata.json").write_text(
+                json.dumps({"updated_at": "2026-03-01T00:00:00Z"}) + "\n",
+                encoding="utf-8",
+            )
+
+            for path, content in (("spec.md", "ok\n"), ("plan.md", "- [ ] new task\n")):
                 target = newer / path
-                target.write_text("ok\n", encoding="utf-8")
+                target.write_text(content, encoding="utf-8")
                 os.utime(target, (20, 20))
 
-            os.utime(older, (1, 1))
-            os.utime(newer, (2, 2))
+            (newer / "metadata.json").write_text(
+                json.dumps({"updated_at": "2026-03-02T00:00:00Z"}) + "\n",
+                encoding="utf-8",
+            )
 
         result = self.run_script("verify_latest_track_files.sh", setup)
 
         self.assertEqual(result.returncode, 1)
         self.assertIn("Latest track is missing verification.md: track/items/new/verification.md", result.stdout)
 
-    def test_verify_latest_track_uses_latest_child_file_mtime(self) -> None:
+    def test_verify_latest_track_uses_metadata_updated_at_instead_of_file_mtime(self) -> None:
         def setup(root: Path) -> None:
             older = root / "track" / "items" / "old"
             newer = root / "track" / "items" / "new"
             older.mkdir(parents=True, exist_ok=True)
             newer.mkdir(parents=True, exist_ok=True)
 
-            for path in ("spec.md", "plan.md", "verification.md"):
+            for path, content in (
+                ("spec.md", "ok\n"),
+                ("plan.md", "- [ ] old task\n"),
+                ("verification.md", "verified\n"),
+            ):
                 old_target = older / path
-                new_target = newer / path
-                old_target.write_text("ok\n", encoding="utf-8")
-                new_target.write_text("ok\n", encoding="utf-8")
+                old_target.write_text(content, encoding="utf-8")
                 os.utime(old_target, (25, 25))
+
+            for path, content in (
+                ("spec.md", "ok\n"),
+                ("plan.md", "- [ ] new task\n"),
+                ("verification.md", "verified\n"),
+            ):
+                new_target = newer / path
+                new_target.write_text(content, encoding="utf-8")
                 os.utime(new_target, (5, 5))
 
-            os.utime(older, (20, 20))
-            os.utime(newer, (10, 10))
-
-            newest_child = newer / "plan.md"
-            os.utime(newest_child, (30, 30))
-
-            missing = older / "verification.md"
-            missing.unlink()
-            os.utime(older, (20, 20))
+            (older / "metadata.json").write_text(
+                json.dumps({"updated_at": "2026-03-01T00:00:00Z"}) + "\n",
+                encoding="utf-8",
+            )
+            (newer / "metadata.json").write_text(
+                json.dumps({"updated_at": "2026-03-02T00:00:00Z"}) + "\n",
+                encoding="utf-8",
+            )
 
         result = self.run_script("verify_latest_track_files.sh", setup)
 
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-        self.assertIn("Latest track has non-empty spec.md, plan.md, and verification.md: track/items/new", result.stdout)
+        self.assertIn("Latest track has complete spec.md, plan.md, and verification.md: track/items/new", result.stdout)
 
-    def test_verify_latest_track_ignores_auxiliary_file_mtime(self) -> None:
+    def test_verify_latest_track_ignores_auxiliary_file_mtime_and_uses_metadata(self) -> None:
         def setup(root: Path) -> None:
             older = root / "track" / "items" / "old"
             newer = root / "track" / "items" / "new"
             older.mkdir(parents=True, exist_ok=True)
             newer.mkdir(parents=True, exist_ok=True)
 
-            for path in ("spec.md", "plan.md"):
+            for path, content in (("spec.md", "ok\n"), ("plan.md", "- [ ] old task\n")):
                 target = older / path
-                target.write_text("ok\n", encoding="utf-8")
+                target.write_text(content, encoding="utf-8")
                 os.utime(target, (10, 10))
 
             verification = older / "verification.md"
-            verification.write_text("ok\n", encoding="utf-8")
+            verification.write_text("verified\n", encoding="utf-8")
             os.utime(verification, (10, 10))
+            (older / "metadata.json").write_text(
+                json.dumps({"updated_at": "2026-03-01T00:00:00Z"}) + "\n",
+                encoding="utf-8",
+            )
 
-            for path in ("spec.md", "plan.md", "verification.md"):
+            for path, content in (
+                ("spec.md", "ok\n"),
+                ("plan.md", "- [ ] new task\n"),
+                ("verification.md", "verified\n"),
+            ):
                 target = newer / path
-                target.write_text("ok\n", encoding="utf-8")
+                target.write_text(content, encoding="utf-8")
                 os.utime(target, (20, 20))
+            (newer / "metadata.json").write_text(
+                json.dumps({"updated_at": "2026-03-02T00:00:00Z"}) + "\n",
+                encoding="utf-8",
+            )
 
             scratch = older / "notes.md"
             scratch.write_text("latest scratch only\n", encoding="utf-8")
@@ -475,7 +523,114 @@ class VerifyScriptsTest(unittest.TestCase):
         result = self.run_script("verify_latest_track_files.sh", setup)
 
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-        self.assertIn("Latest track has non-empty spec.md, plan.md, and verification.md: track/items/new", result.stdout)
+        self.assertIn("Latest track has complete spec.md, plan.md, and verification.md: track/items/new", result.stdout)
+
+    def test_verify_latest_track_rejects_placeholder_content(self) -> None:
+        def setup(root: Path) -> None:
+            track_dir = root / "track" / "items" / "demo"
+            track_dir.mkdir(parents=True, exist_ok=True)
+            (track_dir / "metadata.json").write_text(
+                json.dumps({"updated_at": "2026-03-02"}) + "\n",
+                encoding="utf-8",
+            )
+            (track_dir / "spec.md").write_text("TODO: fill spec\n", encoding="utf-8")
+            (track_dir / "plan.md").write_text("- [ ] implement feature\n", encoding="utf-8")
+            (track_dir / "verification.md").write_text("Verified manually.\n", encoding="utf-8")
+
+        result = self.run_script("verify_latest_track_files.sh", setup)
+
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("spec.md still contains placeholders", result.stdout)
+
+    def test_verify_latest_track_rejects_heading_only_verification(self) -> None:
+        def setup(root: Path) -> None:
+            track_dir = root / "track" / "items" / "demo"
+            track_dir.mkdir(parents=True, exist_ok=True)
+            (track_dir / "metadata.json").write_text(
+                json.dumps({"updated_at": "2026-03-02"}) + "\n",
+                encoding="utf-8",
+            )
+            (track_dir / "spec.md").write_text("実装対象の概要\n", encoding="utf-8")
+            (track_dir / "plan.md").write_text("- [ ] implement feature\n", encoding="utf-8")
+            (track_dir / "verification.md").write_text(
+                "# scope verified\n# manual verification steps\n# result / open issues\n# verified_at\n",
+                encoding="utf-8",
+            )
+
+        result = self.run_script("verify_latest_track_files.sh", setup)
+
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("verification.md lacks substantive content beyond headings", result.stdout)
+
+    def test_verify_latest_track_accepts_multiline_plan_with_task_items(self) -> None:
+        def setup(root: Path) -> None:
+            track_dir = root / "track" / "items" / "demo"
+            track_dir.mkdir(parents=True, exist_ok=True)
+            (track_dir / "metadata.json").write_text(
+                json.dumps({"updated_at": "2026-03-02"}) + "\n",
+                encoding="utf-8",
+            )
+            (track_dir / "spec.md").write_text("実装対象の概要\n", encoding="utf-8")
+            (track_dir / "plan.md").write_text(
+                "作業計画\n\n- [ ] first task\n- [x] second task\n",
+                encoding="utf-8",
+            )
+            (track_dir / "verification.md").write_text("Verified manually.\n", encoding="utf-8")
+
+        result = self.run_script("verify_latest_track_files.sh", setup)
+
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn("Latest track has complete spec.md, plan.md, and verification.md", result.stdout)
+
+    def test_verify_latest_track_rejects_scaffold_only_verification_bullets(self) -> None:
+        def setup(root: Path) -> None:
+            track_dir = root / "track" / "items" / "demo"
+            track_dir.mkdir(parents=True, exist_ok=True)
+            (track_dir / "metadata.json").write_text(
+                json.dumps({"updated_at": "2026-03-02"}) + "\n",
+                encoding="utf-8",
+            )
+            (track_dir / "spec.md").write_text("実装対象の概要\n", encoding="utf-8")
+            (track_dir / "plan.md").write_text("- [ ] implement feature\n", encoding="utf-8")
+            (track_dir / "verification.md").write_text(
+                "- scope verified\n- manual verification steps\n- result / open issues\n- verified_at\n",
+                encoding="utf-8",
+            )
+
+        result = self.run_script("verify_latest_track_files.sh", setup)
+
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("verification.md still contains scaffold placeholders", result.stdout)
+
+    def test_verify_latest_track_rejects_verification_with_mixed_scaffold_and_real_content(self) -> None:
+        def setup(root: Path) -> None:
+            track_dir = root / "track" / "items" / "demo"
+            track_dir.mkdir(parents=True, exist_ok=True)
+            (track_dir / "metadata.json").write_text(
+                json.dumps({"updated_at": "2026-03-02"}) + "\n",
+                encoding="utf-8",
+            )
+            (track_dir / "spec.md").write_text("実装対象の概要\n", encoding="utf-8")
+            (track_dir / "plan.md").write_text("- [ ] implement feature\n", encoding="utf-8")
+            (track_dir / "verification.md").write_text(
+                "\n".join(
+                    [
+                        "- scope verified",
+                        "- manual verification steps",
+                        "Verified manually on Linux.",
+                        "- result / open issues",
+                        "- verified_at",
+                    ]
+                )
+                + "\n",
+                encoding="utf-8",
+            )
+
+        result = self.run_script("verify_latest_track_files.sh", setup)
+
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("verification.md still contains scaffold placeholders", result.stdout)
+        self.assertIn("1:- scope verified", result.stdout)
 
     def test_verify_tech_stack_fails_by_default_without_tracks(self) -> None:
         def setup(root: Path) -> None:

@@ -264,12 +264,12 @@ cargo make fmt               # フォーマットを適用
 cargo make clippy            # 静的解析を実行
 cargo make test              # テストを実行
 cargo make ci                # 標準CIチェックを一括実行
-cargo make check-layers      # 層依存ルール違反を検査
+cargo make check-layers      # 層依存ルール違反を検査（推移依存を含む）
 cargo make verify-arch-docs  # アーキテクチャ文書整合を検査
 cargo make verify-plan-progress  # plan.md 進捗記法を検査
 cargo make verify-track-metadata  # track metadata.json の必須項目を検査
 cargo make verify-tech-stack  # tech-stack.md の TODO 解消を検査
-cargo make verify-latest-track  # 最新トラックの spec.md / plan.md / verification.md 非空確認
+cargo make verify-latest-track  # 最新トラックの spec.md / plan.md / verification.md 完成度確認（metadata.updated_at + placeholder 検知）
 cargo make verify-orchestra  # フック・権限・エージェント設定を検査
 cargo make scripts-selftest  # verify script の回帰テストを実行
 cargo make hooks-selftest    # Claude hook の回帰テストを実行

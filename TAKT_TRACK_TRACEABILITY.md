@@ -17,11 +17,11 @@
 2. `--skip-git` 付きの takt 実行で完了したタスクは `[~] -> [x]` に更新する
 3. `/track:commit <message>` または `cargo make commit` 実行後、対応する完了タスクに実際の短縮コミットハッシュを追記してよい
 4. takt 実行中に仕様変更が必要になった場合、`spec.md` と `plan.md` を同ターンで更新する
-5. `commit` 前に最新トラックの `spec.md` / `plan.md` の存在と非空を確認する
-6. PR 前に `plan.md` の状態記法整合（`[ ]`, `[~]`, `[x]`, `[x] <7hex>`）を確認する
+5. `commit` 前に最新トラックの `spec.md` / `plan.md` / `verification.md` が `metadata.json.updated_at` 基準で選ばれ、placeholder なしで埋まっていることを確認する
+6. PR 前に `plan.md` の状態記法整合（`[ ]`, `[~]`, `[x]`, `[X]`, `[x] <7hex>`）を確認する
 7. ユーザー向けのコミットは `/track:commit <message>` を使う（直接 `git commit` は禁止）。terminal 直実行時のみ低レベル代替として `cargo make commit` を使ってよい
 
-`[x]` は実装完了、`[x] <7hex>` はコミット紐付け済みの完了を表す。
+`[x]` / `[X]` は実装完了、`[x] <7hex>` はコミット紐付け済みの完了を表す。並列実装時は `[~]` が複数存在してよい。
 
 この文書は state transition と検証ルールだけを扱う。
 日常の作業手順と品質ゲートの全体像は `track/workflow.md` を参照する。
@@ -35,13 +35,13 @@
   - `deny-local` — 禁止依存 / ライセンス検証
   - `scripts-selftest-local` — verify script 回帰テスト
   - `hooks-selftest-local` — Claude hook 回帰テスト
-  - `check-layers-local` — 層依存ルール検証
+  - `check-layers-local` — 層依存ルール検証（推移依存を含む）
   - `verify-arch-docs-local` — アーキテクチャ文書整合検証
   - `verify-plan-progress-local` — plan.md 記法・状態検証
   - `verify-track-metadata-local` — metadata.json 必須項目検証
   - `verify-tech-stack-local` — tech-stack.md の blocking `TODO:` 検証
   - `verify-orchestra-local` — hooks・権限・agent定義検証
-  - `verify-latest-track-local` — 最新トラックの spec.md / plan.md / verification.md 非空確認
+  - `verify-latest-track-local` — 最新トラックの spec.md / plan.md / verification.md 完成度確認
 - `/track:commit <message>` = 推奨経路。必要なら pending-note の適用まで行う
 - `cargo make commit` = `cargo make ci` + `git commit` の低レベル代替（追加の独立ゲートなし、note 自動適用なし）
 - `cargo make machete` = 依存整理時の補助監査。標準 `ci` には含めない

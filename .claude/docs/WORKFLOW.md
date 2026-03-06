@@ -128,13 +128,13 @@ cargo make fmt-check           # フォーマット確認
 cargo make clippy              # 警告ゼロ
 cargo make test                # 全テスト通過
 cargo make deny                # 依存関係チェック
-cargo make check-layers        # レイヤー依存違反チェック
+cargo make check-layers        # レイヤー依存違反チェック（推移依存を含む）
 cargo make verify-arch-docs    # ドキュメント整合チェック
 cargo make verify-plan-progress  # plan.md 状態検証
 cargo make verify-track-metadata # track metadata.json 必須項目確認
 cargo make verify-tech-stack     # tech-stack.md の TODO 解消確認
 cargo make verify-orchestra      # settings.json hooks・権限・agent定義チェック
-cargo make verify-latest-track   # 最新トラックの spec.md + plan.md + verification.md 非空確認
+cargo make verify-latest-track   # 最新トラックの spec.md + plan.md + verification.md 完成度確認
 ```
 
 以下はオプション（`cargo make ci` には含まれない）：

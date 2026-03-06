@@ -34,7 +34,7 @@ CONVENTIONS_README="$CONVENTIONS_DIR/README.md"
 
 require_file "docs/architecture-rules.json" 'architecture rules source of truth'
 require_file "scripts/architecture_rules.py" 'architecture rules helper'
-require_line "scripts/check_layers.sh" 'scripts/architecture_rules.py direct-checks' 'check_layers SoT integration'
+require_line "scripts/check_layers.sh" 'scripts/check_layers.py' 'check_layers SoT integration'
 
 if ! "$PYTHON_BIN" scripts/architecture_rules.py verify-sync; then
   FAILED=1
