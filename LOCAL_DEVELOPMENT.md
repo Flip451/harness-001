@@ -13,7 +13,7 @@ Read `START_HERE_HUMAN.md` first if you are new to this repository.
 - `takt-*` を `.venv` で実行する時は `PYTHON_BIN=.venv/bin/python cargo make takt-run` のように interpreter を明示する。
 - Docker compose 実行は `HOST_UID` / `HOST_GID` を使ってホスト user に寄せる。Linux で uid/gid が `1000:1000` 以外なら `export HOST_UID=$(id -u) HOST_GID=$(id -g)` を shell profile に入れる。
 - `guides-*` / `conventions-*` / `architecture-rules-*` / `takt-failure-report` / `takt-*` は `cargo make` wrapper で内部的に `python3` を実行する。
-- ホスト側の検証スクリプト（`scripts/check_layers.sh`, `scripts/verify_architecture_docs.sh`, `scripts/verify_track_metadata.sh`, `scripts/verify_latest_track_files.sh`）と `cargo make --allow-private verify-orchestra-local` は `PYTHON_BIN=/path/to/python3.12 ...` で上書きできる。
+- ホスト側の検証スクリプト（`scripts/check_layers.py`, `scripts/verify_architecture_docs.py`, `scripts/verify_track_metadata.py`, `scripts/verify_latest_track_files.py`）と `cargo make --allow-private verify-orchestra-local` は `PYTHON_BIN=/path/to/python3.12 ...` で上書きできる。
 - Python test は Docker 経由で実行する（`cargo make guides-selftest`, `cargo make scripts-selftest`, `cargo make hooks-selftest`）。
 - `*-local` タスクは内部専用（private）で、直接実行しない。
 - Claude hooks in `.claude/hooks/` run via `python3`.
@@ -165,6 +165,4 @@ cargo make build-tools
 
 ### Permission denied (scripts/)
 
-```bash
-chmod +x scripts/check_layers.sh scripts/verify_architecture_docs.sh
-```
+Python スクリプトは実行権限不要。`cargo make` 経由で `python3` を呼び出すため、`chmod +x` は不要。

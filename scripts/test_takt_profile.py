@@ -85,23 +85,162 @@ class TaktProfileTest(unittest.TestCase):
         self.assertEqual(takt_profile.host_model(), "claude-opus-4-6")
         self.assertEqual(takt_profile.host_label(), "Claude Code")
 
-    def test_parse_loop_analysis_result_prefers_json_with_loop_detected(self) -> None:
+    # ------------------------------------------------------------------
+    # extract_first_json_object: helper extraction behavior
+    # ------------------------------------------------------------------
+
+    def test_extract_first_json_object_strict_clean_json(self) -> None:
+        obj = takt_profile.extract_first_json_object('{"key": "value"}')
+        self.assertEqual(obj, {"key": "value"})
+
+    def test_extract_first_json_object_strict_rejects_non_object_json(self) -> None:
+        # Strict parse returns None for a non-object; scan also finds nothing dict-shaped.
+        obj = takt_profile.extract_first_json_object("[1, 2, 3]")
+        self.assertIsNone(obj)
+
+    def test_extract_first_json_object_noisy_prefix_still_finds_object(self) -> None:
+        obj = takt_profile.extract_first_json_object('some noise {"key": "value"} trailing')
+        self.assertEqual(obj, {"key": "value"})
+
+    def test_extract_first_json_object_braces_in_string_value(self) -> None:
+        obj = takt_profile.extract_first_json_object('{"key": "val { with braces }"}')
+        self.assertEqual(obj, {"key": "val { with braces }"})
+
+    def test_extract_first_json_object_empty_input_returns_none(self) -> None:
+        self.assertIsNone(takt_profile.extract_first_json_object(""))
+        self.assertIsNone(takt_profile.extract_first_json_object("   "))
+
+    # ------------------------------------------------------------------
+    # parse_loop_analysis_result: strict branch (clean JSON output)
+    # ------------------------------------------------------------------
+
+    def test_parse_loop_analysis_result_strict_loop_detected_true(self) -> None:
         parsed = takt_profile.parse_loop_analysis_result(
-            'preface {"note":"hello"} then {"loop_detected": true, "confidence": 0.9, "rationale": "loop"}'
+            '{"loop_detected": true, "confidence": 0.9, "rationale": "repeated failure"}'
         )
 
         self.assertEqual(parsed["decision"], takt_profile.LOOP_ANALYSIS_DECISION_LOOP)
         self.assertEqual(parsed["confidence"], 0.9)
-        self.assertEqual(parsed["rationale"], "loop")
+        self.assertEqual(parsed["rationale"], "repeated failure")
+
+    def test_parse_loop_analysis_result_strict_loop_detected_false(self) -> None:
+        parsed = takt_profile.parse_loop_analysis_result(
+            '{"loop_detected": false, "confidence": 0.4, "rationale": "transient error"}'
+        )
+
+        self.assertEqual(parsed["decision"], takt_profile.LOOP_ANALYSIS_DECISION_TRANSIENT)
+        self.assertEqual(parsed["confidence"], 0.4)
+
+    def test_parse_loop_analysis_result_strict_missing_loop_detected_field(self) -> None:
+        parsed = takt_profile.parse_loop_analysis_result(
+            '{"decision": "loop", "confidence": 0.9}'
+        )
+
+        self.assertEqual(parsed["decision"], takt_profile.LOOP_ANALYSIS_DECISION_INVALID)
+        self.assertIn("loop_detected", parsed["rationale"])
+
+    # ------------------------------------------------------------------
+    # parse_loop_analysis_result: invalid branch (JSON-only contract)
+    # ------------------------------------------------------------------
+
+    def test_parse_loop_analysis_result_rejects_noisy_prefix_and_valid_payload_as_invalid(self) -> None:
+        parsed = takt_profile.parse_loop_analysis_result(
+            'preface {"note":"hello"} then {"loop_detected": true, "confidence": 0.9, "rationale": "loop"}'
+        )
+
+        self.assertEqual(parsed["decision"], takt_profile.LOOP_ANALYSIS_DECISION_INVALID)
+        self.assertIn("JSON-only contract", parsed["rationale"])
 
     def test_parse_loop_analysis_result_handles_braces_inside_json_strings(self) -> None:
+        # Acceptance condition: braces inside string values in strict JSON remain valid.
         parsed = takt_profile.parse_loop_analysis_result(
-            'prefix {"loop_detected": false, "confidence": 0.7, "rationale": "x { y"} suffix'
+            '{"loop_detected": false, "confidence": 0.7, "rationale": "x { y"}'
         )
 
         self.assertEqual(parsed["decision"], takt_profile.LOOP_ANALYSIS_DECISION_TRANSIENT)
         self.assertEqual(parsed["confidence"], 0.7)
         self.assertEqual(parsed["rationale"], "x { y")
+
+    def test_parse_loop_analysis_result_noisy_json_without_loop_detected_returns_invalid(
+        self,
+    ) -> None:
+        parsed = takt_profile.parse_loop_analysis_result(
+            'Here is the result: {"note": "done"} end'
+        )
+
+        self.assertEqual(parsed["decision"], takt_profile.LOOP_ANALYSIS_DECISION_INVALID)
+        self.assertIn("JSON-only contract", parsed["rationale"])
+
+    def test_parse_loop_analysis_result_string_loop_detected_returns_invalid(self) -> None:
+        parsed = takt_profile.parse_loop_analysis_result(
+            '{"loop_detected": "true", "confidence": 0.9, "rationale": "loop"}'
+        )
+
+        self.assertEqual(parsed["decision"], takt_profile.LOOP_ANALYSIS_DECISION_INVALID)
+        self.assertIn("loop_detected", parsed["rationale"])
+
+    def test_parse_loop_analysis_result_malformed_json_returns_invalid(self) -> None:
+        parsed = takt_profile.parse_loop_analysis_result(
+            '{"loop_detected": true, "confidence": 0.9, "rationale": "loop"'
+        )
+
+        self.assertEqual(parsed["decision"], takt_profile.LOOP_ANALYSIS_DECISION_INVALID)
+        self.assertIn("looked like JSON", parsed["rationale"])
+
+    # ------------------------------------------------------------------
+    # parse_loop_analysis_result: failure branch (no JSON at all)
+    # ------------------------------------------------------------------
+
+    def test_parse_loop_analysis_result_no_json_returns_unknown(self) -> None:
+        parsed = takt_profile.parse_loop_analysis_result("no json here at all")
+
+        self.assertEqual(parsed["decision"], takt_profile.LOOP_ANALYSIS_DECISION_UNKNOWN)
+        self.assertIn("did not contain valid JSON", parsed["rationale"])
+
+    def test_parse_loop_analysis_result_empty_returns_unknown(self) -> None:
+        parsed = takt_profile.parse_loop_analysis_result("")
+
+        self.assertEqual(parsed["decision"], takt_profile.LOOP_ANALYSIS_DECISION_UNKNOWN)
+
+    def test_run_queue_blocks_task_when_analysis_returns_invalid_response(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            root = Path(tmp_dir)
+            self.copy_fixture_tree(root)
+            self.write_single_queue_task(root, failure_streak=2)
+
+            stderr = io.StringIO()
+            with mock.patch.object(takt_profile, "project_root", return_value=root):
+                with mock.patch.object(takt_profile, "render_personas"):
+                    with mock.patch(
+                        "scripts.takt_profile.analyze_loop_with_researcher",
+                        return_value={
+                            "provider": "gemini",
+                            "decision": takt_profile.LOOP_ANALYSIS_DECISION_INVALID,
+                            "confidence": 0.0,
+                            "rationale": "Loop analysis response violated the JSON-only contract.",
+                        },
+                    ):
+                        with mock.patch.object(takt_profile, "circuit_breaker_failure_limit", return_value=3):
+                            with mock.patch("scripts.takt_profile.subprocess.call", return_value=1):
+                                with redirect_stderr(stderr):
+                                    code = takt_profile.run_queue()
+
+            self.assertEqual(code, 1)
+            tasks_text = (root / ".takt" / "tasks.yaml").read_text(encoding="utf-8")
+            self.assertIn("status: blocked", tasks_text)
+            self.assertIn("agent_loop_analysis_decision: invalid_response", tasks_text)
+            parsed_tasks = takt_profile.parse_tasks_file(root)
+            self.assertEqual(parsed_tasks[0]["agent_failure_streak"], "3")
+            self.assertEqual(
+                parsed_tasks[0]["agent_circuit_breaker_reason"],
+                "Circuit breaker opened because loop analysis returned an invalid JSON-only response at the failure threshold.",
+            )
+            combined = stderr.getvalue()
+            self.assertIn("Loop analysis via gemini: decision=invalid_response, confidence=0.00", combined)
+            self.assertIn(
+                "Circuit breaker opened for 'sample-queue-task' because loop analysis returned an invalid JSON-only response (3 consecutive failures).",
+                combined,
+            )
 
     def test_render_personas_replaces_profile_placeholders(self) -> None:
         with tempfile.TemporaryDirectory() as tmp_dir:

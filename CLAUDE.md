@@ -52,7 +52,7 @@ Operational split:
 - `TAKT_TRACK_TRACEABILITY.md`: `plan.md` state transitions and registry update rules
 - `docs/external-guides.json`: registry for long-form external guides cached outside git
 - `docs/EXTERNAL_GUIDES.md`: operating policy for external long-form guides
-- `docs/architecture-rules.json`: machine-readable layer dependency source of truth for `deny.toml` and `scripts/check_layers.sh`
+- `docs/architecture-rules.json`: machine-readable layer dependency source of truth for `deny.toml` and `scripts/check_layers.py`
 - `.claude/agent-profiles.json`: capability-to-provider mapping source of truth
 
 ## 3. Canonical User Interface

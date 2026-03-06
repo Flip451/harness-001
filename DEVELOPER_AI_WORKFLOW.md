@@ -21,8 +21,20 @@
 - 既定 profile（`default`）を使う場合は Gemini CLI が必須
 - 任意: `takt`（`/track:full-cycle` を使う場合のみ必要）
 
-補足: specialist capability の割り当ては `.claude/agent-profiles.json` で切り替えられる。既定 profile では `planner` / `reviewer` / `debugger` を Codex、`researcher` / `multimodal_reader` を Gemini、`implementer` を Claude Code が担当する。
-`guides-*` / `conventions-*` / `architecture-rules-*` / `takt-failure-report` / `takt-*` は `cargo make` wrapper 経由で実行し、内部で `python3` を呼び出す。`takt-*` の host 実行には `requirements-python.txt` の PyYAML が必要で、導入は `uv venv .venv && uv pip install --python .venv/bin/python -r requirements-python.txt` を前提にする。`takt-*` を `.venv` で使う時は `PYTHON_BIN=.venv/bin/python cargo make takt-run` のように interpreter を渡す。ローカルの `python3` 解決が不安定な場合は `.tool-versions` の Python 3.12.8 を使うか、ホスト側の検証スクリプトと `cargo make --allow-private verify-orchestra-local` に対して `PYTHON_BIN=/path/to/python3.12 ...` を使う。Python test（`guides-selftest` / `scripts-selftest` / `hooks-selftest`）は Docker 経由で `pytest` を実行する。`*-local` タスクは内部専用（private）とする。
+補足:
+
+- specialist capability の割り当ては `.claude/agent-profiles.json` で切り替える。
+- 既定 profile（`default`）の担当は次のとおり。
+  - Codex: `planner` / `reviewer` / `debugger`
+  - Gemini: `researcher` / `multimodal_reader`
+  - Claude Code: `implementer`
+- `guides-*` / `conventions-*` / `architecture-rules-*` / `takt-failure-report` / `takt-*` は `cargo make` wrapper 経由で実行する。
+- `takt-*` を host で使う場合は `requirements-python.txt` の PyYAML が必要。
+- host 側セットアップは `uv venv .venv && uv pip install --python .venv/bin/python -r requirements-python.txt` を使う。
+- `takt-*` wrapper の Python 解決順は `PYTHON_BIN` → `.venv/bin/python` → `python3`。
+- ローカルの `python3` 解決が不安定な場合は `.tool-versions` の Python 3.12.8 を使うか、ホスト側の検証スクリプトと `cargo make --allow-private verify-orchestra-local` に対して `PYTHON_BIN=/path/to/python3.12 ...` を使う。
+- Python test（`guides-selftest` / `scripts-selftest` / `hooks-selftest`）は Docker 経由で `pytest` を実行する。
+- `*-local` タスクは内部専用（private）。
 
 ### 0.2 最初にやること（初回のみ）
 
@@ -320,7 +332,7 @@ cargo make guides-add -- ...            # ガイド定義を正規化して追�
 注: 原文は `.cache/external-guides/` に保存され、git 管理しない。
 
 注: 層依存ルールの機械可読な真実の源泉は `docs/architecture-rules.json`。
-`deny.toml` と `scripts/check_layers.sh` はこの定義へ揃える。
+`deny.toml` と `scripts/check_layers.py` はこの定義へ揃える。
 
 新しい外部ガイドを索引へ追加する時は `/guide:add` を使う。`/guide:*` は `/track:*` とは別系列の Claude Code 用補助 slash command で、日常のタスク進行には含めず、外部ガイドを追加したい時だけ使う。
 

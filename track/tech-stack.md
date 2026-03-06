@@ -36,7 +36,7 @@ apps/server          # composition root（api/usecase/infrastructure/domain を�
 - `usecase` は `infrastructure/api/server` へ依存してはいけない
 - `api` は `infrastructure/server/domain` へ依存してはいけない
 - `infrastructure` は `api/server` へ依存してはいけない
-- `deny.toml` と `scripts/check_layers.sh` は `docs/architecture-rules.json` と同期させる
+- `deny.toml` と `scripts/check_layers.py` は `docs/architecture-rules.json` と同期させる
 - ルール検証: `cargo make check-layers` と `cargo make deny`
 
 ## Web レイヤー

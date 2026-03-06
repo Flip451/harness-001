@@ -41,6 +41,7 @@ TASK_LOOP_ANALYSIS_RATIONALE_KEY = "agent_loop_analysis_rationale"
 TASK_LOOP_ANALYSIS_AT_KEY = "agent_loop_analysis_at"
 LOOP_ANALYSIS_DECISION_LOOP = "loop"
 LOOP_ANALYSIS_DECISION_TRANSIENT = "transient"
+LOOP_ANALYSIS_DECISION_INVALID = "invalid_response"
 LOOP_ANALYSIS_DECISION_UNKNOWN = "unknown"
 PENDING_HANDOFF_FILE = "pending-handoff.md"
 ROLE_NAMES = {
@@ -546,34 +547,42 @@ def extract_json_objects(text: str) -> list[dict[str, Any]]:
     return objects
 
 
-def extract_first_json_object(text: str) -> dict[str, Any] | None:
-    objects = extract_json_objects(text)
-    if not objects:
+def _try_strict_json_object(text: str) -> dict[str, Any] | None:
+    """Parse the entire stripped text as a single JSON object."""
+    stripped = text.strip()
+    if not stripped:
         return None
-    return objects[0]
+    try:
+        payload = json.loads(stripped)
+    except json.JSONDecodeError:
+        return None
+    return payload if isinstance(payload, dict) else None
 
 
-def parse_loop_analysis_result(output: str) -> dict[str, Any]:
-    payloads = extract_json_objects(output)
-    if not payloads:
-        return {
-            "decision": LOOP_ANALYSIS_DECISION_UNKNOWN,
-            "confidence": 0.0,
-            "rationale": "Loop analysis response did not contain valid JSON.",
-        }
+def extract_first_json_object(text: str) -> dict[str, Any] | None:
+    """Extract the first JSON object from text."""
+    strict = _try_strict_json_object(text)
+    if strict is not None:
+        return strict
+    objects = extract_json_objects(text)
+    return objects[0] if objects else None
 
-    payload = next(
-        (candidate for candidate in payloads if isinstance(candidate.get("loop_detected"), bool)),
-        payloads[0],
-    )
 
+def _loop_analysis_invalid_result(rationale: str) -> dict[str, Any]:
+    return {
+        "decision": LOOP_ANALYSIS_DECISION_INVALID,
+        "confidence": 0.0,
+        "rationale": rationale,
+    }
+
+
+def _validate_loop_analysis_payload(payload: dict[str, Any]) -> dict[str, Any]:
+    """Validate and normalise a loop-analysis JSON payload."""
     loop_detected = payload.get("loop_detected")
     if not isinstance(loop_detected, bool):
-        return {
-            "decision": LOOP_ANALYSIS_DECISION_UNKNOWN,
-            "confidence": 0.0,
-            "rationale": "Loop analysis JSON is missing boolean field 'loop_detected'.",
-        }
+        return _loop_analysis_invalid_result(
+            "Loop analysis JSON is missing boolean field 'loop_detected'."
+        )
 
     raw_confidence = payload.get("confidence", 0.0)
     try:
@@ -591,6 +600,46 @@ def parse_loop_analysis_result(output: str) -> dict[str, Any]:
         "decision": LOOP_ANALYSIS_DECISION_LOOP if loop_detected else LOOP_ANALYSIS_DECISION_TRANSIENT,
         "confidence": confidence,
         "rationale": rationale,
+    }
+
+
+def parse_loop_analysis_result(output: str) -> dict[str, Any]:
+    """Parse the loop-analysis response into a normalised result dict.
+
+    Decision tree (explicit branches):
+
+    1. Strict branch — entire output is a clean JSON object.
+       Uses json.loads so there is no ambiguity from surrounding noise.
+
+    2. Invalid branch — output attempted JSON but violated the JSON-only contract
+       or returned a schema-incompatible payload.
+
+    3. Failure branch — no JSON-like payload found at all.
+    """
+    stripped = output.strip()
+
+    # Branch 1: strict — whole output is JSON (LLM followed the contract).
+    strict_obj = _try_strict_json_object(stripped)
+    if strict_obj is not None:
+        return _validate_loop_analysis_payload(strict_obj)
+
+    # Branch 2: invalid — embedded JSON, multiple objects, trailing text, or malformed JSON-looking output.
+    candidates = extract_json_objects(stripped)
+    if candidates:
+        return _loop_analysis_invalid_result(
+            "Loop analysis response violated the JSON-only contract; return exactly one JSON object and no surrounding text."
+        )
+
+    if any(marker in stripped for marker in ('{', '}', '[', ']', '"loop_detected"', '"confidence"', '"rationale"')):
+        return _loop_analysis_invalid_result(
+            "Loop analysis response looked like JSON but was not a single valid JSON object."
+        )
+
+    # Branch 3: no JSON at all.
+    return {
+        "decision": LOOP_ANALYSIS_DECISION_UNKNOWN,
+        "confidence": 0.0,
+        "rationale": "Loop analysis response did not contain valid JSON.",
     }
 
 
@@ -676,7 +725,10 @@ def analyze_loop_with_researcher(
     combined_output = "\n".join(part for part in (result.stdout, result.stderr) if part)
     parsed = parse_loop_analysis_result(combined_output)
     parsed["provider"] = provider_name
-    if result.returncode != 0 and parsed["decision"] == LOOP_ANALYSIS_DECISION_UNKNOWN:
+    if result.returncode != 0 and parsed["decision"] in {
+        LOOP_ANALYSIS_DECISION_UNKNOWN,
+        LOOP_ANALYSIS_DECISION_INVALID,
+    }:
         parsed["rationale"] = (
             f"Researcher analysis exited with status {result.returncode}. {parsed['rationale']}"
         )
@@ -791,6 +843,10 @@ def update_failure_state_after_run(
             if loop_analysis.get("decision") == LOOP_ANALYSIS_DECISION_LOOP:
                 task[TASK_BLOCKED_REASON_KEY] = (
                     "Circuit breaker opened after loop analysis confirmed a repeated no-progress failure."
+                )
+            elif loop_analysis.get("decision") == LOOP_ANALYSIS_DECISION_INVALID:
+                task[TASK_BLOCKED_REASON_KEY] = (
+                    "Circuit breaker opened because loop analysis returned an invalid JSON-only response at the failure threshold."
                 )
             else:
                 task[TASK_BLOCKED_REASON_KEY] = (
@@ -977,6 +1033,8 @@ def run_queue(root: Path | None = None) -> int:
         if blocked:
             if loop_analysis is not None and loop_analysis.get("decision") == LOOP_ANALYSIS_DECISION_LOOP:
                 reason = "after loop detection"
+            elif loop_analysis is not None and loop_analysis.get("decision") == LOOP_ANALYSIS_DECISION_INVALID:
+                reason = "because loop analysis returned an invalid JSON-only response"
             else:
                 reason = "because loop analysis was inconclusive"
             print(

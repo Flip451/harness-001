@@ -338,32 +338,32 @@ args = ["llvm-cov", "--html", "--all-features"]
 [tasks.check-layers-local]
 private = true
 description = "[internal] Check architectural layer dependencies"
-command = "bash"
-args = ["./scripts/check_layers.sh"]
+script_runner = "@shell"
+script = ['"${PYTHON_BIN:-python3}" scripts/check_layers.py']
 
 [tasks.verify-arch-docs-local]
 private = true
 description = "[internal] Verify workspace architecture docs are in sync"
-command = "bash"
-args = ["./scripts/verify_architecture_docs.sh"]
+script_runner = "@shell"
+script = ['"${PYTHON_BIN:-python3}" scripts/verify_architecture_docs.py']
 
 [tasks.verify-plan-progress-local]
 private = true
 description = "[internal] Verify track plan status consistency"
-command = "bash"
-args = ["./scripts/verify_plan_progress.sh"]
+script_runner = "@shell"
+script = ['"${PYTHON_BIN:-python3}" scripts/verify_plan_progress.py']
 
 [tasks.verify-track-metadata-local]
 private = true
 description = "[internal] Verify each track has required metadata.json keys"
-command = "bash"
-args = ["./scripts/verify_track_metadata.sh"]
+script_runner = "@shell"
+script = ['"${PYTHON_BIN:-python3}" scripts/verify_track_metadata.py']
 
 [tasks.verify-tech-stack-local]
 private = true
 description = "[internal] Verify tech stack decisions are fully resolved"
-command = "bash"
-args = ["./scripts/verify_tech_stack_ready.sh"]
+script_runner = "@shell"
+script = ['"${PYTHON_BIN:-python3}" scripts/verify_tech_stack_ready.py']
 
 [tasks.verify-orchestra-local]
 private = true
@@ -374,8 +374,8 @@ script = ['"${PYTHON_BIN:-python3}" scripts/verify_orchestra_guardrails.py']
 [tasks.verify-latest-track-local]
 private = true
 description = "[internal] Verify latest track has spec.md, plan.md, and verification.md"
-command = "bash"
-args = ["./scripts/verify_latest_track_files.sh"]
+script_runner = "@shell"
+script = ['"${PYTHON_BIN:-python3}" scripts/verify_latest_track_files.py']
 
 [tasks.hooks-selftest]
 description = "[wrapper] Run Claude hook Python self-tests (docker compose)"

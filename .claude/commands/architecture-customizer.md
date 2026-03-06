@@ -18,7 +18,7 @@ Required workflow:
    - `Cargo.toml`
    - `docs/architecture-rules.json`
    - `deny.toml`
-   - `scripts/check_layers.sh`
+   - `scripts/check_layers.py`
    - `Makefile.toml`
 4. Update crates and dependency edges.
 5. Update architecture-facing documents:
@@ -27,7 +27,7 @@ Required workflow:
    - `track/code_styleguides/rust.md`
    - `CLAUDE.md` when the file tree changes
 6. Run:
-   - `bash -n scripts/check_layers.sh`
+   - `python3 -m py_compile scripts/check_layers.py`
    - `cargo fmt --all -- --check`
    - `cargo make check-layers`
    - `cargo make verify-arch-docs`

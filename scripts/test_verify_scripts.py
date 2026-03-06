@@ -174,10 +174,6 @@ class VerifyScriptsTest(unittest.TestCase):
             + "\n",
             encoding="utf-8",
         )
-        (scripts_dir / "check_layers.sh").write_text(
-            'python3 scripts/check_layers.py\n',
-            encoding="utf-8",
-        )
         (root / "track").mkdir(parents=True, exist_ok=True)
         (root / "track" / "tech-stack.md").write_text(
             "\n".join(["libs/domain", "libs/usecase", "libs/infrastructure", "apps/api", "apps/server"]) + "\n",
@@ -244,7 +240,7 @@ class VerifyScriptsTest(unittest.TestCase):
             (track_dir / "spec.md").write_text("# spec\n", encoding="utf-8")
             (track_dir / "plan.md").write_text("- [x] done\n- [ ] next\n", encoding="utf-8")
 
-        result = self.run_script("verify_plan_progress.sh", setup)
+        result = self.run_python_script("verify_plan_progress.py", setup)
 
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertIn("In-progress task count is acceptable: 0", result.stdout)
@@ -256,7 +252,7 @@ class VerifyScriptsTest(unittest.TestCase):
             (track_dir / "spec.md").write_text("# spec\n", encoding="utf-8")
             (track_dir / "plan.md").write_text("- [/] invalid state\n", encoding="utf-8")
 
-        result = self.run_script("verify_plan_progress.sh", setup)
+        result = self.run_python_script("verify_plan_progress.py", setup)
 
         self.assertEqual(result.returncode, 1)
         self.assertIn("Invalid task state format", result.stdout)
@@ -269,7 +265,7 @@ class VerifyScriptsTest(unittest.TestCase):
             (track_dir / "spec.md").write_text("# spec\n", encoding="utf-8")
             (track_dir / "plan.md").write_text("1. [/] invalid state\n", encoding="utf-8")
 
-        result = self.run_script("verify_plan_progress.sh", setup)
+        result = self.run_python_script("verify_plan_progress.py", setup)
 
         self.assertEqual(result.returncode, 1)
         self.assertIn("Invalid task state format", result.stdout)
@@ -282,7 +278,7 @@ class VerifyScriptsTest(unittest.TestCase):
             (track_dir / "spec.md").write_text("# spec\n", encoding="utf-8")
             (track_dir / "plan.md").write_text("1. [~] first\n2. [~] second\n", encoding="utf-8")
 
-        result = self.run_script("verify_plan_progress.sh", setup)
+        result = self.run_python_script("verify_plan_progress.py", setup)
 
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertIn("In-progress task count is acceptable: 2", result.stdout)
@@ -294,7 +290,7 @@ class VerifyScriptsTest(unittest.TestCase):
             (track_dir / "spec.md").write_text("# spec\n", encoding="utf-8")
             (track_dir / "plan.md").write_text("1. [X] done\n2. [ ] next\n", encoding="utf-8")
 
-        result = self.run_script("verify_plan_progress.sh", setup)
+        result = self.run_python_script("verify_plan_progress.py", setup)
 
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertIn("Task state format is valid.", result.stdout)
@@ -308,7 +304,7 @@ class VerifyScriptsTest(unittest.TestCase):
                 encoding="utf-8",
             )
 
-        result = self.run_script("verify_track_metadata.sh", setup)
+        result = self.run_python_script("verify_track_metadata.py", setup)
 
         self.assertEqual(result.returncode, 1)
         self.assertIn("Invalid JSON", result.stdout)
@@ -331,7 +327,7 @@ class VerifyScriptsTest(unittest.TestCase):
                 encoding="utf-8",
             )
 
-        result = self.run_script("verify_track_metadata.sh", setup)
+        result = self.run_python_script("verify_track_metadata.py", setup)
 
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertIn("verify_track_metadata PASSED", result.stdout)
@@ -354,7 +350,7 @@ class VerifyScriptsTest(unittest.TestCase):
                 encoding="utf-8",
             )
 
-        result = self.run_script("verify_track_metadata.sh", setup)
+        result = self.run_python_script("verify_track_metadata.py", setup)
 
         self.assertEqual(result.returncode, 1)
         self.assertIn("Key 'id' must be a non-empty string", result.stdout)
@@ -380,7 +376,7 @@ class VerifyScriptsTest(unittest.TestCase):
                 encoding="utf-8",
             )
 
-        result = self.run_script("verify_track_metadata.sh", setup)
+        result = self.run_python_script("verify_track_metadata.py", setup)
 
         self.assertEqual(result.returncode, 1)
         self.assertIn("metadata id 'other' does not match directory 'demo'", result.stdout)
@@ -403,7 +399,7 @@ class VerifyScriptsTest(unittest.TestCase):
                 encoding="utf-8",
             )
 
-        result = self.run_script("verify_track_metadata.sh", setup)
+        result = self.run_python_script("verify_track_metadata.py", setup)
 
         self.assertEqual(result.returncode, 1)
         self.assertIn("Invalid status 'todo'", result.stdout)
@@ -439,7 +435,7 @@ class VerifyScriptsTest(unittest.TestCase):
                 encoding="utf-8",
             )
 
-        result = self.run_script("verify_latest_track_files.sh", setup)
+        result = self.run_python_script("verify_latest_track_files.py", setup)
 
         self.assertEqual(result.returncode, 1)
         self.assertIn("Latest track is missing verification.md: track/items/new/verification.md", result.stdout)
@@ -478,7 +474,7 @@ class VerifyScriptsTest(unittest.TestCase):
                 encoding="utf-8",
             )
 
-        result = self.run_script("verify_latest_track_files.sh", setup)
+        result = self.run_python_script("verify_latest_track_files.py", setup)
 
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertIn("Latest track has complete spec.md, plan.md, and verification.md: track/items/new", result.stdout)
@@ -520,7 +516,7 @@ class VerifyScriptsTest(unittest.TestCase):
             scratch.write_text("latest scratch only\n", encoding="utf-8")
             os.utime(scratch, (30, 30))
 
-        result = self.run_script("verify_latest_track_files.sh", setup)
+        result = self.run_python_script("verify_latest_track_files.py", setup)
 
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertIn("Latest track has complete spec.md, plan.md, and verification.md: track/items/new", result.stdout)
@@ -537,7 +533,7 @@ class VerifyScriptsTest(unittest.TestCase):
             (track_dir / "plan.md").write_text("- [ ] implement feature\n", encoding="utf-8")
             (track_dir / "verification.md").write_text("Verified manually.\n", encoding="utf-8")
 
-        result = self.run_script("verify_latest_track_files.sh", setup)
+        result = self.run_python_script("verify_latest_track_files.py", setup)
 
         self.assertEqual(result.returncode, 1)
         self.assertIn("spec.md still contains placeholders", result.stdout)
@@ -557,7 +553,7 @@ class VerifyScriptsTest(unittest.TestCase):
                 encoding="utf-8",
             )
 
-        result = self.run_script("verify_latest_track_files.sh", setup)
+        result = self.run_python_script("verify_latest_track_files.py", setup)
 
         self.assertEqual(result.returncode, 1)
         self.assertIn("verification.md lacks substantive content beyond headings", result.stdout)
@@ -577,7 +573,7 @@ class VerifyScriptsTest(unittest.TestCase):
             )
             (track_dir / "verification.md").write_text("Verified manually.\n", encoding="utf-8")
 
-        result = self.run_script("verify_latest_track_files.sh", setup)
+        result = self.run_python_script("verify_latest_track_files.py", setup)
 
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertIn("Latest track has complete spec.md, plan.md, and verification.md", result.stdout)
@@ -597,7 +593,7 @@ class VerifyScriptsTest(unittest.TestCase):
                 encoding="utf-8",
             )
 
-        result = self.run_script("verify_latest_track_files.sh", setup)
+        result = self.run_python_script("verify_latest_track_files.py", setup)
 
         self.assertEqual(result.returncode, 1)
         self.assertIn("verification.md still contains scaffold placeholders", result.stdout)
@@ -626,7 +622,7 @@ class VerifyScriptsTest(unittest.TestCase):
                 encoding="utf-8",
             )
 
-        result = self.run_script("verify_latest_track_files.sh", setup)
+        result = self.run_python_script("verify_latest_track_files.py", setup)
 
         self.assertEqual(result.returncode, 1)
         self.assertIn("verification.md still contains scaffold placeholders", result.stdout)
@@ -638,7 +634,7 @@ class VerifyScriptsTest(unittest.TestCase):
             track_dir.mkdir(parents=True, exist_ok=True)
             (track_dir / "tech-stack.md").write_text("- **DB**: `TODO: PostgreSQL / SQLite / MySQL / なし`\n", encoding="utf-8")
 
-        result = self.run_script("verify_tech_stack_ready.sh", setup)
+        result = self.run_python_script("verify_tech_stack_ready.py", setup)
 
         self.assertEqual(result.returncode, 1)
         self.assertIn("Unresolved tech stack TODOs found", result.stdout)
@@ -652,7 +648,7 @@ class VerifyScriptsTest(unittest.TestCase):
             (root / "track" / "items" / "a").mkdir(parents=True, exist_ok=True)
             (root / "track" / "items" / "b").mkdir(parents=True, exist_ok=True)
 
-        result = self.run_script("verify_tech_stack_ready.sh", setup)
+        result = self.run_python_script("verify_tech_stack_ready.py", setup)
 
         self.assertEqual(result.returncode, 1)
         self.assertIn("Unresolved tech stack TODOs found", result.stdout)
@@ -664,7 +660,7 @@ class VerifyScriptsTest(unittest.TestCase):
             (track_dir / "tech-stack.md").write_text("- **DB**: `TODO: PostgreSQL / SQLite / MySQL / なし`\n", encoding="utf-8")
             (root / ".track-template-dev").write_text("", encoding="utf-8")
 
-        result = self.run_script("verify_tech_stack_ready.sh", setup)
+        result = self.run_python_script("verify_tech_stack_ready.py", setup)
 
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertIn("Template development mode is enabled", result.stdout)
@@ -679,14 +675,14 @@ class VerifyScriptsTest(unittest.TestCase):
             root = Path(tmp_dir)
             scripts_dir = root / "scripts"
             scripts_dir.mkdir(parents=True, exist_ok=True)
-            target_script = scripts_dir / "verify_tech_stack_ready.sh"
+            target_script = scripts_dir / "verify_tech_stack_ready.py"
             target_script.write_text(
-                (PROJECT_ROOT / "scripts" / "verify_tech_stack_ready.sh").read_text(encoding="utf-8"),
+                (PROJECT_ROOT / "scripts" / "verify_tech_stack_ready.py").read_text(encoding="utf-8"),
                 encoding="utf-8",
             )
             setup(root)
             result = subprocess.run(
-                ["bash", str(target_script)],
+                [sys.executable, str(target_script)],
                 cwd=root,
                 env={**os.environ, "TRACK_TEMPLATE_DEV": "1"},
                 text=True,
@@ -737,7 +733,7 @@ class VerifyScriptsTest(unittest.TestCase):
         def setup(root: Path) -> None:
             self.setup_verify_architecture_docs_fixture(root)
 
-        result = self.run_script("verify_architecture_docs.sh", setup)
+        result = self.run_python_script("verify_architecture_docs.py", setup)
 
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertIn("project conventions not bootstrapped", result.stdout)
@@ -750,7 +746,7 @@ class VerifyScriptsTest(unittest.TestCase):
             conventions_dir.mkdir(parents=True, exist_ok=True)
             (conventions_dir / "api-design.md").write_text("# API Design\n", encoding="utf-8")
 
-        result = self.run_script("verify_architecture_docs.sh", setup)
+        result = self.run_python_script("verify_architecture_docs.py", setup)
 
         self.assertEqual(result.returncode, 1)
         self.assertIn("contains convention documents but is missing", result.stdout)
@@ -771,7 +767,7 @@ class VerifyScriptsTest(unittest.TestCase):
                 encoding="utf-8",
             )
 
-        result = self.run_script("verify_architecture_docs.sh", setup)
+        result = self.run_python_script("verify_architecture_docs.py", setup)
 
         self.assertEqual(result.returncode, 1)
         self.assertIn("deny.toml layer policy mismatch", result.stdout + result.stderr)
@@ -786,7 +782,7 @@ class VerifyScriptsTest(unittest.TestCase):
                 encoding="utf-8",
             )
 
-        result = self.run_script("verify_architecture_docs.sh", setup)
+        result = self.run_python_script("verify_architecture_docs.py", setup)
 
         self.assertEqual(result.returncode, 1)
         self.assertIn("Workspace Map is missing workspace members", result.stdout + result.stderr)
@@ -834,7 +830,7 @@ class VerifyScriptsTest(unittest.TestCase):
             commands_dir.mkdir(parents=True, exist_ok=True)
             (commands_dir / "add.md").write_text("add convention\n", encoding="utf-8")
 
-        result = self.run_script("verify_architecture_docs.sh", setup)
+        result = self.run_python_script("verify_architecture_docs.py", setup)
 
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertIn("project conventions detected", result.stdout)
