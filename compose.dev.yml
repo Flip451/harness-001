@@ -6,14 +6,14 @@ services:
       context: .
       target: dev
     working_dir: /workspace
+    user: "${HOST_UID:-1000}:${HOST_GID:-1000}"
     volumes:
       - .:/workspace
-      - cargo_registry_cache:/usr/local/cargo/registry
-      - cargo_git_cache:/usr/local/cargo/git
-      - target_cache:/workspace/target
-      - ${SCCACHE_HOST_DIR:-sccache_cache}:/opt/sccache
+      - ${SCCACHE_HOST_DIR:-./.cache/sccache}:/workspace/.cache/sccache
     environment:
       CARGO_TERM_COLOR: always
-      SCCACHE_DIR: /opt/sccache
-      BACON_JOB: run
-    command: bash -lc "bacon ${BACON_JOB} --headless"
+      HOME: /workspace/.cache/home
+      CARGO_HOME: /workspace/.cache/cargo
+      CARGO_TARGET_DIR: /workspace/target
+      SCCACHE_DIR: /workspace/.cache/sccache
+    command: bash -c 'exec /usr/local/cargo/bin/bacon "$${BACON_JOB:-run}" --headless'

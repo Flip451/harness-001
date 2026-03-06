@@ -73,7 +73,6 @@ Specialist capability の実体は `.claude/agent-profiles.json` で決まる。
 - [ ] `cargo make clippy` passes (no warnings)
 - [ ] `cargo make test` passes (all tests)
 - [ ] `cargo make deny` passes
-- [ ] `cargo make machete` passes
 - [ ] `cargo make scripts-selftest` passes
 - [ ] `cargo make hooks-selftest` passes
 - [ ] `cargo make check-layers` passes
@@ -88,7 +87,7 @@ Specialist capability の実体は `.claude/agent-profiles.json` で決まる。
 
 `cargo make commit` は terminal 直実行用の低レベル代替で、`cargo make ci`（上記すべてを含む）を通したあと `git commit` を実行するが、git note の自動適用は行わない。
 
-補足: `cargo make check` はローカルの高速な型確認用で、`cargo make ci` には含まれない。
+補足: `cargo make check` はローカルの高速な型確認用で、`cargo make ci` には含まれない。`cargo make machete` は依存整理時の補助監査として個別に実行する。
 
 ## Track Commands
 

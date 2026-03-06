@@ -94,8 +94,8 @@ cargo make test-nocapture       # 出力表示（必要時のみ）
 
 ```bash
 cargo audit          # セキュリティ脆弱性
-cargo make deny      # ライセンス・禁止クレート
-cargo make machete   # 未使用依存の検出
+cargo make deny      # ライセンス・禁止クレート（標準CIに含む）
+cargo make machete   # 未使用依存の検出（依存変更時の補助監査）
 ```
 
 ## Pre-commit Checklist

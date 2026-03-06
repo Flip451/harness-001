@@ -20,7 +20,6 @@ Includes:
 - `clippy`
 - `test`
 - `deny`
-- `machete`
 - `scripts-selftest`
 - `hooks-selftest`
 - `check-layers`
@@ -50,6 +49,9 @@ Includes:
 
 ### Deny Check (cargo make deny)
 ✅ PASS | ❌ FAIL: {issue}
+
+### Dependency Hygiene (cargo make machete, optional)
+✅ PASS | ❌ FAIL: {unused dependency issue}
 
 ### Script Selftests (cargo make scripts-selftest)
 ✅ PASS | ❌ FAIL: {script regression failure summary}

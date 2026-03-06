@@ -18,6 +18,7 @@ Execution rules:
   - `status` (`planned` on creation)
   - `created_at`
   - `updated_at`
+- `metadata.json.id` must exactly match the created track directory name.
 - Initialize `spec.md` with feature goal, scope, constraints, and acceptance criteria sections.
 - Initialize `plan.md` with a task checklist using track state format: `[ ]`, `[~]`, `[x]`, `[x] <7hex>`.
 - Initialize `verification.md` with sections for:

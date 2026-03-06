@@ -3,7 +3,8 @@
 > **TEMPLATE STUB** — Fill in the `{...}` placeholders during the first `/track:plan` run.
 > This document tracks architecture decisions made during development.
 > Updated by `/track:plan` workflow and specialist capability consultations.
-> All entries in English for cross-provider compatibility.
+> Track-facing docs (`spec.md`, `plan.md`, `verification.md`) stay in Japanese, but this design document stays in English for cross-provider compatibility.
+> Diagrams in this document and in `plan.md` use Mermaid `flowchart TD`; do not use ASCII box art.
 
 ## Overview
 
@@ -11,21 +12,12 @@
 
 ## Architecture
 
-```
-{Architecture diagram}
-Example (Hexagonal Architecture):
-
-┌─────────────────────────────────────────────────────────┐
-│  apps/server (Composition Root / main.rs)               │
-│    ↓ injects                                            │
-│  apps/api (Axum handlers / Web Adapters)                │
-│    ↓ depends on                                         │
-│  libs/usecase (Application Services / Use Cases)        │
-│    ↓ depends on (via traits)                            │
-│  libs/domain (Domain Model / Ports as Traits)           │
-│    ↑ implements                                         │
-│  libs/infra (Infrastructure Adapters / SQLx, etc.)      │
-└─────────────────────────────────────────────────────────┘
+```mermaid
+flowchart TD
+    Server[apps/server<br>Composition Root / main.rs] --> Api[apps/api<br>Web Adapters]
+    Api --> Usecase[libs/usecase<br>Application Services]
+    Usecase --> Domain[libs/domain<br>Domain Model / Ports]
+    Infra[libs/infra<br>Infrastructure Adapters] --> Domain
 ```
 
 ## Module Structure

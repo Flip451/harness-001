@@ -37,59 +37,67 @@ Order tasks as: Define types → Define traits → Write tests (Red) → Impleme
 
 ## Output Format
 
-Write to `track/items/<id>/plan.md`:
+Write to `track/items/<id>/plan.md` in Japanese.
+If a diagram is needed, use Mermaid `flowchart TD`. Do not use ASCII box art.
 
 ```markdown
-# Implementation Plan: {feature name}
+# 実装計画: {feature name}
 
-## Architecture Design
+## アーキテクチャ概要
 
-### New Types
+```mermaid
+flowchart TD
+    {ComponentA} --> {ComponentB}
+```
+
+## 型設計
+
+### 新しい型
 \`\`\`rust
 {type definitions}
 \`\`\`
 
-### New Traits (Ports)
+### 新しいトレイト（Port）
 \`\`\`rust
 {trait definitions}
 \`\`\`
 
-### Module Structure
+### モジュール構成
 {where new files/modules go}
 
-## Task List
+## タスクリスト
 
-### Phase 1: Foundation
-- [ ] Define domain types: `{TypeName}` in `{module}`
-- [ ] Define error types: `{ErrorName}` using thiserror
-- [ ] Define trait: `{TraitName}` in `{module}`
+### フェーズ1: 基盤
+- [ ] ドメイン型を定義する: `{TypeName}` in `{module}`
+- [ ] エラー型を定義する: `{ErrorName}` using thiserror
+- [ ] トレイトを定義する: `{TraitName}` in `{module}`
 
-### Phase 2: Tests (Red)
-- [ ] Write unit tests: `{test names}` in `{file}`
-- [ ] Confirm tests FAIL (Red confirmed)
+### フェーズ2: テスト（Red）
+- [ ] ユニットテストを書く: `{test names}` in `{file}`
+- [ ] 失敗を確認する（Red 確認）
 
-### Phase 3: Implementation (Green)
-- [ ] Implement `{TypeName}::new()` — make tests pass
-- [ ] Implement `{TraitName}` for `{AdapterName}`
+### フェーズ3: 実装（Green）
+- [ ] `{TypeName}::new()` を実装してテストを通す
+- [ ] `{TraitName}` を `{AdapterName}` に実装する
 
-### Phase 4: Refactor & Quality
-- [ ] Run `cargo make clippy`, fix all issues
-- [ ] Run `cargo make fmt`
-- [ ] All tests still pass
+### フェーズ4: リファクタリングと品質確認
+- [ ] `cargo make clippy` を実行し、指摘を解消する
+- [ ] `cargo make fmt` を実行する
+- [ ] 全テストが通ることを再確認する
 
-### Phase 5: Integration
-- [ ] Write integration tests in `tests/`
-- [ ] Wire up in composition root
+### フェーズ5: 統合
+- [ ] `tests/` に統合テストを書く
+- [ ] composition root に配線する
 
-### Phase 6: CI
-- [ ] `cargo make ci` all green
+### フェーズ6: CI
+- [ ] `cargo make ci` を通す
 
-## Key Design Decisions
+## 設計上の判断
 | Decision | Rationale |
 |----------|-----------|
 | {decision} | {why} |
 
-## Crate Dependencies
+## 追加クレート
 {Any new crates needed with justification}
 ```
 

@@ -19,6 +19,8 @@ strictly following the Red → Green → Refactor TDD cycle.
 2. Mark the current task as in-progress (`[ ]` → `[~]`)
 3. Read `track/tech-stack.md` — confirm crates and patterns to use
 4. Read `.claude/rules/04-coding-principles.md` — follow Rust principles
+5. If you will use `cargo make *-exec`, confirm `cargo make tools-up` already started `tools-daemon`. Otherwise switch to `run --rm` commands.
+6. If dependency changes are needed, serialize `cargo add`, `cargo update`, and any `Cargo.lock` rewrite in one worker; do not race multiple lockfile writers.
 
 ### TDD Cycle
 
@@ -102,15 +104,15 @@ cargo make test-nocapture
 # Lint — exec (fast, requires tools-daemon running)
 cargo make clippy-exec
 cargo make fmt-exec
-cargo make machete-exec
-cargo make deny-exec
 
 # Lint — run --rm (no daemon needed)
 cargo make clippy
 cargo make clippy-tests
 cargo make fmt
-cargo make machete
 cargo make deny
+
+# Dependency hygiene / final gate
+cargo make machete   # optional after dependency changes
 
 # Coverage / final gate
 cargo make llvm-cov-exec

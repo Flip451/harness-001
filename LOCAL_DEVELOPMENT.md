@@ -8,6 +8,7 @@ Read `START_HERE_HUMAN.md` first if you are new to this repository.
 
 - Python 3.11+ is required on the host machine.
 - `.tool-versions` は `python 3.12.8` を pin しており、asdf 利用時は `python3` 解決に使われる。
+- Docker compose 実行は `HOST_UID` / `HOST_GID` を使ってホスト user に寄せる。Linux で uid/gid が `1000:1000` 以外なら `export HOST_UID=$(id -u) HOST_GID=$(id -g)` を shell profile に入れる。
 - `guides-*` / `conventions-*` / `architecture-rules-*` / `takt-failure-report` / `takt-*` は `cargo make` wrapper で内部的に `python3` を実行する。
 - ホスト側の検証スクリプト（`scripts/check_layers.sh`, `scripts/verify_architecture_docs.sh`, `scripts/verify_track_metadata.sh`, `scripts/verify_latest_track_files.sh`）と `cargo make --allow-private verify-orchestra-local` は `PYTHON_BIN=/path/to/python3.12 ...` で上書きできる。
 - Python test は Docker 経由で実行する（`cargo make guides-selftest`, `cargo make scripts-selftest`, `cargo make hooks-selftest`）。
@@ -49,6 +50,7 @@ The `app` service in that overlay is a `bacon`-based watcher container for local
 not a long-running HTTP server.
 `tools` is intended to be ephemeral and is used via `docker compose run --rm ...` wrapper tasks (`fmt`, `clippy`, `test`, `ci`, etc.).
 The runtime image built from `Dockerfile` starts the minimal `apps/server` HTTP server, while the compose.dev `app` service remains a watcher-only container.
+Cargo cache / `target` / pytest cache は repo bind mount 側を使う。`target_cache` named volume は使わないため、ホストの `rust-analyzer` と compose 実行で成果物を共有できる。
 
 ### lint-on-save を有効にする（オプション）
 
@@ -65,7 +67,7 @@ cargo make tools-down
 
 `tools-daemon` は `tools` サービスと同じイメージ・ボリュームを使用し、
 `sleep infinity` で常駐する。反復作業では `cargo make test-exec` / `test-one-exec` /
-`clippy-exec` / `fmt-exec` / `check-exec` / `machete-exec` / `deny-exec` / `llvm-cov-exec`
+`clippy-exec` / `fmt-exec` / `check-exec` / `llvm-cov-exec`
 を高速化できる。
 一方で `cargo make ci`、`deny`、`verify-*` などの最終ゲートは `run --rm` のまま維持される。
 
@@ -75,11 +77,12 @@ cargo make tools-down
 - Open tools shell: `cargo make shell`
 - Show compose services: `cargo make ps`
 - Start bacon watcher in dev watcher container: `cargo make bacon`
-- Run bacon test job once in dev watcher container: `cargo make bacon-test`
+- Start headless bacon test watcher in dev watcher container: `cargo make bacon-test`
 - Fast single test with daemon: `cargo make test-one-exec <test_name>`
 - Fast full test suite with daemon: `cargo make test-exec`
-- Fast check/clippy/machete with daemon: `cargo make check-exec`, `cargo make clippy-exec`, `cargo make machete-exec`
-- Fast deny/coverage with daemon: `cargo make deny-exec`, `cargo make llvm-cov-exec`
+- Fast check/clippy with daemon: `cargo make check-exec`, `cargo make clippy-exec`
+- Fast coverage with daemon: `cargo make llvm-cov-exec`
+- Dependency hygiene after dependency changes: `cargo make deny`, `cargo make machete`
 - External guide setup flow: `cargo make guides-setup`
 - External guide registry: `cargo make guides-list`
 - Fetch one external guide locally: `cargo make guides-fetch <guide-id>`
@@ -132,12 +135,14 @@ Error response from daemon: ...
 #### 複数プロジェクト間でキャッシュを共有する（オプション）
 
 デフォルトでは sccache データは名前付きボリューム（`sccache_cache`）に保存されるため、
-プロジェクトごとにキャッシュが別れる。`SCCACHE_HOST_DIR` を指定するとホストディレクトリを
+repo-local の `./.cache/sccache` に保存される。`SCCACHE_HOST_DIR` を指定すると別のホストディレクトリを
 マウントし、複数プロジェクト・複数コンテナ間でキャッシュを再利用できる。
 
 ```bash
 # ~/.bashrc / ~/.zshrc などに追記して恒久設定にすることを推奨
 export SCCACHE_HOST_DIR="$HOME/.cache/sccache"
+export HOST_UID="$(id -u)"
+export HOST_GID="$(id -g)"
 
 # ディレクトリを作成してから compose を起動する
 mkdir -p "$SCCACHE_HOST_DIR"

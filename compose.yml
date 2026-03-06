@@ -5,23 +5,18 @@ services:
       context: .
       target: tools
     working_dir: /workspace
+    user: "${HOST_UID:-1000}:${HOST_GID:-1000}"
     volumes:
       - .:/workspace
-      - cargo_registry_cache:/usr/local/cargo/registry
-      - cargo_git_cache:/usr/local/cargo/git
-      - target_cache:/workspace/target
-      - ${SCCACHE_HOST_DIR:-sccache_cache}:/opt/sccache
+      - ${SCCACHE_HOST_DIR:-./.cache/sccache}:/workspace/.cache/sccache
     environment:
       CARGO_TERM_COLOR: always
-      SCCACHE_DIR: /opt/sccache
+      HOME: /workspace/.cache/home
+      CARGO_HOME: /workspace/.cache/cargo
+      CARGO_TARGET_DIR: /workspace/target
+      SCCACHE_DIR: /workspace/.cache/sccache
 
   tools-daemon:
     extends:
       service: tools
     command: sleep infinity
-
-volumes:
-  cargo_registry_cache:
-  cargo_git_cache:
-  target_cache:
-  sccache_cache:

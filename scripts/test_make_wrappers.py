@@ -432,7 +432,7 @@ class MakeWrappersTest(unittest.TestCase):
                 ("fmt-exec", (), ["compose", "exec", "-T", "tools-daemon", "cargo", "make", "--allow-private", "fmt-local"]),
                 ("clippy-exec", (), ["compose", "exec", "-T", "tools-daemon", "cargo", "make", "--allow-private", "clippy-local"]),
                 ("test-exec", (), ["compose", "exec", "-T", "tools-daemon", "cargo", "make", "--allow-private", "test-local"]),
-                ("test-one-exec", ("server::tests",), ["compose", "exec", "-T", "tools-daemon", "cargo", "nextest", "run", "server::tests"]),
+                ("test-one-exec", ("server::tests",), ["compose", "exec", "-T", "tools-daemon", "cargo", "nextest", "run", "--locked", "server::tests"]),
                 ("check-exec", (), ["compose", "exec", "-T", "tools-daemon", "cargo", "make", "--allow-private", "check-local"]),
                 ("machete-exec", (), ["compose", "exec", "-T", "tools-daemon", "cargo", "make", "--allow-private", "machete-local"]),
                 ("deny-exec", (), ["compose", "exec", "-T", "tools-daemon", "cargo", "make", "--allow-private", "deny-local"]),

@@ -14,6 +14,7 @@
 - 必須: Docker + docker compose
 - 必須: Python 3.11+
 - 任意: asdf（`.tool-versions` の `python 3.12.8` を使う場合）
+- Linux で uid/gid が `1000:1000` 以外なら `HOST_UID=$(id -u)` / `HOST_GID=$(id -g)` を export してから compose wrapper を使う
 - 必須: Claude Code が利用可能
 - 既定 profile（`default`）を使う場合は Codex CLI が必須
 - 既定 profile（`default`）を使う場合は Gemini CLI が必須
@@ -91,6 +92,7 @@ flowchart TD
 - `project-docs/conventions/` にプロジェクト固有の実装規約を集約し、テンプレート共通ルールと分離する
 - Claude Code を主操作面にしつつ、必要なときだけ内部で specialist capability と takt を使う
 - ローカル実行は `docker compose` 前提で統一する
+- compose 実行は host UID/GID に寄せ、repo bind mount の `target/` と `./.cache/cargo/` を共有する
 
 ## 1.1 ドキュメントの責務分離
 
@@ -206,6 +208,7 @@ cargo make tools-down   # tools-daemon を停止
 
 - `compose.dev.yml` の `app` サービスは `bacon` を実行する監視用コンテナで、HTTP サーバ常駐用途ではない
 - `apps/server` の runtime バイナリは最小 HTTP サーバーで、`GET /health` と `GET /` を返すテンプレート実装
+- `cargo make` の compose wrapper は `target/`, `./.cache/cargo/`, `./.cache/home/`, `./.cache/sccache/` を host 側所有で使う前提なので、Linux では `HOST_UID` / `HOST_GID` を合わせる
 
 #### takt-* コマンド（`/track:full-cycle` の内部でも使われる）
 
@@ -240,16 +243,17 @@ cargo make test-one-exec <name>    # 特定テストを実行
 cargo make clippy-exec             # 静的解析を実行
 cargo make fmt-exec                # フォーマットを適用
 cargo make check-exec              # コンパイル確認（成果物なし）
-cargo make machete-exec            # 未使用依存を検出
-cargo make deny-exec               # ライセンス・禁止クレートを確認
 cargo make llvm-cov-exec           # カバレッジを計測
 ```
+
+`deny` と `machete` は依存関係を触った時の補助監査として `run --rm` 側で実行する。
 
 #### 再現性優先（run --rm）
 
 ```bash
 cargo make ci          # 標準CIチェック一括実行
-cargo make deny        # ライセンス・禁止クレートチェック
+cargo make deny        # ライセンス・禁止クレートチェック（CIに含む）
+cargo make machete     # 未使用依存の検出（依存変更時の補助監査）
 cargo make verify-*    # 各種検証スクリプト
 ```
 
@@ -271,7 +275,7 @@ cargo make scripts-selftest  # verify script の回帰テストを実行
 cargo make hooks-selftest    # Claude hook の回帰テストを実行
 ```
 
-補足: `cargo make ci` には `fmt-check`, `clippy`, `test`, `deny`, `machete`, `scripts-selftest`, `hooks-selftest`, `check-layers`, `verify-arch-docs`, `verify-plan-progress`, `verify-track-metadata`, `verify-tech-stack`, `verify-orchestra`, `verify-latest-track` が含まれる。`cargo make check` はローカルでの高速なコンパイル確認用で、`cargo make ci` には含まれない。
+補足: `cargo make ci` には `fmt-check`, `clippy`, `test`, `deny`, `scripts-selftest`, `hooks-selftest`, `check-layers`, `verify-arch-docs`, `verify-plan-progress`, `verify-track-metadata`, `verify-tech-stack`, `verify-orchestra`, `verify-latest-track` が含まれる。`cargo make check` はローカルでの高速なコンパイル確認用で、`cargo make ci` には含まれない。`cargo make machete` は依存整理時の補助監査として個別に回す。
 
 ### 4.2 `bacon` を使う場合
 

@@ -1,3 +1,6 @@
+# Track-facing artifacts (`spec.md`, `plan.md`, `verification.md`) are written in Japanese.
+# `.claude/docs/DESIGN.md` stays in English for cross-provider compatibility.
+# Any diagram emitted into `plan.md` or design docs must use Mermaid `flowchart TD`.
 piece: full-cycle
 provider: claude
 model: claude-opus-4-6

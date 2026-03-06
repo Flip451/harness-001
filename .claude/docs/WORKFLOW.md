@@ -93,6 +93,8 @@ quality-checker
 ## TDD サイクル（手動）
 
 tools-daemon 起動中（`cargo make tools-up`）は exec 経由で高速実行できる。
+Agent Teams / `*-exec` ベースの高速ループに入る前に、`tools-daemon` が起動済みか確認する。
+依存追加や `Cargo.lock` 更新が必要な場合は、その変更を 1 つの worker に直列化し、完了後に並列実装へ戻す。
 
 ```
 1. Red Phase:
@@ -141,6 +143,7 @@ cargo make verify-latest-track   # 最新トラックの spec.md + plan.md + ver
 cargo make check               # 高速なコンパイル確認（ローカル事前確認向け）
 cargo make clippy-tests        # テスト対象のみ個別確認
 cargo make test-doc            # doctest（docコメントの例示コード確認）
+cargo make machete             # 依存整理時の補助監査
 ```
 
 ## Track コマンド

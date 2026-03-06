@@ -109,6 +109,19 @@ class TaktProfileTest(unittest.TestCase):
             self.assertIn("structured git note", note_writer)
             self.assertNotIn("{{", note_writer)
 
+            planner = (root / ".takt" / "runtime" / "personas" / "rust-planner.md").read_text(
+                encoding="utf-8"
+            )
+            self.assertIn("# 実装計画:", planner)
+            self.assertIn("flowchart TD", planner)
+            self.assertIn("Do not use ASCII box art", planner)
+
+            implementer = (root / ".takt" / "runtime" / "personas" / "rust-implementer.md").read_text(
+                encoding="utf-8"
+            )
+            self.assertIn("cargo make tools-up", implementer)
+            self.assertIn("Cargo.lock", implementer)
+
     def test_codex_heavy_profile_changes_host_and_debugger_render(self) -> None:
         with tempfile.TemporaryDirectory() as tmp_dir:
             root = Path(tmp_dir)

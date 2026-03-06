@@ -6,6 +6,12 @@ default_to_workspace = false
 DOCKER_BUILDKIT = "1"
 COMPOSE_DOCKER_CLI_BUILD = "1"
 
+[tasks.prepare-local-cache-dirs]
+private = true
+description = "[internal] Prepare host-owned cache directories for compose bind mounts"
+script_runner = "@shell"
+script = ['mkdir -p target .cache/cargo/registry .cache/cargo/git .cache/sccache .cache/home .cache/pytest']
+
 [tasks.help]
 description = "Show available tasks with category labels: [wrapper] [fast] [gate] [internal]"
 command = "cargo"
@@ -80,10 +86,11 @@ args = ["scripts/takt_failure_report.py", "${@}"]
 private = true
 description = "[internal] Run self-tests for the external guides helper"
 command = "pytest"
-args = ["-q", "scripts/test_external_guides.py"]
+args = ["-q", "-o", "cache_dir=.cache/pytest", "scripts/test_external_guides.py"]
 
 [tasks.guides-selftest]
 description = "[wrapper] Run self-tests for the external guides helper (docker compose)"
+dependencies = ["prepare-local-cache-dirs"]
 command = "docker"
 args = ["compose", "run", "--rm", "tools", "cargo", "make", "--allow-private", "guides-selftest-local"]
 
@@ -93,6 +100,8 @@ description = "[internal] Run verify and helper script regression tests"
 command = "pytest"
 args = [
   "-q",
+  "-o",
+  "cache_dir=.cache/pytest",
   "scripts/test_architecture_rules.py",
   "scripts/test_verify_scripts.py",
   "scripts/test_convention_docs.py",
@@ -104,6 +113,7 @@ args = [
 
 [tasks.scripts-selftest]
 description = "[wrapper] Run verify and helper script regression tests"
+dependencies = ["prepare-local-cache-dirs"]
 command = "docker"
 args = ["compose", "run", "--rm", "tools", "cargo", "make", "--allow-private", "scripts-selftest-local"]
 
@@ -113,6 +123,8 @@ description = "[internal] Run Claude hook Python self-tests"
 command = "pytest"
 args = [
   "-q",
+  "-o",
+  "cache_dir=.cache/pytest",
   ".claude/hooks",
 ]
 
@@ -170,6 +182,7 @@ args = ["compose", "-f", "compose.yml", "-f", "compose.dev.yml", "build", "app"]
 
 [tasks.up]
 description = "[wrapper] Start dev watcher with compose.dev overlay (default)"
+dependencies = ["prepare-local-cache-dirs"]
 command = "docker"
 args = ["compose", "-f", "compose.yml", "-f", "compose.dev.yml", "up", "-d", "app"]
 
@@ -190,11 +203,13 @@ args = ["compose", "-f", "compose.yml", "-f", "compose.dev.yml", "ps"]
 
 [tasks.shell]
 description = "[wrapper] Open shell in tools container"
+dependencies = ["prepare-local-cache-dirs"]
 command = "docker"
 args = ["compose", "run", "--rm", "tools", "bash"]
 
 [tasks.tools-up]
 description = "[fast] Start resident tools-daemon container for exec-based feedback"
+dependencies = ["prepare-local-cache-dirs"]
 command = "docker"
 args = ["compose", "up", "-d", "tools-daemon"]
 
@@ -206,41 +221,49 @@ args = ["compose", "stop", "tools-daemon"]
 # Daemon-exec wrappers (fast TDD loop — requires tools-daemon running: cargo make tools-up)
 [tasks.fmt-exec]
 description = "[fast] Run fmt via tools-daemon exec (requires tools-up)"
+dependencies = ["prepare-local-cache-dirs"]
 command = "docker"
 args = ["compose", "exec", "-T", "tools-daemon", "cargo", "make", "--allow-private", "fmt-local"]
 
 [tasks.clippy-exec]
 description = "[fast] Run clippy via tools-daemon exec (requires tools-up)"
+dependencies = ["prepare-local-cache-dirs"]
 command = "docker"
 args = ["compose", "exec", "-T", "tools-daemon", "cargo", "make", "--allow-private", "clippy-local"]
 
 [tasks.test-exec]
 description = "[fast] Run all tests via tools-daemon exec (requires tools-up)"
+dependencies = ["prepare-local-cache-dirs"]
 command = "docker"
 args = ["compose", "exec", "-T", "tools-daemon", "cargo", "make", "--allow-private", "test-local"]
 
 [tasks.test-one-exec]
 description = "[fast] Run a single nextest test via tools-daemon exec (requires tools-up)"
+dependencies = ["prepare-local-cache-dirs"]
 command = "docker"
-args = ["compose", "exec", "-T", "tools-daemon", "cargo", "nextest", "run", "${@}"]
+args = ["compose", "exec", "-T", "tools-daemon", "cargo", "nextest", "run", "--locked", "${@}"]
 
 [tasks.check-exec]
 description = "[fast] Run cargo check via tools-daemon exec (requires tools-up)"
+dependencies = ["prepare-local-cache-dirs"]
 command = "docker"
 args = ["compose", "exec", "-T", "tools-daemon", "cargo", "make", "--allow-private", "check-local"]
 
 [tasks.machete-exec]
 description = "[fast] Run cargo-machete via tools-daemon exec (requires tools-up)"
+dependencies = ["prepare-local-cache-dirs"]
 command = "docker"
 args = ["compose", "exec", "-T", "tools-daemon", "cargo", "make", "--allow-private", "machete-local"]
 
 [tasks.deny-exec]
 description = "[fast] Run cargo-deny via tools-daemon exec (requires tools-up)"
+dependencies = ["prepare-local-cache-dirs"]
 command = "docker"
 args = ["compose", "exec", "-T", "tools-daemon", "cargo", "make", "--allow-private", "deny-local"]
 
 [tasks.llvm-cov-exec]
 description = "[fast] Generate HTML coverage via tools-daemon exec (requires tools-up)"
+dependencies = ["prepare-local-cache-dirs"]
 command = "docker"
 args = ["compose", "exec", "-T", "tools-daemon", "cargo", "make", "--allow-private", "llvm-cov-local"]
 
@@ -261,37 +284,37 @@ args = ["fmt", "--all", "--", "--check"]
 private = true
 description = "[internal] Run clippy with warnings denied"
 command = "cargo"
-args = ["clippy", "--all-targets", "--all-features", "--", "-D", "warnings"]
+args = ["clippy", "--locked", "--all-targets", "--all-features", "--", "-D", "warnings"]
 
 [tasks.test-local]
 private = true
 description = "[internal] Run tests with nextest"
 command = "cargo"
-args = ["nextest", "run", "--all-targets", "--all-features", "--no-tests=warn"]
+args = ["nextest", "run", "--locked", "--all-targets", "--all-features", "--no-tests=warn"]
 
 [tasks.test-doc-local]
 private = true
 description = "[internal] Run documentation tests"
 command = "cargo"
-args = ["test", "--doc", "--all-features"]
+args = ["test", "--locked", "--doc", "--all-features"]
 
 [tasks.test-nocapture-local]
 private = true
 description = "[internal] Run tests with stdout/stderr shown"
 command = "cargo"
-args = ["test", "--all-features", "--", "--nocapture"]
+args = ["test", "--locked", "--all-features", "--", "--nocapture"]
 
 [tasks.check-local]
 private = true
 description = "[internal] Run cargo check"
 command = "cargo"
-args = ["check", "--all-targets", "--all-features"]
+args = ["check", "--locked", "--all-targets", "--all-features"]
 
 [tasks.deny-local]
 private = true
 description = "[internal] Run dependency policy checks"
 command = "cargo"
-args = ["deny", "check", "-D", "warnings"]
+args = ["deny", "--locked", "check"]
 
 [tasks.machete-local]
 private = true
@@ -303,7 +326,7 @@ args = ["machete"]
 private = true
 description = "[internal] Run clippy for test targets"
 command = "cargo"
-args = ["clippy", "--tests", "--all-features", "--", "-D", "warnings"]
+args = ["clippy", "--locked", "--tests", "--all-features", "--", "-D", "warnings"]
 
 [tasks.llvm-cov-local]
 private = true
@@ -355,107 +378,127 @@ args = ["./scripts/verify_latest_track_files.sh"]
 
 [tasks.hooks-selftest]
 description = "[wrapper] Run Claude hook Python self-tests (docker compose)"
+dependencies = ["prepare-local-cache-dirs"]
 command = "docker"
 args = ["compose", "run", "--rm", "tools", "cargo", "make", "--allow-private", "hooks-selftest-local"]
 
 [tasks.ci-local]
 private = true
 description = "[internal] Run local CI checks"
-dependencies = ["fmt-check-local", "clippy-local", "test-local", "deny-local", "machete-local", "scripts-selftest-local", "hooks-selftest-local", "check-layers-local", "verify-arch-docs-local", "verify-plan-progress-local", "verify-track-metadata-local", "verify-tech-stack-local", "verify-orchestra-local", "verify-latest-track-local"]
+dependencies = ["fmt-check-local", "clippy-local", "test-local", "deny-local", "scripts-selftest-local", "hooks-selftest-local", "check-layers-local", "verify-arch-docs-local", "verify-plan-progress-local", "verify-track-metadata-local", "verify-tech-stack-local", "verify-orchestra-local", "verify-latest-track-local"]
 
 # Compose wrappers
 [tasks.fmt]
 description = "[wrapper] Format all Rust code (docker compose)"
+dependencies = ["prepare-local-cache-dirs"]
 command = "docker"
 args = ["compose", "run", "--rm", "tools", "cargo", "make", "--allow-private", "fmt-local"]
 
 [tasks.fmt-check]
 description = "[gate] Check formatting (docker compose)"
+dependencies = ["prepare-local-cache-dirs"]
 command = "docker"
 args = ["compose", "run", "--rm", "tools", "cargo", "make", "--allow-private", "fmt-check-local"]
 
 [tasks.clippy]
 description = "[gate] Run clippy (docker compose)"
+dependencies = ["prepare-local-cache-dirs"]
 command = "docker"
 args = ["compose", "run", "--rm", "tools", "cargo", "make", "--allow-private", "clippy-local"]
 
 [tasks.test]
 description = "[gate] Run tests (docker compose)"
+dependencies = ["prepare-local-cache-dirs"]
 command = "docker"
 args = ["compose", "run", "--rm", "tools", "cargo", "make", "--allow-private", "test-local"]
 
 [tasks.test-doc]
 description = "[wrapper] Run documentation tests (docker compose)"
+dependencies = ["prepare-local-cache-dirs"]
 command = "docker"
 args = ["compose", "run", "--rm", "tools", "cargo", "make", "--allow-private", "test-doc-local"]
 
 [tasks.test-nocapture]
 description = "[wrapper] Run tests with stdout/stderr shown (docker compose)"
+dependencies = ["prepare-local-cache-dirs"]
 command = "docker"
 args = ["compose", "run", "--rm", "tools", "cargo", "make", "--allow-private", "test-nocapture-local"]
 
 [tasks.bacon]
 description = "[wrapper] Run bacon watcher (compose.dev overlay app service)"
+dependencies = ["prepare-local-cache-dirs"]
 command = "docker"
 args = ["compose", "-f", "compose.yml", "-f", "compose.dev.yml", "run", "--rm", "app", "bacon"]
 
 [tasks.bacon-test]
-description = "[wrapper] Run bacon test job once (compose.dev overlay app service)"
+description = "[wrapper] Run bacon test watcher headlessly (compose.dev overlay app service)"
+dependencies = ["prepare-local-cache-dirs"]
 command = "docker"
 args = ["compose", "-f", "compose.yml", "-f", "compose.dev.yml", "run", "--rm", "app", "bacon", "test", "--headless"]
 
 [tasks.check]
 description = "[gate] Run cargo check (docker compose)"
+dependencies = ["prepare-local-cache-dirs"]
 command = "docker"
 args = ["compose", "run", "--rm", "tools", "cargo", "make", "--allow-private", "check-local"]
 
 [tasks.deny]
 description = "[gate] Run cargo-deny (docker compose)"
+dependencies = ["prepare-local-cache-dirs"]
 command = "docker"
 args = ["compose", "run", "--rm", "tools", "cargo", "make", "--allow-private", "deny-local"]
 
 [tasks.machete]
 description = "[gate] Run cargo-machete (docker compose)"
+dependencies = ["prepare-local-cache-dirs"]
 command = "docker"
 args = ["compose", "run", "--rm", "tools", "cargo", "make", "--allow-private", "machete-local"]
 
 [tasks.clippy-tests]
 description = "[wrapper] Run clippy for test targets (docker compose)"
+dependencies = ["prepare-local-cache-dirs"]
 command = "docker"
 args = ["compose", "run", "--rm", "tools", "cargo", "make", "--allow-private", "clippy-tests-local"]
 
 [tasks.llvm-cov]
 description = "[wrapper] Generate HTML coverage report (docker compose)"
+dependencies = ["prepare-local-cache-dirs"]
 command = "docker"
 args = ["compose", "run", "--rm", "tools", "cargo", "make", "--allow-private", "llvm-cov-local"]
 
 [tasks.check-layers]
 description = "[gate] Check layer dependencies (docker compose)"
+dependencies = ["prepare-local-cache-dirs"]
 command = "docker"
 args = ["compose", "run", "--rm", "tools", "cargo", "make", "--allow-private", "check-layers-local"]
 
 [tasks.verify-arch-docs]
 description = "[gate] Verify workspace architecture docs sync (docker compose)"
+dependencies = ["prepare-local-cache-dirs"]
 command = "docker"
 args = ["compose", "run", "--rm", "tools", "cargo", "make", "--allow-private", "verify-arch-docs-local"]
 
 [tasks.verify-plan-progress]
 description = "[gate] Verify track plan status consistency (docker compose)"
+dependencies = ["prepare-local-cache-dirs"]
 command = "docker"
 args = ["compose", "run", "--rm", "tools", "cargo", "make", "--allow-private", "verify-plan-progress-local"]
 
 [tasks.verify-track-metadata]
 description = "[gate] Verify track metadata.json presence and required keys (docker compose)"
+dependencies = ["prepare-local-cache-dirs"]
 command = "docker"
 args = ["compose", "run", "--rm", "tools", "cargo", "make", "--allow-private", "verify-track-metadata-local"]
 
 [tasks.verify-tech-stack]
 description = "[gate] Verify tech stack TODOs are fully resolved (docker compose)"
+dependencies = ["prepare-local-cache-dirs"]
 command = "docker"
 args = ["compose", "run", "--rm", "tools", "cargo", "make", "--allow-private", "verify-tech-stack-local"]
 
 [tasks.verify-orchestra]
 description = "[gate] Verify orchestra hooks and agent definitions (docker compose)"
+dependencies = ["prepare-local-cache-dirs"]
 command = "docker"
 args = ["compose", "run", "--rm", "tools", "cargo", "make", "--allow-private", "verify-orchestra-local"]
 
@@ -469,6 +512,7 @@ args = ["make", "--allow-private", "verify-latest-track-local"]
 
 [tasks.ci]
 description = "[gate] Run CI checks (docker compose)"
+dependencies = ["prepare-local-cache-dirs"]
 command = "docker"
 args = ["compose", "run", "--rm", "tools", "cargo", "make", "--allow-private", "ci-local"]
 

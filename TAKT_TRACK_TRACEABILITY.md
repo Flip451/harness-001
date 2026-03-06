@@ -33,7 +33,6 @@
   - `clippy-local` — warnings deny の静的解析
   - `test-local` — nextest によるテスト実行
   - `deny-local` — 禁止依存 / ライセンス検証
-  - `machete-local` — 未使用依存の検出
   - `scripts-selftest-local` — verify script 回帰テスト
   - `hooks-selftest-local` — Claude hook 回帰テスト
   - `check-layers-local` — 層依存ルール検証
@@ -45,6 +44,7 @@
   - `verify-latest-track-local` — 最新トラックの spec.md / plan.md / verification.md 非空確認
 - `/track:commit <message>` = 推奨経路。必要なら pending-note の適用まで行う
 - `cargo make commit` = `cargo make ci` + `git commit` の低レベル代替（追加の独立ゲートなし、note 自動適用なし）
+- `cargo make machete` = 依存整理時の補助監査。標準 `ci` には含めない
 
 ## 4. Interactive Implementation Contract
 

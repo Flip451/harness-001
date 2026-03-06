@@ -188,7 +188,6 @@ class VerifyScriptsTest(unittest.TestCase):
                     "`cargo make verify-tech-stack` passes",
                     "`cargo make scripts-selftest` passes",
                     "`cargo make hooks-selftest` passes",
-                    "`cargo make machete` passes",
                     "`cargo make verify-orchestra` passes",
                     "`cargo make verify-latest-track` passes",
                     "/track:revert",
@@ -215,7 +214,6 @@ class VerifyScriptsTest(unittest.TestCase):
                     "/track:revert",
                     "cargo make scripts-selftest",
                     "cargo make hooks-selftest",
-                    "cargo make machete",
                 ]
             )
             + "\n",
@@ -544,6 +542,42 @@ class VerifyScriptsTest(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertIn("Template development mode is enabled", result.stdout)
 
+    def test_compose_uses_host_uid_gid_and_repo_local_build_caches(self) -> None:
+        for rel_path in ("compose.yml", "compose.dev.yml"):
+            content = (PROJECT_ROOT / rel_path).read_text(encoding="utf-8")
+            self.assertIn('user: "${HOST_UID:-1000}:${HOST_GID:-1000}"', content)
+            self.assertIn("HOME: /workspace/.cache/home", content)
+            self.assertIn("CARGO_HOME: /workspace/.cache/cargo", content)
+            self.assertIn("CARGO_TARGET_DIR: /workspace/target", content)
+            self.assertIn("${SCCACHE_HOST_DIR:-./.cache/sccache}", content)
+            self.assertNotIn("target_cache:/workspace/target", content)
+            self.assertNotIn("cargo_registry_cache:/usr/local/cargo/registry", content)
+            self.assertNotIn("cargo_git_cache:/usr/local/cargo/git", content)
+
+        compose_dev = (PROJECT_ROOT / "compose.dev.yml").read_text(encoding="utf-8")
+        self.assertIn(
+            'command: bash -c \'exec /usr/local/cargo/bin/bacon "$${BACON_JOB:-run}" --headless\'',
+            compose_dev,
+        )
+        self.assertNotIn('command: bash -lc "bacon ${BACON_JOB} --headless"', compose_dev)
+
+        gitignore = (PROJECT_ROOT / ".gitignore").read_text(encoding="utf-8")
+        self.assertIn(".cache/cargo/", gitignore)
+        self.assertIn(".cache/home/", gitignore)
+        self.assertIn(".cache/pytest/", gitignore)
+        self.assertIn(".cache/sccache/", gitignore)
+
+    def test_ci_uses_host_uid_gid_without_forcing_track_template_dev(self) -> None:
+        workflow = (PROJECT_ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
+        self.assertIn('echo "HOST_UID=$(id -u)" >> "$GITHUB_ENV"', workflow)
+        self.assertIn('echo "HOST_GID=$(id -g)" >> "$GITHUB_ENV"', workflow)
+        self.assertIn(
+            "mkdir -p target .cache/cargo/registry .cache/cargo/git .cache/sccache .cache/home .cache/pytest",
+            workflow,
+        )
+        self.assertIn("docker exec ci-runner cargo make ci-local", workflow)
+        self.assertNotIn("TRACK_TEMPLATE_DEV=1", workflow)
+
     def test_verify_architecture_docs_skips_conventions_checks_when_not_bootstrapped(self) -> None:
         def setup(root: Path) -> None:
             self.setup_verify_architecture_docs_fixture(root)
@@ -636,7 +670,6 @@ class VerifyScriptsTest(unittest.TestCase):
                         "/track:revert",
                         "cargo make scripts-selftest",
                         "cargo make hooks-selftest",
-                        "cargo make machete",
                     ]
                 )
                 + "\n",
@@ -693,12 +726,12 @@ class VerifyScriptsTest(unittest.TestCase):
 
     def test_takt_ci_descriptions_match_current_gate_list(self) -> None:
         expected_condition = (
-            "All checks pass: cargo make ci (fmt-check, clippy, test, deny, machete, "
+            "All checks pass: cargo make ci (fmt-check, clippy, test, deny, "
             "check-layers, verify-arch-docs, verify-plan-progress, verify-track-metadata, "
             "verify-tech-stack, verify-orchestra, verify-latest-track)"
         )
         stale_condition = (
-            "All checks pass: cargo make ci (fmt-check, clippy, test, check, deny, machete, "
+            "All checks pass: cargo make ci (fmt-check, clippy, test, check, deny, "
             "check-layers, verify-arch-docs, verify-plan-progress, verify-orchestra, "
             "verify-latest-track)"
         )
@@ -717,6 +750,20 @@ class VerifyScriptsTest(unittest.TestCase):
         self.assertIn("- `verify-track-metadata`", quality_checker)
         self.assertIn("- `verify-tech-stack`", quality_checker)
         self.assertIn("spec.md, plan.md, and verification.md", quality_checker)
+
+    def test_makefile_uses_locked_for_reproducible_validation_tasks(self) -> None:
+        makefile = (PROJECT_ROOT / "Makefile.toml").read_text(encoding="utf-8")
+        for snippet in (
+            'args = ["clippy", "--locked", "--all-targets", "--all-features", "--", "-D", "warnings"]',
+            'args = ["nextest", "run", "--locked", "--all-targets", "--all-features", "--no-tests=warn"]',
+            'args = ["test", "--locked", "--doc", "--all-features"]',
+            'args = ["test", "--locked", "--all-features", "--", "--nocapture"]',
+            'args = ["check", "--locked", "--all-targets", "--all-features"]',
+            'args = ["deny", "--locked", "check"]',
+            'args = ["clippy", "--locked", "--tests", "--all-features", "--", "-D", "warnings"]',
+            'args = ["compose", "exec", "-T", "tools-daemon", "cargo", "nextest", "run", "--locked", "${@}"]',
+        ):
+            self.assertIn(snippet, makefile)
 
     def test_takt_wrappers_use_python3_and_wrapper_only_guidance(self) -> None:
         makefile = (PROJECT_ROOT / "Makefile.toml").read_text(encoding="utf-8")
@@ -789,6 +836,58 @@ class VerifyScriptsTest(unittest.TestCase):
         for rel_path in ("DEVELOPER_AI_WORKFLOW.md", "LOCAL_DEVELOPMENT.md", "track/workflow.md"):
             content = (PROJECT_ROOT / rel_path).read_text(encoding="utf-8")
             self.assertIn("START_HERE_HUMAN.md", content)
+
+    def test_track_command_docs_cover_priority_guardrails(self) -> None:
+        commit_doc = (PROJECT_ROOT / ".claude" / "commands" / "track" / "commit.md").read_text(encoding="utf-8")
+        self.assertIn("git diff --cached --stat", commit_doc)
+        self.assertIn("track/registry.md", commit_doc)
+
+        new_doc = (PROJECT_ROOT / ".claude" / "commands" / "track" / "new.md").read_text(encoding="utf-8")
+        self.assertIn("metadata.json.id", new_doc)
+        self.assertIn("directory name", new_doc)
+
+        implement_doc = (PROJECT_ROOT / ".claude" / "commands" / "track" / "implement.md").read_text(
+            encoding="utf-8"
+        )
+        self.assertIn("cargo make tools-up", implement_doc)
+        self.assertIn("Cargo.lock", implement_doc)
+
+        conventions_doc = (PROJECT_ROOT / ".claude" / "commands" / "conventions" / "add.md").read_text(
+            encoding="utf-8"
+        )
+        self.assertIn("TODO:", conventions_doc)
+        self.assertIn("follow-up", conventions_doc)
+        self.assertIn("Do not stop right after file creation", conventions_doc)
+
+        workflow_doc = (PROJECT_ROOT / ".claude" / "docs" / "WORKFLOW.md").read_text(encoding="utf-8")
+        self.assertIn("cargo make tools-up", workflow_doc)
+        self.assertIn("Cargo.lock", workflow_doc)
+
+        orchestrator_doc = (PROJECT_ROOT / ".claude" / "agents" / "orchestrator.md").read_text(
+            encoding="utf-8"
+        )
+        self.assertIn("cargo make tools-up", orchestrator_doc)
+        self.assertIn("Cargo.lock", orchestrator_doc)
+
+    def test_plan_language_and_diagram_policy_are_aligned(self) -> None:
+        plan_doc = (PROJECT_ROOT / ".claude" / "commands" / "track" / "plan.md").read_text(encoding="utf-8")
+        self.assertIn("Japanese", plan_doc)
+        self.assertIn("flowchart TD", plan_doc)
+        self.assertIn("DESIGN.md", plan_doc)
+
+        design_doc = (PROJECT_ROOT / ".claude" / "docs" / "DESIGN.md").read_text(encoding="utf-8")
+        self.assertIn("plan.md", design_doc)
+        self.assertIn("flowchart TD", design_doc)
+        self.assertIn("English", design_doc)
+
+        takt_config = (PROJECT_ROOT / ".takt" / "config.yaml").read_text(encoding="utf-8")
+        self.assertIn("language: ja", takt_config)
+        self.assertIn("plan.md", takt_config)
+        self.assertIn("flowchart TD", takt_config)
+
+        planner_template = (PROJECT_ROOT / ".takt" / "personas" / "rust-planner.md").read_text(encoding="utf-8")
+        self.assertIn("# 実装計画:", planner_template)
+        self.assertIn("flowchart TD", planner_template)
 
 
 if __name__ == "__main__":

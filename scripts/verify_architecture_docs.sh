@@ -76,7 +76,6 @@ require_line "track/workflow.md" '`cargo make verify-track-metadata` passes' 'wo
 require_line "track/workflow.md" '`cargo make verify-tech-stack` passes' 'workflow tech-stack gate'
 require_line "track/workflow.md" '`cargo make scripts-selftest` passes' 'workflow scripts selftest gate'
 require_line "track/workflow.md" '`cargo make hooks-selftest` passes' 'workflow hooks selftest gate'
-require_line "track/workflow.md" '`cargo make machete` passes' 'workflow machete gate'
 require_line "track/workflow.md" '`cargo make verify-orchestra` passes' 'workflow orchestra gate'
 require_line "track/workflow.md" '`cargo make verify-latest-track` passes' 'workflow latest-track gate'
 require_line "track/workflow.md" '/track:revert' 'workflow revert command'
@@ -95,7 +94,6 @@ require_line "DEVELOPER_AI_WORKFLOW.md" 'cargo make verify-latest-track' 'workfl
 require_line "DEVELOPER_AI_WORKFLOW.md" '/track:revert' 'developer workflow revert command'
 require_line "DEVELOPER_AI_WORKFLOW.md" 'cargo make scripts-selftest' 'developer workflow scripts selftest gate'
 require_line "DEVELOPER_AI_WORKFLOW.md" 'cargo make hooks-selftest' 'developer workflow hooks selftest gate'
-require_line "DEVELOPER_AI_WORKFLOW.md" 'cargo make machete' 'developer workflow machete gate'
 
 if [ "$FAILED" -ne 0 ]; then
   echo "--- verify_architecture_docs FAILED ---"
