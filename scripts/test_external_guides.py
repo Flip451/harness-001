@@ -350,6 +350,30 @@ class ExternalGuidesTest(unittest.TestCase):
         self.assertIn("Unsupported URL scheme for guide-a", stderr.getvalue())
         urlopen.assert_not_called()
 
+    def test_fetch_guides_rejects_downloads_over_size_limit(self) -> None:
+        registry = json.loads(json.dumps(self.registry))
+
+        class FakeResponse:
+            def __enter__(self):
+                return self
+
+            def __exit__(self, exc_type, exc, tb):
+                return False
+
+            def read(self, _size=None):
+                return b"x" * (external_guides.MAX_DOWNLOAD_BYTES + 1)
+
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            root = Path(tmp_dir)
+            stderr = io.StringIO()
+            with mock.patch.object(external_guides, "project_root", return_value=root):
+                with mock.patch("urllib.request.urlopen", return_value=FakeResponse()):
+                    with redirect_stderr(stderr):
+                        code = external_guides.fetch_guides(registry, ["guide-a"])
+
+        self.assertEqual(code, 1)
+        self.assertIn("response exceeded download limit", stderr.getvalue())
+
 
 if __name__ == "__main__":
     unittest.main()

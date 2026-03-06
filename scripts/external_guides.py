@@ -13,6 +13,8 @@ import urllib.request
 from pathlib import Path
 from urllib.parse import urlparse
 
+MAX_DOWNLOAD_BYTES = 2 * 1024 * 1024
+
 
 def project_root() -> Path:
     return Path(__file__).resolve().parent.parent
@@ -35,6 +37,13 @@ def save_registry(registry: dict) -> None:
 
 def cache_abspath(guide: dict) -> Path:
     return validate_cache_path(guide["cache_path"])
+
+
+def read_response_body(response, max_bytes: int = MAX_DOWNLOAD_BYTES) -> bytes:
+    body = response.read(max_bytes + 1)
+    if len(body) > max_bytes:
+        raise ValueError(f"response exceeded download limit ({max_bytes} bytes)")
+    return body
 
 
 def is_supported_remote_url(url: str) -> bool:
@@ -298,11 +307,11 @@ def fetch_guides(registry: dict, ids: list[str]) -> int:
             continue
         try:
             with urllib.request.urlopen(guide["raw_url"], timeout=30) as response:
-                body = response.read()
+                body = read_response_body(response)
             target.parent.mkdir(parents=True, exist_ok=True)
             target.write_bytes(body)
             print(f"[OK] Cached {guide['id']} -> {guide['cache_path']}")
-        except (urllib.error.URLError, OSError) as err:
+        except (urllib.error.URLError, OSError, ValueError) as err:
             print(f"[ERROR] Failed to fetch {guide['id']}: {err}", file=sys.stderr)
             failed = 1
     return failed

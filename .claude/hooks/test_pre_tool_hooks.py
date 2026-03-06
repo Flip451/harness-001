@@ -1,6 +1,8 @@
 import os
 import tempfile
 import unittest
+from contextlib import redirect_stdout
+import io
 
 from unittest import mock
 
@@ -57,9 +59,16 @@ class PreToolHooksTest(unittest.TestCase):
                 query=query,
                 capability=suggest_gemini_research.RESEARCH_CAPABILITY,
                 provider_label="Gemini CLI",
-                provider_example='gemini -p "Research: latest rust crates" 2>/dev/null',
+                provider_example='gemini -p "Research: latest rust crates"',
             ),
         )
+
+    def test_suggest_gemini_research_escapes_shell_sensitive_query_in_example(self) -> None:
+        query = 'latest "; rm -rf / #'
+        message = suggest_gemini_research.build_research_suggestion(query)
+
+        self.assertIn('gemini -p "Research: latest \\"; rm -rf / #"', message)
+        self.assertNotIn("2>/dev/null", message)
 
     def test_check_codex_before_write_message_uses_active_planner_provider(self) -> None:
         with self.with_profile("claude-heavy"):
@@ -68,6 +77,24 @@ class PreToolHooksTest(unittest.TestCase):
         self.assertIn("Claude Code", message)
         self.assertIn("/track:plan <feature>", message)
         self.assertNotIn("codex exec", message)
+
+    def test_check_codex_before_write_is_silent_during_takt_session(self) -> None:
+        data = {
+            "tool_input": {
+                "file_path": "libs/domain/src/lib.rs",
+                "content": "pub trait UserRepo {}",
+            }
+        }
+        stdout = io.StringIO()
+
+        with mock.patch.dict(os.environ, {"TAKT_SESSION": "1"}, clear=False):
+            with mock.patch.object(check_codex_before_write, "load_stdin_json", return_value=data):
+                with redirect_stdout(stdout):
+                    with self.assertRaises(SystemExit) as exc:
+                        check_codex_before_write.main()
+
+        self.assertEqual(exc.exception.code, 0)
+        self.assertEqual(stdout.getvalue(), "")
 
     def test_suggest_gemini_research_switches_to_active_research_provider(self) -> None:
         with self.with_profile("codex-heavy"):

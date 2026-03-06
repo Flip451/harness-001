@@ -81,11 +81,14 @@ REVIEWER_TRIGGERS = {
 
 IMPLEMENTER_TRIGGERS = {
     "ja": [
+        "実装", "実装して",
+        "テスト", "テストして",
         "実装方法", "どう実装",
         "リファクタリング", "リファクタ",
         "最適化", "パフォーマンス",
     ],
     "en": [
+        "implement", "test", "write tests",
         "how to implement", "implementation", "complex",
         "refactor", "simplify",
         "optimize", "performance",
@@ -155,6 +158,7 @@ WORKFLOW_PREFIX = "[Workflow Hint]"
 WORKFLOW_TEMPLATE = (
     "{prefix} Detected '{trigger}' -- consider using the appropriate tool: "
     "For new feature spec: `/track:new <name>` -> creates track/items/<id>/spec.md. "
+    "For adding an external guide index entry: `/guide:add`. "
     "For a new project convention doc: `/conventions:add <name>`. "
     "For planning in Claude Code: `/track:plan <feature>`. "
     "For autonomous full cycle in Claude Code: `/track:full-cycle <task>`. "
@@ -221,6 +225,8 @@ def detect_agent(prompt: str) -> tuple[str | None, str, bool]:
     # Explicit slash commands should always surface workflow guidance first.
     if "/architecture-customizer" in prompt_lower:
         return "workflow", "/architecture-customizer", False
+    if "/guide:add" in prompt_lower:
+        return "workflow", "/guide:add", False
     if "/conventions:add" in prompt_lower:
         return "workflow", "/conventions:add", False
     if "/track:" in prompt_lower:
@@ -321,9 +327,6 @@ def main() -> None:
     try:
         data = load_stdin_json()
         prompt = data.get("prompt", "")
-
-        if len(prompt) < 10:
-            sys.exit(0)
 
         context = build_user_prompt_context(prompt)
         if context:

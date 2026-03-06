@@ -5,9 +5,10 @@ PostToolUse hook: Run rustfmt and clippy on Rust files after Edit/Write.
 
 import json
 import os
+import re
 import subprocess
 import sys
-from pathlib import Path
+from pathlib import Path, PurePosixPath, PureWindowsPath
 
 from _shared import load_stdin_json, print_hook_error, project_dir, tool_input
 
@@ -16,6 +17,7 @@ TOOLS_DAEMON_SERVICE = "tools-daemon"
 CONTAINER_WORKSPACE = "/workspace"
 LINT_ON_SAVE_PREFIX = "[lint-on-save]"
 LINT_ON_SAVE_SUFFIX = "Run `cargo make clippy` for full details."
+WINDOWS_ABSOLUTE_PATH = re.compile(r"^[A-Za-z]:[\\/]|^\\\\")
 
 
 def validate_path(file_path: str) -> bool:
@@ -34,9 +36,26 @@ def resolve_project_path(file_path: str, current_project_dir: str) -> Path:
     return path.resolve()
 
 
+def looks_like_windows_path(path: str) -> bool:
+    return bool(WINDOWS_ABSOLUTE_PATH.match(path))
+
+
+def relative_project_path(file_path: str, current_project_dir: str) -> str:
+    if looks_like_windows_path(file_path) or looks_like_windows_path(current_project_dir):
+        path = PureWindowsPath(file_path)
+        project = PureWindowsPath(current_project_dir)
+        if not path.is_absolute():
+            path = project / path
+        relative = path.relative_to(project)
+        return PurePosixPath(*relative.parts).as_posix()
+
+    resolved = resolve_project_path(file_path, current_project_dir)
+    return resolved.relative_to(Path(current_project_dir).resolve()).as_posix()
+
+
 def is_path_in_project(file_path: str, current_project_dir: str) -> bool:
     try:
-        resolve_project_path(file_path, current_project_dir).relative_to(Path(current_project_dir).resolve())
+        relative_project_path(file_path, current_project_dir)
         return True
     except ValueError:
         return False
@@ -60,7 +79,7 @@ def find_cargo_manifest(file_path: str) -> str | None:
 
 
 def host_to_container_path(host_path: str, project_dir: str) -> str:
-    rel = os.path.relpath(host_path, project_dir)
+    rel = relative_project_path(host_path, project_dir)
     return f"{CONTAINER_WORKSPACE}/{rel}"
 
 
@@ -137,8 +156,8 @@ def main() -> None:
 
         resolved_file_path = str(resolve_project_path(file_path, current_project_dir))
         crate_dir = find_cargo_manifest(resolved_file_path) or current_project_dir
-        rel_path = os.path.relpath(resolved_file_path, current_project_dir)
-        container_file_path = host_to_container_path(resolved_file_path, current_project_dir)
+        rel_path = relative_project_path(file_path, current_project_dir)
+        container_file_path = host_to_container_path(file_path, current_project_dir)
         issues: list[str] = []
 
         ret, stdout, stderr = run_in_daemon(

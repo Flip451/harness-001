@@ -71,10 +71,10 @@ def output_excerpt(output: str, max_lines: int = 20) -> str:
     lines = output.strip().splitlines()
     if not lines:
         return "(no output captured)"
-    excerpt = "\n".join(lines[:max_lines])
-    if len(lines) > max_lines:
-        excerpt += "\n... (truncated)"
-    return excerpt
+    if len(lines) <= max_lines:
+        return "\n".join(lines)
+    excerpt = "\n".join(lines[-max_lines:])
+    return f"... (showing last {max_lines} of {len(lines)} lines)\n{excerpt}"
 
 
 def primary_guidance(command: str, output: str) -> tuple[str, str, str]:

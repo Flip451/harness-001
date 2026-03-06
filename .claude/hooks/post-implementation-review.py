@@ -3,6 +3,7 @@
 PostToolUse hook: Suggest review after significant Rust implementations.
 """
 
+import difflib
 import json
 import os
 import sys
@@ -65,13 +66,17 @@ def load_state() -> dict:
             with open(state_file, encoding="utf-8") as handle:
                 state = json.load(handle)
             if state.get("session_marker") == session_marker:
+                state.setdefault("files_changed", [])
+                if "total_changed_lines" not in state:
+                    state["total_changed_lines"] = state.get("total_lines", 0)
+                state.setdefault("review_suggested", False)
                 return state
     except Exception:
         pass
     return {
         "session_marker": session_marker,
         "files_changed": [],
-        "total_lines": 0,
+        "total_changed_lines": 0,
         "review_suggested": False,
     }
 
@@ -86,8 +91,8 @@ def save_state(state: dict) -> None:
         pass
 
 
-def count_lines(content: str) -> int:
-    meaningful = [
+def meaningful_lines(content: str) -> list[str]:
+    return [
         line
         for line in content.split("\n")
         if line.strip()
@@ -95,18 +100,42 @@ def count_lines(content: str) -> int:
         and not line.strip().startswith("/*")
         and not line.strip().startswith("*")
     ]
-    return len(meaningful)
+
+
+def count_lines(content: str) -> int:
+    return len(meaningful_lines(content))
+
+
+def count_changed_lines(old_content: str, new_content: str) -> int:
+    before = meaningful_lines(old_content)
+    after = meaningful_lines(new_content)
+    changes = 0
+    for tag, i1, i2, j1, j2 in difflib.SequenceMatcher(a=before, b=after).get_opcodes():
+        if tag == "equal":
+            continue
+        changes += (i2 - i1) + (j2 - j1)
+    return changes
+
+
+def measure_change_lines(tool_name: str, tool_input_data: dict) -> int:
+    if tool_name == "Edit":
+        old_content = tool_input_text(tool_input_data, "old_string")
+        new_content = tool_input_text(tool_input_data, "new_string")
+        if old_content or new_content:
+            return count_changed_lines(old_content, new_content)
+    content = tool_input_text(tool_input_data, "content", "new_string")
+    return count_lines(content)
 
 
 def should_suggest_review(state: dict) -> tuple[bool, str]:
     if state.get("review_suggested"):
         return False, ""
     files_count = len(state.get("files_changed", []))
-    total_lines = state.get("total_lines", 0)
+    total_changed_lines = state.get("total_changed_lines", state.get("total_lines", 0))
     if files_count >= MIN_FILES_FOR_REVIEW:
         return True, f"{files_count} Rust files modified"
-    if total_lines >= MIN_LINES_FOR_REVIEW:
-        return True, f"{total_lines}+ lines of Rust code written"
+    if total_changed_lines >= MIN_LINES_FOR_REVIEW:
+        return True, f"{total_changed_lines}+ lines of Rust/TOML changes recorded"
     return False, ""
 
 
@@ -130,6 +159,7 @@ def main() -> None:
             sys.exit(0)
 
         tool_input_data = tool_input(data)
+        tool_name = data.get("tool_name", "")
         file_path = tool_input_data.get("file_path", "")
         content = tool_input_text(tool_input_data, "content", "new_string")
         if not validate_input(file_path, content):
@@ -140,7 +170,7 @@ def main() -> None:
         state = load_state()
         if file_path not in state["files_changed"]:
             state["files_changed"].append(file_path)
-        state["total_lines"] += count_lines(content)
+        state["total_changed_lines"] += measure_change_lines(tool_name, tool_input_data)
         save_state(state)
 
         should_review, reason = should_suggest_review(state)

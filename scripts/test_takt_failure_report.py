@@ -9,6 +9,16 @@ import scripts.takt_failure_report as takt_failure_report
 
 
 class TaktFailureReportTest(unittest.TestCase):
+    def test_output_excerpt_prefers_log_tail_for_long_output(self) -> None:
+        output = "\n".join(f"line {index}" for index in range(1, 26))
+
+        excerpt = takt_failure_report.output_excerpt(output, max_lines=5)
+
+        self.assertIn("showing last 5 of 25 lines", excerpt)
+        self.assertNotIn("line 1", excerpt)
+        self.assertIn("line 21", excerpt)
+        self.assertIn("line 25", excerpt)
+
     def test_primary_guidance_uses_post_test_analysis_for_takt_test_exec_commands(self) -> None:
         analyzer, summary, guidance = takt_failure_report.primary_guidance(
             "cargo make test-one-exec failing_test",

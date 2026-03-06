@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import json
 import os
+import shlex
 from pathlib import Path
 from typing import Any
 
@@ -26,10 +27,102 @@ ORCHESTRATOR_PROVIDER = "claude"
 TAKT_HOST_PROVIDER_KEY = "takt_host_provider"
 TAKT_HOST_MODEL_KEY = "takt_host_model"
 TAKT_SUPPORTED_HOST_PROVIDERS = ("claude", "codex")
+PLACEHOLDER_KEYS = ("task", "path")
 
 
 class AgentProfilesError(ValueError):
     """Raised when the agent profile config is missing or invalid."""
+
+
+def _looks_like_shell_command_template(template: str) -> bool:
+    stripped = template.strip()
+    if not stripped:
+        return False
+    if stripped.startswith("/"):
+        return False
+    if stripped.lower().startswith("continue "):
+        return False
+    return True
+
+
+def _quote_for_single_quoted_shell(value: str) -> str:
+    return value.replace("'", "'\"'\"'")
+
+
+def _quote_for_double_quoted_shell(value: str) -> str:
+    return (
+        value.replace("\\", "\\\\")
+        .replace('"', '\\"')
+        .replace("$", "\\$")
+        .replace("`", "\\`")
+    )
+
+
+def _placeholder_quote_context(template: str, start_index: int) -> str:
+    in_single = False
+    in_double = False
+    escaped = False
+    for char in template[:start_index]:
+        if escaped:
+            escaped = False
+            continue
+        if char == "\\" and not in_single:
+            escaped = True
+            continue
+        if char == "'" and not in_double:
+            in_single = not in_single
+            continue
+        if char == '"' and not in_single:
+            in_double = not in_double
+            continue
+    if in_single:
+        return "single"
+    if in_double:
+        return "double"
+    return "unquoted"
+
+
+def _sanitize_placeholder_value(value: str) -> str:
+    return value.replace("\r", " ").replace("\n", " ")
+
+
+def _render_shell_template(template: str, values: dict[str, str]) -> str:
+    rendered_parts: list[str] = []
+    index = 0
+    while index < len(template):
+        matched_key = None
+        matched_placeholder = ""
+        for key in PLACEHOLDER_KEYS:
+            placeholder = "{" + key + "}"
+            if template.startswith(placeholder, index):
+                matched_key = key
+                matched_placeholder = placeholder
+                break
+
+        if matched_key is None:
+            rendered_parts.append(template[index])
+            index += 1
+            continue
+
+        replacement_source = _sanitize_placeholder_value(values[matched_key])
+        context = _placeholder_quote_context(template, index)
+        if context == "double":
+            replacement = _quote_for_double_quoted_shell(replacement_source)
+        elif context == "single":
+            replacement = _quote_for_single_quoted_shell(replacement_source)
+        else:
+            replacement = shlex.quote(replacement_source)
+        rendered_parts.append(replacement)
+        index += len(matched_placeholder)
+
+    return "".join(rendered_parts)
+
+
+def _render_plain_template(template: str, values: dict[str, str]) -> str:
+    rendered = template
+    for key in PLACEHOLDER_KEYS:
+        rendered = rendered.replace("{" + key + "}", values[key])
+    return rendered
 
 
 def declared_provider_capabilities(provider_name: str, provider: dict[str, Any]) -> set[str]:
@@ -291,7 +384,13 @@ def render_provider_example(
     path: str | Path | None = None,
 ) -> str:
     example = provider_example(capability, profiles=profiles, path=path)
-    return example.replace("{task}", task).replace("{path}", file_path)
+    values = {
+        "task": task,
+        "path": file_path,
+    }
+    if _looks_like_shell_command_template(example):
+        return _render_shell_template(example, values)
+    return _render_plain_template(example, values)
 
 
 def profile_value(

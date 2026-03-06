@@ -85,6 +85,24 @@ class TaktProfileTest(unittest.TestCase):
         self.assertEqual(takt_profile.host_model(), "claude-opus-4-6")
         self.assertEqual(takt_profile.host_label(), "Claude Code")
 
+    def test_parse_loop_analysis_result_prefers_json_with_loop_detected(self) -> None:
+        parsed = takt_profile.parse_loop_analysis_result(
+            'preface {"note":"hello"} then {"loop_detected": true, "confidence": 0.9, "rationale": "loop"}'
+        )
+
+        self.assertEqual(parsed["decision"], takt_profile.LOOP_ANALYSIS_DECISION_LOOP)
+        self.assertEqual(parsed["confidence"], 0.9)
+        self.assertEqual(parsed["rationale"], "loop")
+
+    def test_parse_loop_analysis_result_handles_braces_inside_json_strings(self) -> None:
+        parsed = takt_profile.parse_loop_analysis_result(
+            'prefix {"loop_detected": false, "confidence": 0.7, "rationale": "x { y"} suffix'
+        )
+
+        self.assertEqual(parsed["decision"], takt_profile.LOOP_ANALYSIS_DECISION_TRANSIENT)
+        self.assertEqual(parsed["confidence"], 0.7)
+        self.assertEqual(parsed["rationale"], "x { y")
+
     def test_render_personas_replaces_profile_placeholders(self) -> None:
         with tempfile.TemporaryDirectory() as tmp_dir:
             root = Path(tmp_dir)
@@ -462,6 +480,47 @@ class TaktProfileTest(unittest.TestCase):
             )
             self.assertIn("Generated human handoff: .takt/pending-handoff.md", combined)
 
+    def test_run_queue_blocks_task_when_analysis_is_unknown(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            root = Path(tmp_dir)
+            self.copy_fixture_tree(root)
+            self.write_single_queue_task(root, failure_streak=2)
+
+            stderr = io.StringIO()
+            with mock.patch.object(takt_profile, "project_root", return_value=root):
+                with mock.patch.object(takt_profile, "render_personas"):
+                    with mock.patch(
+                        "scripts.takt_profile.analyze_loop_with_researcher",
+                        return_value={
+                            "provider": "gemini",
+                            "decision": takt_profile.LOOP_ANALYSIS_DECISION_UNKNOWN,
+                            "confidence": 0.0,
+                            "rationale": "Researcher analysis timed out.",
+                        },
+                    ):
+                        with mock.patch.object(takt_profile, "circuit_breaker_failure_limit", return_value=3):
+                            with mock.patch("scripts.takt_profile.subprocess.call", return_value=1):
+                                with redirect_stderr(stderr):
+                                    code = takt_profile.run_queue()
+
+            self.assertEqual(code, 1)
+            tasks_text = (root / ".takt" / "tasks.yaml").read_text(encoding="utf-8")
+            self.assertIn("status: blocked", tasks_text)
+            self.assertIn("agent_loop_analysis_decision: unknown", tasks_text)
+            self.assertIn(
+                "agent_circuit_breaker_reason: Circuit breaker opened because loop analysis was inconclusive at the failure threshold.",
+                tasks_text,
+            )
+            handoff_file = root / ".takt" / takt_profile.PENDING_HANDOFF_FILE
+            self.assertTrue(handoff_file.exists())
+            combined = stderr.getvalue()
+            self.assertIn("Loop analysis via gemini: decision=unknown, confidence=0.00", combined)
+            self.assertIn(
+                "Circuit breaker opened for 'sample-queue-task' because loop analysis was inconclusive (3 consecutive failures).",
+                combined,
+            )
+            self.assertIn("Generated human handoff: .takt/pending-handoff.md", combined)
+
     def test_run_queue_success_resets_task_failure_streak(self) -> None:
         with tempfile.TemporaryDirectory() as tmp_dir:
             root = Path(tmp_dir)
@@ -477,6 +536,24 @@ class TaktProfileTest(unittest.TestCase):
             tasks_text = (root / ".takt" / "tasks.yaml").read_text(encoding="utf-8")
             self.assertIn("status: pending", tasks_text)
             self.assertIn("agent_failure_streak: 0", tasks_text)
+
+    def test_researcher_analysis_command_rejects_shell_redirect_examples(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            root = Path(tmp_dir)
+            self.copy_fixture_tree(root)
+            profiles = json.loads((root / ".claude" / "agent-profiles.json").read_text(encoding="utf-8"))
+            profiles["providers"]["gemini"]["invoke_examples"]["researcher"] = (
+                'gemini -p "Research: {task}" 2>/dev/null'
+            )
+
+            provider_name, command = takt_profile.researcher_analysis_command(
+                "Research this failure",
+                profiles,
+                root=root,
+            )
+
+            self.assertEqual(provider_name, "gemini")
+            self.assertEqual(command, [])
 
     def test_write_tasks_file_quotes_yaml_sensitive_strings(self) -> None:
         with tempfile.TemporaryDirectory() as tmp_dir:

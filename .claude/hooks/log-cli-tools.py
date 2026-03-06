@@ -5,14 +5,37 @@ Hook: Log Codex/Gemini CLI tool invocations to .claude/logs/cli-tools.jsonl.
 Disabled by default. Enable only when `CLAUDE_LOG_CLI_TOOLS=1`.
 """
 
+from __future__ import annotations
+
 import json
 import os
+import shlex
 import sys
 from datetime import datetime, timezone
+from typing import Any
 
-from _shared import load_stdin_json, print_hook_error, project_dir, tool_input
+from _shared import (
+    load_stdin_json,
+    print_hook_error,
+    project_dir,
+    tool_input,
+    tool_response_output,
+)
 
 MAX_LOG_SIZE = 10 * 1024 * 1024
+MAX_PREVIEW_CHARS = 1200
+SUPPORTED_PROVIDERS = ("codex", "gemini")
+SHELL_COMMAND_TOKENS = {
+    "bash",
+    "sh",
+    "zsh",
+    "fish",
+    "pwsh",
+    "powershell",
+    "powershell.exe",
+    "cmd",
+    "cmd.exe",
+}
 
 
 def is_enabled() -> bool:
@@ -25,9 +48,120 @@ def get_log_path() -> str:
     return os.path.join(log_dir, "cli-tools.jsonl")
 
 
+def truncate_preview(text: str, limit: int = MAX_PREVIEW_CHARS) -> str:
+    stripped = text.strip()
+    if len(stripped) <= limit:
+        return stripped
+    return stripped[:limit].rstrip() + "... [truncated]"
+
+
+def split_shell_tokens(command: str) -> list[str]:
+    try:
+        return shlex.split(command)
+    except ValueError:
+        return command.split()
+
+
+def normalize_command_token(token: str) -> str:
+    base = token.rsplit("/", 1)[-1].rsplit("\\", 1)[-1].lower()
+    if base.endswith(".exe"):
+        base = base[:-4]
+    return base
+
+
+def extract_command_token(command: str) -> str | None:
+    stripped = command.strip()
+    if not stripped:
+        return None
+    if stripped[0] in {"'", '"'}:
+        quote = stripped[0]
+        end = stripped.find(quote, 1)
+        if end == -1:
+            return stripped[1:]
+        return stripped[1:end]
+    return stripped.split(None, 1)[0]
+
+
+def nested_shell_command(tokens: list[str], shell_name: str) -> str | None:
+    if shell_name in {"cmd"}:
+        accepted_flags = {"/c", "/k"}
+    elif shell_name in {"pwsh", "powershell"}:
+        accepted_flags = {"-c", "-command"}
+    else:
+        accepted_flags = {"-c", "-lc", "-cl", "-ic", "-ci"}
+
+    for index in range(1, len(tokens) - 1):
+        if tokens[index].lower() in accepted_flags:
+            return tokens[index + 1]
+    return None
+
+
+def detect_cli_provider(command: str, depth: int = 0) -> str | None:
+    if depth > 2:
+        return None
+
+    command_token = extract_command_token(command)
+    if command_token is None:
+        return None
+
+    normalized = normalize_command_token(command_token)
+    if normalized in SUPPORTED_PROVIDERS:
+        return normalized
+    if normalized not in SHELL_COMMAND_TOKENS:
+        return None
+
+    tokens = split_shell_tokens(command)
+    nested_command = nested_shell_command(tokens, normalized)
+    if nested_command is not None:
+        return detect_cli_provider(nested_command, depth + 1)
+    return None
+
+
 def is_cli_tool_command(command: str) -> bool:
-    lowered = command.lower()
-    return "codex " in lowered or "gemini " in lowered
+    return detect_cli_provider(command) is not None
+
+
+def read_exit_code(data: dict[str, Any]) -> int | None:
+    tool_response = data.get("tool_response", {})
+    if not isinstance(tool_response, dict):
+        return None
+    for key in ("exit_code", "return_code", "status"):
+        raw_value = tool_response.get(key)
+        if raw_value is None:
+            continue
+        try:
+            return int(raw_value)
+        except (TypeError, ValueError):
+            return None
+    return None
+
+
+def build_log_record(data: dict[str, Any]) -> dict[str, Any] | None:
+    command = tool_input(data).get("command", "")
+    if not isinstance(command, str) or not command.strip():
+        return None
+
+    provider = detect_cli_provider(command)
+    if provider is None:
+        return None
+
+    output_preview = truncate_preview(tool_response_output(data))
+    record: dict[str, Any] = {
+        "timestamp": datetime.now(timezone.utc).isoformat(),
+        "tool": "Bash",
+        "provider": provider,
+        "command": command,
+        "output_preview": output_preview,
+    }
+    exit_code = read_exit_code(data)
+    if exit_code is not None:
+        record["exit_code"] = exit_code
+    return record
+
+
+def rotate_log_if_needed(log_path: str) -> None:
+    if os.path.exists(log_path) and os.path.getsize(log_path) > MAX_LOG_SIZE:
+        os.replace(log_path, log_path + ".bak")
 
 
 def main() -> None:
@@ -39,27 +173,14 @@ def main() -> None:
         if data.get("tool_name", "") != "Bash":
             sys.exit(0)
 
-        command = tool_input(data).get("command", "")
-        if not is_cli_tool_command(command):
+        record = build_log_record(data)
+        if record is None:
             sys.exit(0)
 
         log_path = get_log_path()
-        if os.path.exists(log_path) and os.path.getsize(log_path) > MAX_LOG_SIZE:
-            os.replace(log_path, log_path + ".bak")
-
+        rotate_log_if_needed(log_path)
         with open(log_path, "a", encoding="utf-8") as handle:
-            handle.write(
-                json.dumps(
-                    {
-                        "timestamp": datetime.now(timezone.utc).isoformat(),
-                        "tool": "Bash",
-                        "command": "[REDACTED]",
-                        "output_preview": "[REDACTED]",
-                    },
-                    ensure_ascii=False,
-                )
-                + "\n"
-            )
+            handle.write(json.dumps(record, ensure_ascii=False) + "\n")
         sys.exit(0)
 
     except Exception as err:

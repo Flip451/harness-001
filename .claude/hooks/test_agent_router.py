@@ -1,8 +1,10 @@
 import importlib.util
+import io
 import os
 import sys
 import tempfile
 import unittest
+from contextlib import redirect_stdout
 from pathlib import Path
 from unittest import mock
 
@@ -87,6 +89,12 @@ class AgentRouterTest(unittest.TestCase):
         agent, trigger, is_multimodal = agent_router.detect_agent("/conventions:add api-design")
         self.assertEqual(agent, "workflow")
         self.assertEqual(trigger, "/conventions:add")
+        self.assertFalse(is_multimodal)
+
+    def test_guide_add_always_routes_to_workflow(self) -> None:
+        agent, trigger, is_multimodal = agent_router.detect_agent("/guide:add")
+        self.assertEqual(agent, "workflow")
+        self.assertEqual(trigger, "/guide:add")
         self.assertFalse(is_multimodal)
 
     def test_capability_message_uses_template_constant(self) -> None:
@@ -203,6 +211,28 @@ class AgentRouterTest(unittest.TestCase):
             "spec を調べて設計方針を考えて"
         )
         self.assertEqual((agent, trigger, is_multimodal), ("researcher", "調べて", False))
+
+    def test_short_japanese_implement_prompt_routes_to_implementer(self) -> None:
+        agent, trigger, is_multimodal = agent_router.detect_agent("実装")
+        self.assertEqual((agent, trigger, is_multimodal), ("implementer", "実装", False))
+
+    def test_short_japanese_test_prompt_routes_to_implementer(self) -> None:
+        agent, trigger, is_multimodal = agent_router.detect_agent("テスト")
+        self.assertEqual((agent, trigger, is_multimodal), ("implementer", "テスト", False))
+
+    def test_short_english_fix_test_prompt_routes_to_implementer(self) -> None:
+        agent, trigger, is_multimodal = agent_router.detect_agent("fix test")
+        self.assertEqual((agent, trigger, is_multimodal), ("implementer", "test", False))
+
+    def test_main_emits_context_for_short_workflow_prompt(self) -> None:
+        stdout = io.StringIO()
+        with mock.patch.object(agent_router, "load_stdin_json", return_value={"prompt": "/guide:add"}):
+            with redirect_stdout(stdout):
+                with self.assertRaises(SystemExit) as exc:
+                    agent_router.main()
+
+        self.assertEqual(exc.exception.code, 0)
+        self.assertIn(agent_router.WORKFLOW_PREFIX, stdout.getvalue())
 
     def test_planner_message_switches_to_claude_when_profile_changes(self) -> None:
         with self.with_profile("claude-heavy"):

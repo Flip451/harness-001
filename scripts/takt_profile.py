@@ -537,59 +537,49 @@ def build_loop_analysis_prompt(
     )
 
 
-def extract_first_json_object(text: str) -> dict[str, Any] | None:
+def extract_json_objects(text: str) -> list[dict[str, Any]]:
     stripped = text.strip()
     if not stripped:
+        return []
+
+    decoder = json.JSONDecoder()
+    objects: list[dict[str, Any]] = []
+    index = 0
+    while index < len(stripped):
+        start = stripped.find("{", index)
+        if start == -1:
+            break
+        try:
+            payload, end = decoder.raw_decode(stripped[start:])
+        except json.JSONDecodeError:
+            index = start + 1
+            continue
+        index = start + max(end, 1)
+        if isinstance(payload, dict):
+            objects.append(payload)
+    return objects
+
+
+def extract_first_json_object(text: str) -> dict[str, Any] | None:
+    objects = extract_json_objects(text)
+    if not objects:
         return None
-    if stripped.startswith("{") and stripped.endswith("}"):
-        try:
-            payload = json.loads(stripped)
-        except json.JSONDecodeError:
-            payload = None
-        if isinstance(payload, dict):
-            return payload
-
-    for line in stripped.splitlines():
-        line_text = line.strip()
-        if not (line_text.startswith("{") and line_text.endswith("}")):
-            continue
-        try:
-            payload = json.loads(line_text)
-        except json.JSONDecodeError:
-            continue
-        if isinstance(payload, dict):
-            return payload
-
-    for start in range(len(stripped)):
-        if stripped[start] != "{":
-            continue
-        depth = 0
-        for end in range(start, len(stripped)):
-            char = stripped[end]
-            if char == "{":
-                depth += 1
-            elif char == "}":
-                depth -= 1
-                if depth == 0:
-                    candidate = stripped[start : end + 1]
-                    try:
-                        payload = json.loads(candidate)
-                    except json.JSONDecodeError:
-                        break
-                    if isinstance(payload, dict):
-                        return payload
-                    break
-    return None
+    return objects[0]
 
 
 def parse_loop_analysis_result(output: str) -> dict[str, Any]:
-    payload = extract_first_json_object(output)
-    if payload is None:
+    payloads = extract_json_objects(output)
+    if not payloads:
         return {
             "decision": LOOP_ANALYSIS_DECISION_UNKNOWN,
             "confidence": 0.0,
             "rationale": "Loop analysis response did not contain valid JSON.",
         }
+
+    payload = next(
+        (candidate for candidate in payloads if isinstance(candidate.get("loop_detected"), bool)),
+        payloads[0],
+    )
 
     loop_detected = payload.get("loop_detected")
     if not isinstance(loop_detected, bool):
@@ -631,15 +621,16 @@ def researcher_analysis_command(
         task=sanitize_loop_prompt(prompt),
         profiles=profiles,
     )
-    tokens = shlex.split(rendered)
-    command: list[str] = []
+    try:
+        tokens = shlex.split(rendered)
+    except ValueError:
+        return provider_name, []
     for token in tokens:
-        if token in {"|", "||", "&&", ";", "<", ">", "1>", "2>", "&>", "2>&1"}:
-            continue
-        if re.fullmatch(r"\d?>/.*", token):
-            continue
-        command.append(token)
-    return provider_name, command
+        if token in {"|", "||", "&&", ";", "<", ">", "<<", ">>", "1>", "2>", "&>", "2>&1"}:
+            return provider_name, []
+        if re.fullmatch(r"(?:\d+)?(?:>>?|<<?|>&|<&).+", token):
+            return provider_name, []
+    return provider_name, tokens
 
 
 def analyze_loop_with_researcher(
@@ -807,13 +798,18 @@ def update_failure_state_after_run(
         )
         task[TASK_LOOP_ANALYSIS_AT_KEY] = now_utc_iso()
 
-        blocked = loop_analysis.get("decision") == LOOP_ANALYSIS_DECISION_LOOP
+        blocked = loop_analysis.get("decision") != LOOP_ANALYSIS_DECISION_TRANSIENT
         if blocked:
             task["status"] = TASK_STATUS_BLOCKED
             task[TASK_BLOCKED_AT_KEY] = now_utc_iso()
-            task[TASK_BLOCKED_REASON_KEY] = (
-                "Circuit breaker opened after loop analysis confirmed a repeated no-progress failure."
-            )
+            if loop_analysis.get("decision") == LOOP_ANALYSIS_DECISION_LOOP:
+                task[TASK_BLOCKED_REASON_KEY] = (
+                    "Circuit breaker opened after loop analysis confirmed a repeated no-progress failure."
+                )
+            else:
+                task[TASK_BLOCKED_REASON_KEY] = (
+                    "Circuit breaker opened because loop analysis was inconclusive at the failure threshold."
+                )
 
     tasks[task_index] = task
     write_tasks_file(tasks, root)
@@ -993,8 +989,12 @@ def run_queue(root: Path | None = None) -> int:
                 file=sys.stderr,
             )
         if blocked:
+            if loop_analysis is not None and loop_analysis.get("decision") == LOOP_ANALYSIS_DECISION_LOOP:
+                reason = "after loop detection"
+            else:
+                reason = "because loop analysis was inconclusive"
             print(
-                f"Circuit breaker opened for '{task_name}' after loop detection "
+                f"Circuit breaker opened for '{task_name}' {reason} "
                 f"({failure_streak} consecutive failures).",
                 file=sys.stderr,
             )

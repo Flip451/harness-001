@@ -45,9 +45,9 @@
         "multimodal_reader"
       ],
       "invoke_examples": {
-        "default": "gemini -p \"Research: {task}\" 2>/dev/null",
-        "researcher": "gemini -p \"Research: {task}\" 2>/dev/null",
-        "multimodal_reader": "gemini -p \"Extract: {task}\" < {path} 2>/dev/null"
+        "default": "gemini -p \"Research: {task}\"",
+        "researcher": "gemini -p \"Research: {task}\"",
+        "multimodal_reader": "gemini -p \"Extract from {path}: {task}\""
       }
     }
   },

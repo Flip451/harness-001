@@ -102,7 +102,7 @@ class AgentProfilesTest(unittest.TestCase):
 
         self.assertEqual(
             agent_profiles.provider_example("researcher", path=path),
-            'gemini -p "Research: {task}" 2>/dev/null',
+            'gemini -p "Research: {task}"',
         )
 
     def test_render_provider_example_replaces_task_and_path_tokens(self) -> None:
@@ -115,7 +115,43 @@ class AgentProfilesTest(unittest.TestCase):
             profiles=profiles,
         )
 
-        self.assertEqual(rendered, 'gemini -p "Extract: summarize this spec" < docs/spec.pdf 2>/dev/null')
+        self.assertEqual(rendered, 'gemini -p "Extract from docs/spec.pdf: summarize this spec"')
+
+    def test_render_provider_example_escapes_shell_sensitive_task_text(self) -> None:
+        profiles = agent_profiles.load_profiles()
+
+        rendered = agent_profiles.render_provider_example(
+            "researcher",
+            task='latest "; rm -rf / #',
+            profiles=profiles,
+        )
+
+        self.assertEqual(rendered, 'gemini -p "Research: latest \\"; rm -rf / #"')
+
+    def test_render_provider_example_quotes_unquoted_path_placeholders(self) -> None:
+        def mutator(profiles: dict) -> None:
+            profiles["providers"]["gemini"]["invoke_examples"]["multimodal_reader"] = "gemini --file {path}"
+
+        path = self.write_mutated_profiles(mutator)
+
+        rendered = agent_profiles.render_provider_example(
+            "multimodal_reader",
+            file_path="docs/spec with space.pdf",
+            path=path,
+        )
+
+        self.assertEqual(rendered, "gemini --file 'docs/spec with space.pdf'")
+
+    def test_render_provider_example_preserves_literal_placeholder_text_in_task(self) -> None:
+        profiles = agent_profiles.load_profiles()
+
+        rendered = agent_profiles.render_provider_example(
+            "researcher",
+            task="show literal {path}",
+            profiles=profiles,
+        )
+
+        self.assertEqual(rendered, 'gemini -p "Research: show literal {path}"')
 
     def test_provider_command_prefixes_include_shell_and_slash_commands_only(self) -> None:
         def mutator(profiles: dict) -> None:

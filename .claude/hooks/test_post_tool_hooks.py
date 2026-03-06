@@ -16,6 +16,7 @@ error_to_codex = load_hook_module("error-to-codex")
 post_implementation_review = load_hook_module("post-implementation-review")
 check_codex_after_plan = load_hook_module("check-codex-after-plan")
 lint_on_save = load_hook_module("lint-on-save")
+log_cli_tools = load_hook_module("log-cli-tools")
 
 
 class PostToolHooksTest(unittest.TestCase):
@@ -106,6 +107,23 @@ class PostToolHooksTest(unittest.TestCase):
         self.assertIn(error_to_codex.ERROR_PREFIX, output)
         self.assertIn(error_to_codex.RUST_CONTEXT.strip(), output)
 
+    def test_error_to_codex_is_silent_during_takt_session(self) -> None:
+        data = {
+            "tool_name": "Bash",
+            "tool_input": {"command": "./scripts/custom-rust-check.sh"},
+            "tool_response": {"stderr": "error[E0502]: cannot borrow `x` as mutable"},
+        }
+        stdout = io.StringIO()
+
+        with mock.patch.dict(os.environ, {"TAKT_SESSION": "1"}, clear=False):
+            with mock.patch.object(error_to_codex, "load_stdin_json", return_value=data):
+                with redirect_stdout(stdout):
+                    with self.assertRaises(SystemExit) as exc:
+                        error_to_codex.main()
+
+        self.assertEqual(exc.exception.code, 0)
+        self.assertEqual(stdout.getvalue(), "")
+
     def test_check_codex_after_plan_reads_content_blocks(self) -> None:
         tool_input = {
             "prompt": "Create implementation plan for this feature",
@@ -170,6 +188,20 @@ class PostToolHooksTest(unittest.TestCase):
 
         self.assertEqual(post_implementation_review.count_lines(content), 2)
 
+    def test_post_implementation_review_counts_edit_diff_instead_of_full_payload(self) -> None:
+        old_content = "\n".join(f"let value_{index} = {index};" for index in range(90))
+        new_content = f"{old_content}\nlet added = 90;"
+
+        changed = post_implementation_review.measure_change_lines(
+            "Edit",
+            {
+                "old_string": old_content,
+                "new_string": new_content,
+            },
+        )
+
+        self.assertEqual(changed, 1)
+
     def test_post_implementation_review_resets_state_for_new_session(self) -> None:
         with tempfile.TemporaryDirectory() as tmp_dir:
             state_file = Path(tmp_dir) / "post-implementation-review-state.json"
@@ -191,8 +223,61 @@ class PostToolHooksTest(unittest.TestCase):
 
         self.assertEqual(state["session_marker"], "ppid:new")
         self.assertEqual(state["files_changed"], [])
-        self.assertEqual(state["total_lines"], 0)
+        self.assertEqual(state["total_changed_lines"], 0)
         self.assertFalse(state["review_suggested"])
+
+    def test_post_implementation_review_load_state_migrates_legacy_total_lines(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            state_file = Path(tmp_dir) / "post-implementation-review-state.json"
+            state_file.write_text(
+                json.dumps(
+                    {
+                        "session_marker": "ppid:current",
+                        "files_changed": ["a.rs"],
+                        "total_lines": 12,
+                        "review_suggested": False,
+                    }
+                ),
+                encoding="utf-8",
+            )
+
+            with mock.patch.object(post_implementation_review, "get_state_file", return_value=str(state_file)):
+                with mock.patch.object(
+                    post_implementation_review,
+                    "current_session_marker",
+                    return_value="ppid:current",
+                ):
+                    state = post_implementation_review.load_state()
+
+        self.assertEqual(state["total_changed_lines"], 12)
+
+    def test_post_implementation_review_main_tracks_edit_diff_in_state(self) -> None:
+        old_content = "\n".join(f"let value_{index} = {index};" for index in range(90))
+        new_content = f"{old_content}\nlet added = 90;"
+        data = {
+            "tool_name": "Edit",
+            "tool_input": {
+                "file_path": "libs/domain/src/lib.rs",
+                "old_string": old_content,
+                "new_string": new_content,
+            },
+        }
+
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            state_file = Path(tmp_dir) / "post-implementation-review-state.json"
+            stdout = io.StringIO()
+
+            with mock.patch.object(post_implementation_review, "get_state_file", return_value=str(state_file)):
+                with mock.patch.object(post_implementation_review, "load_stdin_json", return_value=data):
+                    with redirect_stdout(stdout):
+                        with self.assertRaises(SystemExit) as exc:
+                            post_implementation_review.main()
+
+            self.assertEqual(exc.exception.code, 0)
+            self.assertEqual(stdout.getvalue(), "")
+            state = json.loads(state_file.read_text(encoding="utf-8"))
+            self.assertEqual(state["files_changed"], ["libs/domain/src/lib.rs"])
+            self.assertEqual(state["total_changed_lines"], 1)
 
     def test_post_test_analysis_message_can_switch_debugger_provider(self) -> None:
         def mutator(profiles: dict) -> None:
@@ -246,6 +331,27 @@ class PostToolHooksTest(unittest.TestCase):
         self.assertTrue(lint_on_save.is_path_in_project("/repo/libs/domain/src/lib.rs", "/repo"))
         self.assertFalse(lint_on_save.is_path_in_project("/tmp/outside.rs", "/repo"))
 
+    def test_lint_on_save_handles_windows_style_paths(self) -> None:
+        self.assertTrue(
+            lint_on_save.is_path_in_project(
+                r"C:\repo\apps\api\src\lib.rs",
+                r"C:\repo",
+            )
+        )
+        self.assertEqual(
+            lint_on_save.host_to_container_path(
+                r"C:\repo\apps\api\src\lib.rs",
+                r"C:\repo",
+            ),
+            "/workspace/apps/api/src/lib.rs",
+        )
+        self.assertFalse(
+            lint_on_save.is_path_in_project(
+                r"C:\outside\src\lib.rs",
+                r"C:\repo",
+            )
+        )
+
     def test_lint_on_save_ignores_non_edit_write_tools(self) -> None:
         data = {"tool_name": "Bash", "tool_input": {"file_path": "/repo/libs/domain/src/lib.rs"}}
 
@@ -255,6 +361,113 @@ class PostToolHooksTest(unittest.TestCase):
                     lint_on_save.main()
 
         self.assertEqual(exc.exception.code, 0)
+
+    def test_log_cli_tools_writes_provider_command_and_output_preview(self) -> None:
+        data = {
+            "tool_name": "Bash",
+            "tool_input": {"command": 'codex exec --model gpt-5.3-codex --sandbox read-only "review"'},
+            "tool_response": {
+                "stdout": "first line\nsecond line",
+                "stderr": "",
+                "exit_code": 0,
+            },
+        }
+
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            with mock.patch.dict(
+                os.environ,
+                {
+                    "CLAUDE_LOG_CLI_TOOLS": "1",
+                    "CLAUDE_PROJECT_DIR": tmp_dir,
+                },
+                clear=False,
+            ):
+                with mock.patch.object(log_cli_tools, "load_stdin_json", return_value=data):
+                    with self.assertRaises(SystemExit) as exc:
+                        log_cli_tools.main()
+
+            self.assertEqual(exc.exception.code, 0)
+            log_path = Path(tmp_dir) / ".claude" / "logs" / "cli-tools.jsonl"
+            self.assertTrue(log_path.exists())
+            lines = log_path.read_text(encoding="utf-8").splitlines()
+            self.assertEqual(len(lines), 1)
+            payload = json.loads(lines[0])
+            self.assertEqual(payload["provider"], "codex")
+            self.assertEqual(
+                payload["command"],
+                'codex exec --model gpt-5.3-codex --sandbox read-only "review"',
+            )
+            self.assertEqual(payload["output_preview"], "first line\nsecond line")
+            self.assertEqual(payload["exit_code"], 0)
+
+    def test_log_cli_tools_detects_provider_from_absolute_cli_path(self) -> None:
+        data = {
+            "tool_name": "Bash",
+            "tool_input": {"command": '/usr/local/bin/codex exec --model gpt-5.3-codex "review"'},
+            "tool_response": {"stdout": "ok"},
+        }
+
+        record = log_cli_tools.build_log_record(data)
+
+        self.assertIsNotNone(record)
+        self.assertEqual(record["provider"], "codex")
+
+    def test_log_cli_tools_detects_provider_inside_shell_wrapper(self) -> None:
+        data = {
+            "tool_name": "Bash",
+            "tool_input": {"command": "bash -lc 'C:/Tools/gemini.exe -p \"Research\"'"},
+            "tool_response": {"stdout": "ok"},
+        }
+
+        record = log_cli_tools.build_log_record(data)
+
+        self.assertIsNotNone(record)
+        self.assertEqual(record["provider"], "gemini")
+
+    def test_log_cli_tools_detects_provider_inside_cmd_wrapper(self) -> None:
+        data = {
+            "tool_name": "Bash",
+            "tool_input": {"command": 'cmd.exe /c "C:\\Tools\\gemini.exe -p \\"Research\\""'},
+            "tool_response": {"stdout": "ok"},
+        }
+
+        record = log_cli_tools.build_log_record(data)
+
+        self.assertIsNotNone(record)
+        self.assertEqual(record["provider"], "gemini")
+
+    def test_log_cli_tools_does_not_treat_provider_name_in_arguments_as_cli_invocation(self) -> None:
+        for command in ("echo codex", "printf gemini"):
+            data = {
+                "tool_name": "Bash",
+                "tool_input": {"command": command},
+                "tool_response": {"stdout": "ok"},
+            }
+            self.assertIsNone(log_cli_tools.build_log_record(data), command)
+
+    def test_log_cli_tools_ignores_non_cli_commands(self) -> None:
+        data = {
+            "tool_name": "Bash",
+            "tool_input": {"command": "cargo make ci"},
+            "tool_response": {"stdout": "ok"},
+        }
+
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            with mock.patch.dict(
+                os.environ,
+                {
+                    "CLAUDE_LOG_CLI_TOOLS": "1",
+                    "CLAUDE_PROJECT_DIR": tmp_dir,
+                },
+                clear=False,
+            ):
+                with mock.patch.object(log_cli_tools, "load_stdin_json", return_value=data):
+                    with self.assertRaises(SystemExit) as exc:
+                        log_cli_tools.main()
+
+            self.assertEqual(exc.exception.code, 0)
+            log_path = Path(tmp_dir) / ".claude" / "logs" / "cli-tools.jsonl"
+            self.assertFalse(log_path.exists())
 
     def test_lint_on_save_emits_post_tool_use_output(self) -> None:
         data = {"tool_name": "Edit", "tool_input": {"file_path": "/repo/libs/domain/src/lib.rs"}}
@@ -281,6 +494,45 @@ class PostToolHooksTest(unittest.TestCase):
         self.assertEqual(exc.exception.code, 0)
         self.assertIn('"hookEventName": "PostToolUse"', output)
         self.assertIn("[lint-on-save] Issues in libs/domain/src/lib.rs", output)
+
+    def test_lint_on_save_main_handles_windows_style_paths(self) -> None:
+        data = {"tool_name": "Edit", "tool_input": {"file_path": r"C:\repo\libs\domain\src\lib.rs"}}
+        stdout = io.StringIO()
+
+        with mock.patch.dict(lint_on_save.os.environ, {}, clear=True):
+            with mock.patch.object(lint_on_save, "load_stdin_json", return_value=data):
+                with mock.patch.object(lint_on_save, "project_dir", return_value=r"C:\repo"):
+                    with mock.patch.object(lint_on_save, "is_daemon_running", return_value=True):
+                        with mock.patch.object(
+                            lint_on_save,
+                            "resolve_project_path",
+                            return_value=Path("/repo/libs/domain/src/lib.rs"),
+                        ):
+                            with mock.patch.object(
+                                lint_on_save,
+                                "find_cargo_manifest",
+                                return_value=r"C:\repo\libs\domain",
+                            ):
+                                with mock.patch.object(
+                                    lint_on_save,
+                                    "run_in_daemon",
+                                    side_effect=[
+                                        (1, "", "broken format"),
+                                        (0, "", ""),
+                                    ],
+                                ) as run_in_daemon:
+                                    with redirect_stdout(stdout):
+                                        with self.assertRaises(SystemExit) as exc:
+                                            lint_on_save.main()
+
+        self.assertEqual(exc.exception.code, 0)
+        output = stdout.getvalue()
+        self.assertIn("[lint-on-save] Issues in libs/domain/src/lib.rs", output)
+        run_in_daemon.assert_any_call(
+            ["rustfmt", "--edition", "2024", "/workspace/libs/domain/src/lib.rs"],
+            workdir=r"C:\repo\libs\domain",
+            project_dir=r"C:\repo",
+        )
 
     def test_lint_on_save_skips_files_outside_project_root(self) -> None:
         data = {"tool_name": "Edit", "tool_input": {"file_path": "/tmp/outside.rs"}}
