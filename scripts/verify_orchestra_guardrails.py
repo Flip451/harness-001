@@ -31,12 +31,16 @@ EXPECTED_HOOK_PATHS = {
 EXPECTED_ALLOW = {
     "Bash(codex:*)": "codex permission",
     "Bash(gemini:*)": "gemini permission",
-    "Bash(cargo make architecture-rules-verify-sync:*)": "architecture rules wrapper permission",
+    "Bash(cargo make architecture-rules-verify-sync)": "architecture rules wrapper permission",
     "Bash(cargo make conventions-add:*)": "convention docs wrapper permission",
     "Bash(cargo make guides-add:*)": "external guides wrapper permission",
     "Bash(cargo make takt-failure-report:*)": "takt failure report wrapper permission",
-    "Bash(cargo make ci:*)": "cargo make ci permission",
-    "Bash(cargo make build-tools:*)": "cargo make build-tools permission",
+    "Bash(cargo make ci)": "cargo make ci permission",
+    "Bash(cargo make build-tools)": "cargo make build-tools permission",
+    "Bash(cargo make verify-arch-docs)": "cargo make verify-arch-docs permission",
+    "Bash(cargo make guides-list)": "cargo make guides-list permission",
+    "Bash(cargo make takt-run)": "cargo make takt-run permission",
+    "Bash(cargo make takt-render-personas)": "cargo make takt-render-personas permission",
     "Bash(cargo make takt-full-cycle:*)": "cargo make takt-full-cycle permission",
     "Bash(cargo make note:*)": "cargo make note permission",
     "Bash(git status:*)": "git status permission",
@@ -88,6 +92,13 @@ FORBIDDEN_ALLOW = {
     "Bash(python3 scripts/convention_docs.py:*)",
     "Bash(python3 scripts/external_guides.py:*)",
     "Bash(python3 scripts/takt_failure_report.py:*)",
+    "Bash(cargo make architecture-rules-verify-sync:*)",
+    "Bash(cargo make build-tools:*)",
+    "Bash(cargo make ci:*)",
+    "Bash(cargo make guides-list:*)",
+    "Bash(cargo make takt-render-personas:*)",
+    "Bash(cargo make takt-run:*)",
+    "Bash(cargo make verify-arch-docs:*)",
 }
 
 EXPECTED_DENY = {

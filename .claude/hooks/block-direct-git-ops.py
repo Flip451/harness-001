@@ -28,6 +28,7 @@ SHELL_COMMAND_FLAGS = {"-c", "-lc"}
 KNOWN_SHELLS = {"bash", "sh", "zsh", "dash", "ksh"}
 KNOWN_PYTHONS = {"python", "python3"}
 GIT_COMMAND_LAUNCHERS = {"-exec", "-execdir", "xargs"}
+SHELL_CONTROL_OPERATORS = {"&&", "||", ";", "&", "|", "(", ")", "\n"}
 PYTHON_GIT_COMMAND_PATTERNS = (
     re.compile(r"\bgit\s+(add|commit)\b", re.IGNORECASE),
     re.compile(r"['\"]git['\"]\s*,\s*['\"](add|commit)['\"]", re.IGNORECASE),
@@ -39,6 +40,244 @@ def _tokenize(command: str) -> list[str]:
         return shlex.split(command, posix=True)
     except ValueError:
         return []
+
+
+def _split_shell_control_segments(command: str) -> list[str]:
+    segments: list[str] = []
+    current: list[str] = []
+    saw_control_operator = False
+    quote_char = ""
+    escape_next = False
+    index = 0
+
+    while index < len(command):
+        char = command[index]
+
+        if escape_next:
+            current.append(char)
+            escape_next = False
+            index += 1
+            continue
+
+        if char == "\\" and quote_char != "'":
+            current.append(char)
+            escape_next = True
+            index += 1
+            continue
+
+        if quote_char:
+            current.append(char)
+            if char == quote_char:
+                quote_char = ""
+            index += 1
+            continue
+
+        if char in {"'", '"'}:
+            quote_char = char
+            current.append(char)
+            index += 1
+            continue
+
+        operator = ""
+        if command.startswith("&&", index):
+            operator = "&&"
+        elif command.startswith("||", index):
+            operator = "||"
+        elif char in {";", "&", "|", "(", ")", "\n"}:
+            operator = char
+
+        if operator:
+            saw_control_operator = True
+            segment = "".join(current).strip()
+            if segment:
+                segments.append(segment)
+            current = []
+            index += len(operator)
+            continue
+
+        current.append(char)
+        index += 1
+
+    if current:
+        segment = "".join(current).strip()
+        if segment:
+            segments.append(segment)
+
+    if not saw_control_operator:
+        return [command]
+
+    return segments or ([command] if command.strip() else [])
+
+
+def _extract_balanced_command_substitution(command: str, start: int) -> tuple[str | None, int]:
+    if not command.startswith("$(", start) or command.startswith("$((", start):
+        return None, start
+
+    depth = 1
+    index = start + 2
+    current: list[str] = []
+    quote_char = ""
+    escape_next = False
+
+    while index < len(command):
+        char = command[index]
+
+        if escape_next:
+            current.append(char)
+            escape_next = False
+            index += 1
+            continue
+
+        if char == "\\" and quote_char != "'":
+            current.append(char)
+            escape_next = True
+            index += 1
+            continue
+
+        if quote_char == "'":
+            current.append(char)
+            if char == "'":
+                quote_char = ""
+            index += 1
+            continue
+
+        if char == '"':
+            current.append(char)
+            quote_char = "" if quote_char == '"' else '"'
+            index += 1
+            continue
+
+        if char == "'" and not quote_char:
+            current.append(char)
+            quote_char = "'"
+            index += 1
+            continue
+
+        if char == "`":
+            current.append(char)
+            nested, next_index = _extract_backtick_command_substitution(command, index)
+            if nested is not None:
+                current.append(nested)
+                current.append("`")
+                index = next_index
+                continue
+            index += 1
+            continue
+
+        if command.startswith("$(", index) and not command.startswith("$((", index):
+            nested, next_index = _extract_balanced_command_substitution(command, index)
+            if nested is None:
+                return None, start
+            current.append("$(")
+            current.append(nested)
+            current.append(")")
+            index = next_index
+            continue
+
+        if char == "(":
+            depth += 1
+            current.append(char)
+            index += 1
+            continue
+
+        if char == ")":
+            depth -= 1
+            if depth == 0:
+                return "".join(current), index + 1
+            current.append(char)
+            index += 1
+            continue
+
+        current.append(char)
+        index += 1
+
+    return None, start
+
+
+def _extract_backtick_command_substitution(command: str, start: int) -> tuple[str | None, int]:
+    if start >= len(command) or command[start] != "`":
+        return None, start
+
+    index = start + 1
+    current: list[str] = []
+    escape_next = False
+
+    while index < len(command):
+        char = command[index]
+
+        if escape_next:
+            current.append(char)
+            escape_next = False
+            index += 1
+            continue
+
+        if char == "\\":
+            current.append(char)
+            escape_next = True
+            index += 1
+            continue
+
+        if char == "`":
+            return "".join(current), index + 1
+
+        current.append(char)
+        index += 1
+
+    return None, start
+
+
+def _nested_command_substitutions(command: str) -> list[str]:
+    nested: list[str] = []
+    quote_char = ""
+    escape_next = False
+    index = 0
+
+    while index < len(command):
+        char = command[index]
+
+        if escape_next:
+            escape_next = False
+            index += 1
+            continue
+
+        if char == "\\" and quote_char != "'":
+            escape_next = True
+            index += 1
+            continue
+
+        if quote_char == "'":
+            if char == "'":
+                quote_char = ""
+            index += 1
+            continue
+
+        if char == "'" and not quote_char:
+            quote_char = "'"
+            index += 1
+            continue
+
+        if char == '"' and quote_char != "'":
+            quote_char = "" if quote_char == '"' else '"'
+            index += 1
+            continue
+
+        if char == "`":
+            nested_command, next_index = _extract_backtick_command_substitution(command, index)
+            if nested_command is not None:
+                nested.append(nested_command)
+                index = next_index
+                continue
+
+        if command.startswith("$(", index) and quote_char != "'" and not command.startswith("$((", index):
+            nested_command, next_index = _extract_balanced_command_substitution(command, index)
+            if nested_command is not None:
+                nested.append(nested_command)
+                index = next_index
+                continue
+
+        index += 1
+
+    return nested
 
 
 def _skip_env_prefix(tokens: list[str], start: int = 0) -> int:
@@ -195,6 +434,19 @@ def _is_git_branch_delete(command: str) -> bool:
 def check_command(command: str) -> tuple[bool, str]:
     if not command:
         return False, ""
+
+    segments = _split_shell_control_segments(command)
+    if len(segments) != 1 or (segments and segments[0] != command):
+        for segment in segments:
+            should_block, message = check_command(segment)
+            if should_block:
+                return True, message
+        return False, ""
+
+    for nested_command in _nested_command_substitutions(command):
+        should_block, message = check_command(nested_command)
+        if should_block:
+            return True, message
 
     for nested_command in _nested_shell_commands(command):
         should_block, message = check_command(nested_command)

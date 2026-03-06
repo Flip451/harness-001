@@ -60,6 +60,51 @@ class PolicyHooksTest(unittest.TestCase):
         self.assertFalse(should_block)
         self.assertEqual(message, "")
 
+    def test_block_direct_git_ops_rejects_direct_and_and_chained_commit(self) -> None:
+        should_block, message = block_direct_git_ops.check_command("git status && git commit -m test")
+        self.assertTrue(should_block)
+        self.assertEqual(message, block_direct_git_ops.GIT_COMMIT_MESSAGE)
+
+    def test_block_direct_git_ops_rejects_direct_and_and_chained_add(self) -> None:
+        should_block, message = block_direct_git_ops.check_command("git diff HEAD || git add src/lib.rs")
+        self.assertTrue(should_block)
+        self.assertEqual(message, block_direct_git_ops.GIT_ADD_MESSAGE)
+
+    def test_block_direct_git_ops_rejects_newline_chained_commit(self) -> None:
+        should_block, message = block_direct_git_ops.check_command("git status\ngit commit -m test")
+        self.assertTrue(should_block)
+        self.assertEqual(message, block_direct_git_ops.GIT_COMMIT_MESSAGE)
+
+    def test_block_direct_git_ops_rejects_newline_chained_add(self) -> None:
+        should_block, message = block_direct_git_ops.check_command("git status\ngit add src/lib.rs")
+        self.assertTrue(should_block)
+        self.assertEqual(message, block_direct_git_ops.GIT_ADD_MESSAGE)
+
+    def test_block_direct_git_ops_rejects_background_chained_commit(self) -> None:
+        should_block, message = block_direct_git_ops.check_command("git status & git commit -m test")
+        self.assertTrue(should_block)
+        self.assertEqual(message, block_direct_git_ops.GIT_COMMIT_MESSAGE)
+
+    def test_block_direct_git_ops_rejects_backtick_command_substitution_commit(self) -> None:
+        should_block, message = block_direct_git_ops.check_command("echo `git commit -m test`")
+        self.assertTrue(should_block)
+        self.assertEqual(message, block_direct_git_ops.GIT_COMMIT_MESSAGE)
+
+    def test_block_direct_git_ops_rejects_backtick_command_substitution_add(self) -> None:
+        should_block, message = block_direct_git_ops.check_command("echo `git add src/lib.rs`")
+        self.assertTrue(should_block)
+        self.assertEqual(message, block_direct_git_ops.GIT_ADD_MESSAGE)
+
+    def test_block_direct_git_ops_rejects_dollar_paren_command_substitution_commit(self) -> None:
+        should_block, message = block_direct_git_ops.check_command('printf "%s" "$(git commit -m test)"')
+        self.assertTrue(should_block)
+        self.assertEqual(message, block_direct_git_ops.GIT_COMMIT_MESSAGE)
+
+    def test_block_direct_git_ops_allows_chained_read_only_git_commands(self) -> None:
+        should_block, message = block_direct_git_ops.check_command("git status && git diff HEAD")
+        self.assertFalse(should_block)
+        self.assertEqual(message, "")
+
     def test_block_direct_git_ops_does_not_block_read_only_git_commands(self) -> None:
         for cmd in ["git status", "git diff HEAD", "git log --oneline"]:
             should_block, _ = block_direct_git_ops.check_command(cmd)

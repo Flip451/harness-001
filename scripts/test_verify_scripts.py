@@ -875,6 +875,22 @@ class VerifyScriptsTest(unittest.TestCase):
         self.assertIn("direct repo scripts must be routed through cargo make wrappers", result.stdout)
         self.assertIn("verify_orchestra_guardrails FAILED", result.stdout)
 
+    def test_verify_orchestra_guardrails_rejects_wildcard_for_exact_ci_permission(self) -> None:
+        def setup(root: Path) -> None:
+            self.setup_verify_orchestra_fixture(root, minified=True)
+            settings_path = root / ".claude" / "settings.json"
+            settings = json.loads(settings_path.read_text(encoding="utf-8"))
+            allow = settings["permissions"]["allow"]
+            allow.remove("Bash(cargo make ci)")
+            allow.append("Bash(cargo make ci:*)")
+            settings_path.write_text(json.dumps(settings, separators=(",", ":")) + "\n", encoding="utf-8")
+
+        result = self.run_python_script("verify_orchestra_guardrails.py", setup)
+
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("contains Bash(cargo make ci:*) - direct access would be silently allowed", result.stdout)
+        self.assertIn("verify_orchestra_guardrails FAILED", result.stdout)
+
     def test_takt_ci_descriptions_match_current_gate_list(self) -> None:
         expected_condition = (
             "All checks pass: cargo make ci (fmt-check, clippy, test, deny, "
