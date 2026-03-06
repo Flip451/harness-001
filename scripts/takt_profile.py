@@ -18,9 +18,12 @@ import sys
 from pathlib import Path
 from typing import Any
 
+try:
+    import yaml
+except ModuleNotFoundError:  # pragma: no cover - exercised via runtime error path
+    yaml = None
+
 PLACEHOLDER_PATTERN = re.compile(r"{{([A-Z0-9_]+)}}")
-TASK_ITEM_PREFIX = "  - "
-TASK_FIELD_PREFIX = "    "
 QUEUE_SNAPSHOT_PROFILE_NAME = "__takt_queue_snapshot__"
 DEFAULT_CIRCUIT_BREAKER_FAILURE_LIMIT = 3
 CIRCUIT_BREAKER_FAILURE_LIMIT_ENV = "TAKT_CIRCUIT_BREAKER_LIMIT"
@@ -282,100 +285,93 @@ def render_personas(
     return written
 
 
-def encode_task_scalar(value: Any) -> str:
-    if value is None:
-        return "null"
-    if isinstance(value, bool):
-        return "true" if value else "false"
-    text = str(value).replace("\r\n", "\n").replace("\r", "\n").replace("\n", " ")
-    if not task_scalar_requires_quotes(text):
-        return text
-    escaped = text.replace("'", "''")
-    return "'" + escaped + "'"
+def require_yaml_support() -> Any:
+    if yaml is None:
+        raise RuntimeError(
+            "PyYAML is required for .takt/tasks.yaml parsing; install it with "
+            "`uv venv .venv && uv pip install --python .venv/bin/python -r requirements-python.txt` "
+            "or use a Python with PyYAML installed."
+        )
+    return yaml
 
 
-def task_scalar_requires_quotes(value: str) -> bool:
-    if not value:
-        return True
-    if value != value.strip():
-        return True
-    if any(char in value for char in ("\n", "\r", "\t")):
-        return True
-    if ":" in value:
-        return True
-    if "#" in value:
-        return True
-    if value.lower() in {"true", "false", "null", "~", "yes", "no", "on", "off"}:
-        return True
-    if value[0] in "-?:,[]{}&*!|>@`%\"'":
-        return True
-    return False
+class TasksLoader(yaml.SafeLoader if yaml is not None else object):
+    pass
 
 
-def parse_task_scalar(value: str) -> Any:
-    stripped = value.strip()
-    if stripped == "true":
-        return True
-    if stripped == "false":
-        return False
-    if stripped == "null":
-        return None
-    if len(stripped) >= 2 and stripped[0] == stripped[-1] and stripped[0] in {"'", '"'}:
-        unquoted = stripped[1:-1]
-        if stripped[0] == "'":
-            return unquoted.replace("''", "'")
-        return unquoted
-    return stripped
+class TasksDumper(yaml.SafeDumper if yaml is not None else object):
+    pass
+
+
+if yaml is not None:
+    for first_letter, resolvers in list(TasksLoader.yaml_implicit_resolvers.items()):
+        TasksLoader.yaml_implicit_resolvers[first_letter] = [
+            (tag, pattern)
+            for tag, pattern in resolvers
+            if tag != "tag:yaml.org,2002:timestamp"
+        ]
+
+    def _represent_multiline_string(dumper: yaml.SafeDumper, data: str) -> Any:
+        style = "|" if "\n" in data else None
+        return dumper.represent_scalar("tag:yaml.org,2002:str", data, style=style)
+
+    TasksDumper.add_representer(str, _represent_multiline_string)
+
+
+def parse_tasks_document(text: str) -> dict[str, Any] | None:
+    yaml_module = require_yaml_support()
+    return yaml_module.load(text, Loader=TasksLoader)
+
+
+def dump_tasks_document(document: dict[str, Any]) -> str:
+    yaml_module = require_yaml_support()
+    return yaml_module.dump(
+        document,
+        Dumper=TasksDumper,
+        sort_keys=False,
+        allow_unicode=True,
+        default_flow_style=False,
+    )
 
 
 def parse_tasks_file(root: Path | None = None) -> list[dict[str, Any]]:
     task_file = tasks_path(root)
     if not task_file.exists():
         return []
+    try:
+        document = parse_tasks_document(task_file.read_text(encoding="utf-8"))
+    except RuntimeError as err:
+        raise ValueError(f"Failed to parse {task_file}: {err}") from err
+    except Exception as err:
+        if yaml is not None and isinstance(err, yaml.YAMLError):
+            raise ValueError(f"Failed to parse {task_file}: {err}") from err
+        raise
+    if document is None:
+        return []
+    if not isinstance(document, dict):
+        raise ValueError(f"Expected top-level mapping in {task_file}")
+    tasks = document.get("tasks", [])
+    if tasks is None:
+        return []
+    if not isinstance(tasks, list):
+        raise ValueError(f"Expected 'tasks' list in {task_file}")
 
-    tasks: list[dict[str, Any]] = []
-    current: dict[str, Any] | None = None
-
-    for raw_line in task_file.read_text(encoding="utf-8").splitlines():
-        if raw_line in {"tasks:", "tasks: []"} or not raw_line.strip():
-            continue
-        if raw_line.startswith(TASK_ITEM_PREFIX):
-            if current is not None:
-                tasks.append(current)
-            current = {}
-            content = raw_line[len(TASK_ITEM_PREFIX):]
-        elif raw_line.startswith(TASK_FIELD_PREFIX):
-            if current is None:
-                raise ValueError(f"Task field without task item in {task_file}")
-            content = raw_line[len(TASK_FIELD_PREFIX):]
-        else:
-            raise ValueError(f"Unsupported tasks.yaml line: {raw_line}")
-
-        if ":" not in content:
-            raise ValueError(f"Unsupported task entry in {task_file}: {raw_line}")
-        key, value = content.split(":", 1)
-        current[key.strip()] = parse_task_scalar(value)
-
-    if current is not None:
-        tasks.append(current)
-    return tasks
+    parsed_tasks: list[dict[str, Any]] = []
+    for index, task in enumerate(tasks):
+        if not isinstance(task, dict):
+            raise ValueError(f"Expected task mapping at index {index} in {task_file}")
+        parsed_tasks.append(dict(task))
+    return parsed_tasks
 
 
 def write_tasks_file(tasks: list[dict[str, Any]], root: Path | None = None) -> None:
     task_file = tasks_path(root)
     task_file.parent.mkdir(parents=True, exist_ok=True)
-    if not tasks:
-        task_file.write_text("tasks: []\n", encoding="utf-8")
-        return
-
-    lines = ["tasks:\n"]
-    for task in tasks:
-        first = True
-        for key, value in task.items():
-            prefix = TASK_ITEM_PREFIX if first else TASK_FIELD_PREFIX
-            lines.append(f"{prefix}{key}: {encode_task_scalar(value)}\n")
-            first = False
-    task_file.write_text("".join(lines), encoding="utf-8")
+    try:
+        rendered = dump_tasks_document({"tasks": tasks})
+    except (RuntimeError, TypeError, ValueError) as err:
+        raise ValueError(f"Failed to write {task_file}: {err}") from err
+    task_file.write_text(rendered, encoding="utf-8")
 
 
 def active_profile_snapshot(
@@ -406,21 +402,11 @@ def append_snapshot_to_last_task(
     snapshot: dict[str, str], root: Path | None = None
 ) -> None:
     task_file = tasks_path(root)
-    lines = task_file.read_text(encoding="utf-8").splitlines(keepends=True)
-    last_item_index = max((idx for idx, line in enumerate(lines) if line.startswith(TASK_ITEM_PREFIX)), default=-1)
-    if last_item_index == -1:
+    tasks = parse_tasks_file(root)
+    if not tasks:
         raise ValueError(f"No task item found in {task_file}")
-
-    insertion_index = len(lines)
-    while insertion_index > last_item_index + 1 and lines[insertion_index - 1].startswith(TASK_FIELD_PREFIX + "agent_"):
-        insertion_index -= 1
-
-    snapshot_lines = [
-        f"{TASK_FIELD_PREFIX}{key}: {encode_task_scalar(value)}\n"
-        for key, value in snapshot.items()
-    ]
-    updated_lines = lines[:insertion_index] + snapshot_lines + lines[insertion_index:]
-    task_file.write_text("".join(updated_lines), encoding="utf-8")
+    tasks[-1].update(snapshot)
+    write_tasks_file(tasks, root)
 
 
 def task_display_name(task: dict[str, Any]) -> str:

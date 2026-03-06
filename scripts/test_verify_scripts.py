@@ -920,7 +920,7 @@ class VerifyScriptsTest(unittest.TestCase):
         ):
             self.assertIn(snippet, makefile)
 
-    def test_takt_wrappers_use_python3_and_wrapper_only_guidance(self) -> None:
+    def test_takt_wrappers_use_python_bin_and_wrapper_only_guidance(self) -> None:
         makefile = (PROJECT_ROOT / "Makefile.toml").read_text(encoding="utf-8")
         for task_name in (
             "takt-add",
@@ -932,7 +932,12 @@ class VerifyScriptsTest(unittest.TestCase):
             "takt-tdd-cycle",
         ):
             self.assertIn(f"[tasks.{task_name}]", makefile)
-        self.assertIn('command = "python3"', makefile)
+        self.assertIn('PYTHON_BIN_RESOLVED="${PYTHON_BIN:-}"', makefile)
+        self.assertIn('[ -x .venv/bin/python ]', makefile)
+        self.assertIn('exec "$PYTHON_BIN_RESOLVED" scripts/takt_profile.py run-queue', makefile)
+        self.assertIn('exec "$PYTHON_BIN_RESOLVED" scripts/takt_profile.py render-personas', makefile)
+        self.assertIn('exec "$PYTHON_BIN_RESOLVED" scripts/takt_profile.py add-task "$CARGO_MAKE_TASK_ARGS"', makefile)
+        self.assertIn('exec "$PYTHON_BIN_RESOLVED" scripts/takt_profile.py run-piece full-cycle "$CARGO_MAKE_TASK_ARGS"', makefile)
         self.assertIn('scripts/takt_profile.py', makefile)
         self.assertNotIn("scripts/run-python.sh", makefile)
         self.assertNotIn('command = "/usr/bin/python3"', makefile)
@@ -948,6 +953,12 @@ class VerifyScriptsTest(unittest.TestCase):
         self.assertIn(".tool-versions", (PROJECT_ROOT / "DEVELOPER_AI_WORKFLOW.md").read_text(encoding="utf-8"))
         self.assertIn("PYTHON_BIN", (PROJECT_ROOT / "LOCAL_DEVELOPMENT.md").read_text(encoding="utf-8"))
         self.assertIn("PYTHON_BIN", (PROJECT_ROOT / "DEVELOPER_AI_WORKFLOW.md").read_text(encoding="utf-8"))
+        self.assertIn("requirements-python.txt", (PROJECT_ROOT / "LOCAL_DEVELOPMENT.md").read_text(encoding="utf-8"))
+        self.assertIn("requirements-python.txt", (PROJECT_ROOT / "DEVELOPER_AI_WORKFLOW.md").read_text(encoding="utf-8"))
+        self.assertIn("uv", (PROJECT_ROOT / "LOCAL_DEVELOPMENT.md").read_text(encoding="utf-8"))
+        self.assertIn("uv", (PROJECT_ROOT / "DEVELOPER_AI_WORKFLOW.md").read_text(encoding="utf-8"))
+        self.assertIn(".venv/bin/python", (PROJECT_ROOT / "LOCAL_DEVELOPMENT.md").read_text(encoding="utf-8"))
+        self.assertIn(".venv/bin/python", (PROJECT_ROOT / "DEVELOPER_AI_WORKFLOW.md").read_text(encoding="utf-8"))
 
     def test_human_onboarding_doc_exists_and_is_wired(self) -> None:
         onboarding = (PROJECT_ROOT / "START_HERE_HUMAN.md").read_text(encoding="utf-8")

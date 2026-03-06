@@ -96,6 +96,7 @@ TAKT_STUB = textwrap.dedent(
                 "argv": sys.argv[1:],
                 "python": sys.executable,
                 "takt_session": os.environ.get("TAKT_SESSION"),
+                "wrapper_marker": os.environ.get("TAKT_WRAPPER_MARKER"),
             }
         )
     )
@@ -409,6 +410,66 @@ class MakeWrappersTest(unittest.TestCase):
                 self.assertEqual(payload["argv"], expected)
                 self.assertIn("python", str(payload["python"]))
                 self.assertEqual(payload["takt_session"], "1")
+
+    def test_takt_wrapper_honors_python_bin_override(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            root = Path(tmp_dir)
+            self.make_fixture(root)
+
+            custom_python = root / "bin" / "custom-python"
+            self.write_text(
+                custom_python,
+                textwrap.dedent(
+                    f"""\
+                    #!/usr/bin/env bash
+                    export TAKT_WRAPPER_MARKER=custom-python
+                    exec "{sys.executable}" "$@"
+                    """
+                ),
+            )
+            os.chmod(custom_python, 0o755)
+
+            result = self.run_make(
+                root,
+                "takt-run",
+                env_updates={"PYTHON_BIN": str(custom_python)},
+            )
+
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            payload = self.parse_json_line(result.stdout)
+            self.assertEqual(payload["script"], "takt_profile.py")
+            self.assertEqual(payload["argv"], ["run-queue"])
+            self.assertEqual(payload["python"], str(sys.executable))
+            self.assertEqual(payload["takt_session"], "1")
+            self.assertEqual(payload["wrapper_marker"], "custom-python")
+
+    def test_takt_wrapper_prefers_repo_venv_python_when_present(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            root = Path(tmp_dir)
+            self.make_fixture(root)
+
+            venv_python = root / ".venv" / "bin" / "python"
+            self.write_text(
+                venv_python,
+                textwrap.dedent(
+                    f"""\
+                    #!/usr/bin/env bash
+                    export TAKT_WRAPPER_MARKER=repo-venv
+                    exec "{sys.executable}" "$@"
+                    """
+                ),
+            )
+            os.chmod(venv_python, 0o755)
+
+            result = self.run_make(root, "takt-run")
+
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            payload = self.parse_json_line(result.stdout)
+            self.assertEqual(payload["script"], "takt_profile.py")
+            self.assertEqual(payload["argv"], ["run-queue"])
+            self.assertEqual(payload["python"], str(sys.executable))
+            self.assertEqual(payload["takt_session"], "1")
+            self.assertEqual(payload["wrapper_marker"], "repo-venv")
 
     def test_docker_wrappers_smoke(self) -> None:
         with tempfile.TemporaryDirectory() as tmp_dir:

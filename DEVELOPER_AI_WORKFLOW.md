@@ -13,6 +13,7 @@
 
 - 必須: Docker + docker compose
 - 必須: Python 3.11+
+- `takt-*` をホストで使う場合の Python package 管理は `uv`
 - 任意: asdf（`.tool-versions` の `python 3.12.8` を使う場合）
 - Linux で uid/gid が `1000:1000` 以外なら `HOST_UID=$(id -u)` / `HOST_GID=$(id -g)` を export してから compose wrapper を使う
 - 必須: Claude Code が利用可能
@@ -21,7 +22,7 @@
 - 任意: `takt`（`/track:full-cycle` を使う場合のみ必要）
 
 補足: specialist capability の割り当ては `.claude/agent-profiles.json` で切り替えられる。既定 profile では `planner` / `reviewer` / `debugger` を Codex、`researcher` / `multimodal_reader` を Gemini、`implementer` を Claude Code が担当する。
-`guides-*` / `conventions-*` / `architecture-rules-*` / `takt-failure-report` / `takt-*` は `cargo make` wrapper 経由で実行し、内部で `python3` を呼び出す。ローカルの `python3` 解決が不安定な場合は `.tool-versions` の Python 3.12.8 を使うか、ホスト側の検証スクリプトと `cargo make --allow-private verify-orchestra-local` に対して `PYTHON_BIN=/path/to/python3.12 ...` を使う。Python test（`guides-selftest` / `scripts-selftest` / `hooks-selftest`）は Docker 経由で `pytest` を実行する。`*-local` タスクは内部専用（private）とする。
+`guides-*` / `conventions-*` / `architecture-rules-*` / `takt-failure-report` / `takt-*` は `cargo make` wrapper 経由で実行し、内部で `python3` を呼び出す。`takt-*` の host 実行には `requirements-python.txt` の PyYAML が必要で、導入は `uv venv .venv && uv pip install --python .venv/bin/python -r requirements-python.txt` を前提にする。`takt-*` を `.venv` で使う時は `PYTHON_BIN=.venv/bin/python cargo make takt-run` のように interpreter を渡す。ローカルの `python3` 解決が不安定な場合は `.tool-versions` の Python 3.12.8 を使うか、ホスト側の検証スクリプトと `cargo make --allow-private verify-orchestra-local` に対して `PYTHON_BIN=/path/to/python3.12 ...` を使う。Python test（`guides-selftest` / `scripts-selftest` / `hooks-selftest`）は Docker 経由で `pytest` を実行する。`*-local` タスクは内部専用（private）とする。
 
 ### 0.2 最初にやること（初回のみ）
 
@@ -226,6 +227,7 @@ cargo make takt-render-personas        # active profile から runtime persona �
 
 `cargo make takt-*` は active profile を使って runtime persona と host/provider を自動適用する。
 profile-aware な `takt` 実行の正式導線は wrapper のみとし、direct `takt` は補助用途に限る。
+host 側 wrapper は `PYTHON_BIN` を最優先し、未指定なら `.venv/bin/python`、最後に `python3` を使う。
 
 Queue 運用の最短手順:
 

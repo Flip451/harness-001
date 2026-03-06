@@ -7,7 +7,10 @@ Read `START_HERE_HUMAN.md` first if you are new to this repository.
 ## Host Requirements
 
 - Python 3.11+ is required on the host machine.
+- host-side Python package management should use `uv`.
 - `.tool-versions` は `python 3.12.8` を pin しており、asdf 利用時は `python3` 解決に使われる。
+- `takt-*` をホストで使う場合は `uv venv .venv && uv pip install --python .venv/bin/python -r requirements-python.txt` で Python 依存を入れておく。
+- `takt-*` を `.venv` で実行する時は `PYTHON_BIN=.venv/bin/python cargo make takt-run` のように interpreter を明示する。
 - Docker compose 実行は `HOST_UID` / `HOST_GID` を使ってホスト user に寄せる。Linux で uid/gid が `1000:1000` 以外なら `export HOST_UID=$(id -u) HOST_GID=$(id -g)` を shell profile に入れる。
 - `guides-*` / `conventions-*` / `architecture-rules-*` / `takt-failure-report` / `takt-*` は `cargo make` wrapper で内部的に `python3` を実行する。
 - ホスト側の検証スクリプト（`scripts/check_layers.sh`, `scripts/verify_architecture_docs.sh`, `scripts/verify_track_metadata.sh`, `scripts/verify_latest_track_files.sh`）と `cargo make --allow-private verify-orchestra-local` は `PYTHON_BIN=/path/to/python3.12 ...` で上書きできる。
@@ -93,6 +96,7 @@ cargo make tools-down
 外部長文ガイドの運用ルールは `docs/EXTERNAL_GUIDES.md` を参照する。
 takt wrapper (`cargo make takt-*`) は active profile を使って runtime persona と host/provider を自動適用する。
 profile-aware な `takt` 実行の正式導線は wrapper のみとし、direct `takt` は補助用途に限る。
+`takt-*` の host 実行では `requirements-python.txt` の PyYAML が必要になる。導入は `uv` を使う。wrapper は `PYTHON_BIN` を最優先し、未指定なら `.venv/bin/python`、最後に `python3` を使う。
 
 Queue 運用の最短手順:
 

@@ -391,7 +391,9 @@ class TaktProfileTest(unittest.TestCase):
             self.assertEqual(code, 1)
             tasks_text = (root / ".takt" / "tasks.yaml").read_text(encoding="utf-8")
             self.assertIn("status: pending", tasks_text)
-            self.assertIn("agent_failure_streak: 2", tasks_text)
+            self.assertIn("agent_failure_streak:", tasks_text)
+            parsed_tasks = takt_profile.parse_tasks_file(root)
+            self.assertEqual(parsed_tasks[0]["agent_failure_streak"], "2")
             self.assertIn("takt queue task 'sample-queue-task' failed (2 consecutive failures).", stderr.getvalue())
             self.assertFalse((root / ".takt" / takt_profile.PENDING_HANDOFF_FILE).exists())
 
@@ -421,14 +423,17 @@ class TaktProfileTest(unittest.TestCase):
             self.assertEqual(code, 1)
             tasks_text = (root / ".takt" / "tasks.yaml").read_text(encoding="utf-8")
             self.assertIn("status: pending", tasks_text)
-            self.assertIn("agent_failure_streak: 3", tasks_text)
+            self.assertIn("agent_failure_streak:", tasks_text)
             self.assertIn("agent_loop_analysis_provider: gemini", tasks_text)
             self.assertIn("agent_loop_analysis_decision: transient", tasks_text)
-            self.assertIn("agent_loop_analysis_confidence: 0.92", tasks_text)
-            self.assertIn("agent_loop_analysis_rationale: Transient failure, not an infinite loop.", tasks_text)
-            self.assertNotIn("agent_loop_analysis_rationale: Transient failure,\nnot an infinite loop.", tasks_text)
             parsed_tasks = takt_profile.parse_tasks_file(root)
             self.assertEqual(len(parsed_tasks), 1)
+            self.assertEqual(parsed_tasks[0]["agent_failure_streak"], "3")
+            self.assertEqual(parsed_tasks[0]["agent_loop_analysis_confidence"], "0.92")
+            self.assertEqual(
+                parsed_tasks[0]["agent_loop_analysis_rationale"],
+                "Transient failure, not an infinite loop.",
+            )
             self.assertFalse((root / ".takt" / takt_profile.PENDING_HANDOFF_FILE).exists())
             combined = stderr.getvalue()
             self.assertIn("Loop analysis via gemini: decision=transient, confidence=0.92", combined)
@@ -460,11 +465,13 @@ class TaktProfileTest(unittest.TestCase):
             self.assertEqual(code, 1)
             tasks_text = (root / ".takt" / "tasks.yaml").read_text(encoding="utf-8")
             self.assertIn("status: blocked", tasks_text)
-            self.assertIn("agent_failure_streak: 3", tasks_text)
+            self.assertIn("agent_failure_streak:", tasks_text)
             self.assertIn("agent_circuit_breaker_blocked_at:", tasks_text)
             self.assertIn("agent_circuit_breaker_reason:", tasks_text)
             self.assertIn("agent_loop_analysis_decision: loop", tasks_text)
-            self.assertIn("agent_loop_analysis_confidence: 0.95", tasks_text)
+            parsed_tasks = takt_profile.parse_tasks_file(root)
+            self.assertEqual(parsed_tasks[0]["agent_failure_streak"], "3")
+            self.assertEqual(parsed_tasks[0]["agent_loop_analysis_confidence"], "0.95")
             handoff_file = root / ".takt" / takt_profile.PENDING_HANDOFF_FILE
             self.assertTrue(handoff_file.exists())
             handoff = handoff_file.read_text(encoding="utf-8")
@@ -507,9 +514,11 @@ class TaktProfileTest(unittest.TestCase):
             tasks_text = (root / ".takt" / "tasks.yaml").read_text(encoding="utf-8")
             self.assertIn("status: blocked", tasks_text)
             self.assertIn("agent_loop_analysis_decision: unknown", tasks_text)
-            self.assertIn(
-                "agent_circuit_breaker_reason: Circuit breaker opened because loop analysis was inconclusive at the failure threshold.",
-                tasks_text,
+            parsed_tasks = takt_profile.parse_tasks_file(root)
+            self.assertEqual(parsed_tasks[0]["agent_failure_streak"], "3")
+            self.assertEqual(
+                parsed_tasks[0]["agent_circuit_breaker_reason"],
+                "Circuit breaker opened because loop analysis was inconclusive at the failure threshold.",
             )
             handoff_file = root / ".takt" / takt_profile.PENDING_HANDOFF_FILE
             self.assertTrue(handoff_file.exists())
@@ -535,7 +544,9 @@ class TaktProfileTest(unittest.TestCase):
             self.assertEqual(code, 0)
             tasks_text = (root / ".takt" / "tasks.yaml").read_text(encoding="utf-8")
             self.assertIn("status: pending", tasks_text)
-            self.assertIn("agent_failure_streak: 0", tasks_text)
+            self.assertIn("agent_failure_streak:", tasks_text)
+            parsed_tasks = takt_profile.parse_tasks_file(root)
+            self.assertEqual(parsed_tasks[0]["agent_failure_streak"], "0")
 
     def test_researcher_analysis_command_rejects_shell_redirect_examples(self) -> None:
         with tempfile.TemporaryDirectory() as tmp_dir:
@@ -555,7 +566,7 @@ class TaktProfileTest(unittest.TestCase):
             self.assertEqual(provider_name, "gemini")
             self.assertEqual(command, [])
 
-    def test_write_tasks_file_quotes_yaml_sensitive_strings(self) -> None:
+    def test_write_tasks_file_round_trips_yaml_sensitive_strings(self) -> None:
         with tempfile.TemporaryDirectory() as tmp_dir:
             root = Path(tmp_dir)
             self.copy_fixture_tree(root)
@@ -578,13 +589,14 @@ class TaktProfileTest(unittest.TestCase):
             takt_profile.write_tasks_file(tasks, root)
 
             tasks_text = (root / ".takt" / "tasks.yaml").read_text(encoding="utf-8")
-            self.assertIn("created_at: '2026-03-04T16:40:08.902Z'", tasks_text)
-            self.assertIn("agent_loop_analysis_rationale: 'Don''t loop: same failure #123'", tasks_text)
-            self.assertIn("agent_loop_analysis_provider: '''leading-quote'", tasks_text)
-            self.assertIn("agent_loop_analysis_decision: '\"leading-dquote'", tasks_text)
-            self.assertIn("agent_loop_analysis_confidence: '''both'''", tasks_text)
-            self.assertIn("agent_circuit_breaker_reason: line one line two", tasks_text)
-            self.assertNotIn("agent_circuit_breaker_reason: line one\nline two", tasks_text)
+            self.assertIn("created_at: 2026-03-04T16:40:08.902Z", tasks_text)
+            self.assertIn("agent_loop_analysis_rationale:", tasks_text)
+            self.assertIn("agent_loop_analysis_provider:", tasks_text)
+            self.assertIn("agent_loop_analysis_decision:", tasks_text)
+            self.assertIn("agent_loop_analysis_confidence:", tasks_text)
+            self.assertIn("agent_circuit_breaker_reason: |-", tasks_text)
+            self.assertIn("  line one", tasks_text)
+            self.assertIn("  line two", tasks_text)
 
             parsed_tasks = takt_profile.parse_tasks_file(root)
             self.assertEqual(parsed_tasks[0]["created_at"], "2026-03-04T16:40:08.902Z")
@@ -592,7 +604,50 @@ class TaktProfileTest(unittest.TestCase):
             self.assertEqual(parsed_tasks[0]["agent_loop_analysis_provider"], "'leading-quote")
             self.assertEqual(parsed_tasks[0]["agent_loop_analysis_decision"], '"leading-dquote')
             self.assertEqual(parsed_tasks[0]["agent_loop_analysis_confidence"], "'both'")
-            self.assertEqual(parsed_tasks[0]["agent_circuit_breaker_reason"], "line one line two")
+            self.assertEqual(parsed_tasks[0]["agent_circuit_breaker_reason"], "line one\nline two")
+
+    def test_parse_tasks_file_accepts_block_scalar_yaml(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            root = Path(tmp_dir)
+            self.copy_fixture_tree(root)
+            (root / ".takt" / "tasks.yaml").write_text(
+                "\n".join(
+                    [
+                        "tasks:",
+                        "  - name: sample-queue-task",
+                        "    status: pending",
+                        "    summary: |-",
+                        "      line one",
+                        "      line two",
+                    ]
+                )
+                + "\n",
+                encoding="utf-8",
+            )
+
+            parsed_tasks = takt_profile.parse_tasks_file(root)
+
+            self.assertEqual(len(parsed_tasks), 1)
+            self.assertEqual(parsed_tasks[0]["summary"], "line one\nline two")
+
+    def test_parse_tasks_file_wraps_yaml_parse_errors(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            root = Path(tmp_dir)
+            self.copy_fixture_tree(root)
+            (root / ".takt" / "tasks.yaml").write_text(
+                "\n".join(
+                    [
+                        "tasks:",
+                        "  - name: sample-queue-task",
+                        "    summary: bad: [",
+                    ]
+                )
+                + "\n",
+                encoding="utf-8",
+            )
+
+            with self.assertRaisesRegex(ValueError, r"Failed to parse .*tasks\.yaml"):
+                takt_profile.parse_tasks_file(root)
 
     def test_main_prints_host_provider(self) -> None:
         stdout = io.StringIO()
