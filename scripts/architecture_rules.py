@@ -9,6 +9,12 @@ import json
 import re
 import sys
 from pathlib import Path
+from typing import Any
+
+try:
+    import tomllib
+except ModuleNotFoundError:
+    tomllib = None
 
 
 def project_root() -> Path:
@@ -29,6 +35,20 @@ def deny_toml_path() -> Path:
 
 def claude_md_path() -> Path:
     return project_root() / "CLAUDE.md"
+
+
+def load_toml_text(text: str, *, source_name: str) -> dict[str, Any]:
+    if tomllib is None:
+        raise ValueError(
+            f"{source_name} parsing requires Python 3.11+; set PYTHON_BIN to a compatible interpreter"
+        )
+    try:
+        data = tomllib.loads(text)
+    except Exception as err:
+        raise ValueError(f"Invalid {source_name}: {err}") from err
+    if not isinstance(data, dict):
+        raise ValueError(f"{source_name} must decode to a TOML table")
+    return data
 
 
 def load_rules() -> dict:
@@ -130,34 +150,53 @@ def direct_check_matrix(rules: dict) -> list[tuple[str, list[str]]]:
 
 
 def parse_workspace_members(cargo_text: str) -> list[str]:
-    workspace_match = re.search(r"(?ms)^\[workspace\].*?^\s*members\s*=\s*\[(.*?)\]", cargo_text)
-    if not workspace_match:
+    cargo_data = load_toml_text(cargo_text, source_name="Cargo.toml")
+    workspace = cargo_data.get("workspace")
+    if workspace is None:
         return []
-    return re.findall(r'"([^"]+)"', workspace_match.group(1))
+    if not isinstance(workspace, dict):
+        raise ValueError("Cargo.toml [workspace] must be a TOML table")
+
+    members = workspace.get("members")
+    if members is None:
+        return []
+    if not isinstance(members, list) or any(not isinstance(item, str) or not item for item in members):
+        raise ValueError("Cargo.toml workspace.members must be an array of non-empty strings")
+    return list(members)
 
 
 def parse_deny_rules(deny_text: str) -> list[dict]:
-    match = re.search(r"(?ms)^\s*deny\s*=\s*\[(.*?)^\s*\]", deny_text)
-    if not match:
+    deny_data = load_toml_text(deny_text, source_name="deny.toml")
+
+    deny_entries = deny_data.get("deny")
+    if deny_entries is None:
+        bans = deny_data.get("bans")
+        if bans is None:
+            return []
+        if not isinstance(bans, dict):
+            raise ValueError("deny.toml [bans] must be a TOML table")
+        deny_entries = bans.get("deny")
+
+    if deny_entries is None:
         return []
+    if not isinstance(deny_entries, list):
+        raise ValueError("deny.toml deny must be an array of inline tables")
 
-    body = match.group(1)
     rules: list[dict] = []
-    entries = list(re.finditer(r"\{([^{}]+)\}", body, re.DOTALL))
-    if body.strip() and not entries:
-        raise ValueError("deny.toml deny array contains malformed entries")
+    for entry in deny_entries:
+        if not isinstance(entry, dict):
+            raise ValueError("deny.toml deny entries must be inline tables")
 
-    for entry_match in entries:
-        entry = entry_match.group(1)
-        crate_match = re.search(r'\bcrate\s*=\s*"([^"]+)"', entry)
-        wrappers_match = re.search(r"\bwrappers\s*=\s*\[(.*?)\]", entry, re.DOTALL)
-        reason_match = re.search(r'\breason\s*=\s*"([^"]*)"', entry)
-        if crate_match is None or wrappers_match is None or reason_match is None:
-            raise ValueError(f"deny.toml deny entry is missing required fields: {{{entry.strip()}}}")
-        crate = crate_match.group(1)
-        wrappers = sorted(re.findall(r'"([^"]+)"', wrappers_match.group(1)))
-        reason = reason_match.group(1)
-        rules.append({"crate": crate, "wrappers": wrappers, "reason": reason})
+        crate = entry.get("crate")
+        wrappers = entry.get("wrappers")
+        reason = entry.get("reason")
+        if not isinstance(crate, str) or not crate:
+            raise ValueError("deny.toml deny entry is missing required string field 'crate'")
+        if not isinstance(wrappers, list) or any(not isinstance(item, str) or not item for item in wrappers):
+            raise ValueError(f"deny.toml deny entry '{crate}' has invalid 'wrappers'")
+        if not isinstance(reason, str):
+            raise ValueError(f"deny.toml deny entry '{crate}' has invalid 'reason'")
+        rules.append({"crate": crate, "wrappers": sorted(wrappers), "reason": reason})
     return rules
 
 
@@ -296,25 +335,29 @@ def verify_sync(root: Path | None = None) -> list[str]:
         errors.append(f"Failed to read deny.toml: {err}")
         deny_text = ""
 
-    actual_members = parse_workspace_members(cargo_text)
     expected_members = [layer["path"] for layer in layers]
-    if sorted(actual_members) != sorted(expected_members):
-        errors.append(
-            "Cargo.toml workspace members mismatch: "
-            f"expected {expected_members}, got {actual_members}"
-        )
+    try:
+        actual_members = parse_workspace_members(cargo_text)
+    except ValueError as err:
+        errors.append(f"Failed to parse Cargo.toml: {err}")
+    else:
+        if sorted(actual_members) != sorted(expected_members):
+            errors.append(
+                "Cargo.toml workspace members mismatch: "
+                f"expected {expected_members}, got {actual_members}"
+            )
 
     try:
         actual_deny = sorted(parse_deny_rules(deny_text), key=lambda item: item["crate"])
     except ValueError as err:
         errors.append(f"Failed to parse deny.toml: {err}")
-        actual_deny = []
-    expected_deny = sorted(expected_deny_rules(rules), key=lambda item: item["crate"])
-    if actual_deny != expected_deny:
-        errors.append(
-            "deny.toml layer policy mismatch: "
-            f"expected {expected_deny}, got {actual_deny}"
-        )
+    else:
+        expected_deny = sorted(expected_deny_rules(rules), key=lambda item: item["crate"])
+        if actual_deny != expected_deny:
+            errors.append(
+                "deny.toml layer policy mismatch: "
+                f"expected {expected_deny}, got {actual_deny}"
+            )
 
     return errors
 

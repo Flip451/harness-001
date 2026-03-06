@@ -6,8 +6,10 @@ Read `START_HERE_HUMAN.md` first if you are new to this repository.
 
 ## Host Requirements
 
-- Python 3.10+ is required on the host machine.
+- Python 3.11+ is required on the host machine.
+- `.tool-versions` は `python 3.12.8` を pin しており、asdf 利用時は `python3` 解決に使われる。
 - `guides-*` / `conventions-*` / `architecture-rules-*` / `takt-failure-report` / `takt-*` は `cargo make` wrapper で内部的に `python3` を実行する。
+- ホスト側の検証スクリプト（`scripts/check_layers.sh`, `scripts/verify_architecture_docs.sh`, `scripts/verify_track_metadata.sh`, `scripts/verify_latest_track_files.sh`）と `cargo make --allow-private verify-orchestra-local` は `PYTHON_BIN=/path/to/python3.12 ...` で上書きできる。
 - Python test は Docker 経由で実行する（`cargo make guides-selftest`, `cargo make scripts-selftest`, `cargo make hooks-selftest`）。
 - `*-local` タスクは内部専用（private）で、直接実行しない。
 - Claude hooks in `.claude/hooks/` run via `python3`.

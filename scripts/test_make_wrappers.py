@@ -103,6 +103,26 @@ TAKT_STUB = textwrap.dedent(
 )
 
 
+VERIFY_ORCHESTRA_STUB = textwrap.dedent(
+    """\
+    import json
+    import os
+    import sys
+
+    print(
+        json.dumps(
+            {
+                "script": "verify_orchestra_guardrails.py",
+                "argv": sys.argv[1:],
+                "python": sys.executable,
+                "wrapper_marker": os.environ.get("VERIFY_ORCHESTRA_WRAPPER_MARKER"),
+            }
+        )
+    )
+    """
+)
+
+
 PASSING_TEST = textwrap.dedent(
     """\
     import unittest
@@ -131,6 +151,7 @@ class MakeWrappersTest(unittest.TestCase):
         self.write_text(root / "scripts" / "architecture_rules.py", ARCH_RULES_STUB)
         self.write_text(root / "scripts" / "takt_failure_report.py", TAKT_FAILURE_STUB)
         self.write_text(root / "scripts" / "takt_profile.py", TAKT_STUB)
+        self.write_text(root / "scripts" / "verify_orchestra_guardrails.py", VERIFY_ORCHESTRA_STUB)
 
         for test_name in (
             "test_architecture_rules.py",
@@ -232,6 +253,49 @@ class MakeWrappersTest(unittest.TestCase):
             if stripped.startswith("{") and stripped.endswith("}"):
                 return json.loads(stripped)
         self.fail(f"no JSON payload found in output:\n{output}")
+
+    def test_verify_orchestra_local_uses_python_script(self) -> None:
+        makefile = (PROJECT_ROOT / "Makefile.toml").read_text(encoding="utf-8")
+        task_header = "[tasks.verify-orchestra-local]"
+        task_start = makefile.index(task_header)
+        next_task = makefile.find("\n[tasks.", task_start + len(task_header))
+        task_body = makefile[task_start:] if next_task == -1 else makefile[task_start:next_task]
+
+        self.assertIn('script_runner = "@shell"', task_body)
+        self.assertIn('script = [\'"${PYTHON_BIN:-python3}" scripts/verify_orchestra_guardrails.py\']', task_body)
+        self.assertNotIn("verify_orchestra_guardrails.sh", task_body)
+
+    def test_verify_orchestra_local_honors_python_bin_override(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            root = Path(tmp_dir)
+            self.make_fixture(root)
+
+            custom_python = root / "bin" / "custom-python"
+            self.write_text(
+                custom_python,
+                textwrap.dedent(
+                    f"""\
+                    #!/usr/bin/env bash
+                    export VERIFY_ORCHESTRA_WRAPPER_MARKER=custom-python
+                    exec "{sys.executable}" "$@"
+                    """
+                ),
+            )
+            os.chmod(custom_python, 0o755)
+
+            result = self.run_make(
+                root,
+                "verify-orchestra-local",
+                allow_private=True,
+                env_updates={"PYTHON_BIN": str(custom_python)},
+            )
+
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            payload = self.parse_json_line(result.stdout)
+            self.assertEqual(payload["script"], "verify_orchestra_guardrails.py")
+            self.assertEqual(payload["argv"], [])
+            self.assertEqual(payload["python"], str(sys.executable))
+            self.assertEqual(payload["wrapper_marker"], "custom-python")
 
     def test_guides_wrappers_smoke(self) -> None:
         with tempfile.TemporaryDirectory() as tmp_dir:

@@ -31,6 +31,26 @@ class VerifyScriptsTest(unittest.TestCase):
                 check=False,
             )
 
+    def run_python_script(self, script_name: str, setup) -> subprocess.CompletedProcess[str]:
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            root = Path(tmp_dir)
+            scripts_dir = root / "scripts"
+            scripts_dir.mkdir(parents=True, exist_ok=True)
+            target_script = scripts_dir / script_name
+            target_script.write_text(
+                (PROJECT_ROOT / "scripts" / script_name).read_text(encoding="utf-8"),
+                encoding="utf-8",
+            )
+            setup(root)
+            return subprocess.run(
+                [sys.executable, str(target_script)],
+                cwd=root,
+                env={**os.environ},
+                text=True,
+                capture_output=True,
+                check=False,
+            )
+
     def claude_workspace_map_fixture(self) -> str:
         return "\n".join(
             [
@@ -54,6 +74,23 @@ class VerifyScriptsTest(unittest.TestCase):
                 "```",
             ]
         ) + "\n"
+
+    def setup_verify_orchestra_fixture(self, root: Path, *, minified: bool = False) -> None:
+        settings = json.loads((PROJECT_ROOT / ".claude" / "settings.json").read_text(encoding="utf-8"))
+        settings_path = root / ".claude" / "settings.json"
+        settings_path.parent.mkdir(parents=True, exist_ok=True)
+        serialized = json.dumps(settings, separators=(",", ":")) if minified else json.dumps(settings, indent=2)
+        settings_path.write_text(serialized + "\n", encoding="utf-8")
+
+        hooks_dir = root / ".claude" / "hooks"
+        hooks_dir.mkdir(parents=True, exist_ok=True)
+        for source_path in (PROJECT_ROOT / ".claude" / "hooks").glob("*.py"):
+            (hooks_dir / source_path.name).write_text(source_path.read_text(encoding="utf-8"), encoding="utf-8")
+
+        agents_dir = root / ".claude" / "agents"
+        agents_dir.mkdir(parents=True, exist_ok=True)
+        for source_path in (PROJECT_ROOT / ".claude" / "agents").glob("*.md"):
+            (agents_dir / source_path.name).write_text(source_path.read_text(encoding="utf-8"), encoding="utf-8")
 
     def styleguide_workspace_section_fixture(self) -> str:
         return "\n".join(
@@ -616,6 +653,44 @@ class VerifyScriptsTest(unittest.TestCase):
         self.assertIn("index is in sync", result.stdout)
         self.assertIn("verify_architecture_docs PASSED", result.stdout)
 
+    def test_verify_orchestra_guardrails_accepts_minified_settings_json(self) -> None:
+        def setup(root: Path) -> None:
+            self.setup_verify_orchestra_fixture(root, minified=True)
+
+        result = self.run_python_script("verify_orchestra_guardrails.py", setup)
+
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn("agent teams enabled", result.stdout)
+        self.assertIn("verify_orchestra_guardrails PASSED", result.stdout)
+
+    def test_verify_orchestra_guardrails_rejects_missing_allow_entry(self) -> None:
+        def setup(root: Path) -> None:
+            self.setup_verify_orchestra_fixture(root, minified=True)
+            settings_path = root / ".claude" / "settings.json"
+            settings = json.loads(settings_path.read_text(encoding="utf-8"))
+            settings["permissions"]["allow"].remove("Bash(codex:*)")
+            settings_path.write_text(json.dumps(settings, separators=(",", ":")) + "\n", encoding="utf-8")
+
+        result = self.run_python_script("verify_orchestra_guardrails.py", setup)
+
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("Missing in .claude/settings.json: codex permission", result.stdout)
+        self.assertIn("verify_orchestra_guardrails FAILED", result.stdout)
+
+    def test_verify_orchestra_guardrails_rejects_direct_script_permission_with_custom_interpreter(self) -> None:
+        def setup(root: Path) -> None:
+            self.setup_verify_orchestra_fixture(root, minified=True)
+            settings_path = root / ".claude" / "settings.json"
+            settings = json.loads(settings_path.read_text(encoding="utf-8"))
+            settings["permissions"]["allow"].append("Bash(/opt/python/bin/python3 scripts/architecture_rules.py:*)")
+            settings_path.write_text(json.dumps(settings, separators=(",", ":")) + "\n", encoding="utf-8")
+
+        result = self.run_python_script("verify_orchestra_guardrails.py", setup)
+
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("direct repo scripts must be routed through cargo make wrappers", result.stdout)
+        self.assertIn("verify_orchestra_guardrails FAILED", result.stdout)
+
     def test_takt_ci_descriptions_match_current_gate_list(self) -> None:
         expected_condition = (
             "All checks pass: cargo make ci (fmt-check, clippy, test, deny, machete, "
@@ -665,8 +740,12 @@ class VerifyScriptsTest(unittest.TestCase):
             self.assertIn("profile-aware", content)
             self.assertIn("wrapper", content)
             self.assertNotIn("`takt prompt` を直接使う場合だけ", content)
-        self.assertIn("Python 3.10+", (PROJECT_ROOT / "LOCAL_DEVELOPMENT.md").read_text(encoding="utf-8"))
-        self.assertIn("Python 3.10+", (PROJECT_ROOT / "DEVELOPER_AI_WORKFLOW.md").read_text(encoding="utf-8"))
+        self.assertIn("Python 3.11+", (PROJECT_ROOT / "LOCAL_DEVELOPMENT.md").read_text(encoding="utf-8"))
+        self.assertIn("Python 3.11+", (PROJECT_ROOT / "DEVELOPER_AI_WORKFLOW.md").read_text(encoding="utf-8"))
+        self.assertIn(".tool-versions", (PROJECT_ROOT / "LOCAL_DEVELOPMENT.md").read_text(encoding="utf-8"))
+        self.assertIn(".tool-versions", (PROJECT_ROOT / "DEVELOPER_AI_WORKFLOW.md").read_text(encoding="utf-8"))
+        self.assertIn("PYTHON_BIN", (PROJECT_ROOT / "LOCAL_DEVELOPMENT.md").read_text(encoding="utf-8"))
+        self.assertIn("PYTHON_BIN", (PROJECT_ROOT / "DEVELOPER_AI_WORKFLOW.md").read_text(encoding="utf-8"))
 
     def test_human_onboarding_doc_exists_and_is_wired(self) -> None:
         onboarding = (PROJECT_ROOT / "START_HERE_HUMAN.md").read_text(encoding="utf-8")

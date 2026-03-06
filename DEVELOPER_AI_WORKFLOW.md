@@ -12,14 +12,15 @@
 ### 0.1 前提条件
 
 - 必須: Docker + docker compose
-- 必須: Python 3.10+
+- 必須: Python 3.11+
+- 任意: asdf（`.tool-versions` の `python 3.12.8` を使う場合）
 - 必須: Claude Code が利用可能
 - 既定 profile（`default`）を使う場合は Codex CLI が必須
 - 既定 profile（`default`）を使う場合は Gemini CLI が必須
 - 任意: `takt`（`/track:full-cycle` を使う場合のみ必要）
 
 補足: specialist capability の割り当ては `.claude/agent-profiles.json` で切り替えられる。既定 profile では `planner` / `reviewer` / `debugger` を Codex、`researcher` / `multimodal_reader` を Gemini、`implementer` を Claude Code が担当する。
-`guides-*` / `conventions-*` / `architecture-rules-*` / `takt-failure-report` / `takt-*` は `cargo make` wrapper 経由で実行し、内部で `python3` を呼び出す。Python test（`guides-selftest` / `scripts-selftest` / `hooks-selftest`）は Docker 経由で `pytest` を実行する。`*-local` タスクは内部専用（private）とする。
+`guides-*` / `conventions-*` / `architecture-rules-*` / `takt-failure-report` / `takt-*` は `cargo make` wrapper 経由で実行し、内部で `python3` を呼び出す。ローカルの `python3` 解決が不安定な場合は `.tool-versions` の Python 3.12.8 を使うか、ホスト側の検証スクリプトと `cargo make --allow-private verify-orchestra-local` に対して `PYTHON_BIN=/path/to/python3.12 ...` を使う。Python test（`guides-selftest` / `scripts-selftest` / `hooks-selftest`）は Docker 経由で `pytest` を実行する。`*-local` タスクは内部専用（private）とする。
 
 ### 0.2 最初にやること（初回のみ）
 

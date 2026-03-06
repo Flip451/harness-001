@@ -213,6 +213,32 @@ class ArchitectureRulesTest(unittest.TestCase):
 
         self.assertTrue(any("Failed to parse deny.toml" in error for error in errors))
 
+    def test_verify_sync_reports_malformed_cargo_toml(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            root = Path(tmp_dir)
+            docs_dir = root / "docs"
+            docs_dir.mkdir(parents=True, exist_ok=True)
+            (docs_dir / "architecture-rules.json").write_text(
+                json.dumps(
+                    {
+                        "version": 1,
+                        "layers": [
+                            {"crate": "domain", "path": "libs/domain", "may_depend_on": [], "deny_reason": "domain"},
+                        ],
+                    },
+                    ensure_ascii=False,
+                    indent=2,
+                )
+                + "\n",
+                encoding="utf-8",
+            )
+            (root / "Cargo.toml").write_text("[workspace\nmembers = [\"libs/domain\"]\n", encoding="utf-8")
+            (root / "deny.toml").write_text("deny = []\n", encoding="utf-8")
+
+            errors = architecture_rules.verify_sync(root)
+
+        self.assertTrue(any("Failed to parse Cargo.toml" in error for error in errors))
+
     def test_verify_sync_allows_workspace_member_reordering(self) -> None:
         with tempfile.TemporaryDirectory() as tmp_dir:
             root = Path(tmp_dir)
@@ -389,6 +415,43 @@ class ArchitectureRulesTest(unittest.TestCase):
             architecture_rules.parse_deny_rules(deny_text),
             [{"crate": "domain", "wrappers": ["usecase"], "reason": "domain"}],
         )
+
+    def test_parse_workspace_members_ignores_comments(self) -> None:
+        cargo_text = "\n".join(
+            [
+                "[workspace]",
+                "members = [",
+                '  "libs/domain",',
+                '  # "libs/old",',
+                '  "apps/api",',
+                "]",
+            ]
+        )
+
+        self.assertEqual(
+            architecture_rules.parse_workspace_members(cargo_text),
+            ["libs/domain", "apps/api"],
+        )
+
+    def test_parse_deny_rules_accepts_braces_in_reason(self) -> None:
+        deny_text = "\n".join(
+            [
+                "[bans]",
+                "deny = [",
+                '  { crate = "domain", wrappers = ["usecase"], reason = "Domain {core}" },',
+                "]",
+            ]
+        )
+
+        self.assertEqual(
+            architecture_rules.parse_deny_rules(deny_text),
+            [{"crate": "domain", "wrappers": ["usecase"], "reason": "Domain {core}"}],
+        )
+
+    def test_parse_workspace_members_reports_missing_tomllib_gracefully(self) -> None:
+        with mock.patch.object(architecture_rules, "tomllib", None):
+            with self.assertRaisesRegex(ValueError, "requires Python 3.11\\+"):
+                architecture_rules.parse_workspace_members("[workspace]\nmembers = [\"libs/domain\"]\n")
 
     def test_layer_rules_rejects_non_dict_entry(self) -> None:
         with self.assertRaisesRegex(ValueError, "each layer entry must be an object"):

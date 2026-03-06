@@ -344,8 +344,8 @@ args = ["./scripts/verify_tech_stack_ready.sh"]
 [tasks.verify-orchestra-local]
 private = true
 description = "[internal] Verify orchestra hooks, delegation, and agent definitions"
-command = "bash"
-args = ["./scripts/verify_orchestra_guardrails.sh"]
+script_runner = "@shell"
+script = ['"${PYTHON_BIN:-python3}" scripts/verify_orchestra_guardrails.py']
 
 [tasks.verify-latest-track-local]
 private = true

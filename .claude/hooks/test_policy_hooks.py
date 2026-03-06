@@ -78,9 +78,9 @@ class PolicyHooksTest(unittest.TestCase):
             self.assertEqual(message, "")
 
     def test_block_direct_git_ops_exposes_constants_checked_by_orchestra_guardrails(self) -> None:
-        # verify_orchestra_guardrails.sh uses rg to find GIT_ADD_MESSAGE and GIT_COMMIT_MESSAGE
-        # as proof that the blocking mechanism is in place. This test ensures those symbols
-        # exist and contain meaningful content so a rename does not silently break CI.
+        # verify_orchestra_guardrails.py checks these markers as proof that the blocking
+        # mechanism is in place. This test ensures those symbols still exist and contain
+        # meaningful content so a rename does not silently break CI.
         self.assertIn("git add", block_direct_git_ops.GIT_ADD_MESSAGE.lower())
         self.assertIn("git commit", block_direct_git_ops.GIT_COMMIT_MESSAGE.lower())
         self.assertIn("git branch", block_direct_git_ops.GIT_BRANCH_DELETE_MESSAGE.lower())
