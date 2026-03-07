@@ -1127,6 +1127,34 @@ class VerifyScriptsTest(unittest.TestCase):
         )
         self.assertIn("verify_orchestra_guardrails FAILED", result.stdout)
 
+    def test_verify_orchestra_guardrails_rejects_missing_private_dir_deny_entry(self) -> None:
+        def setup(root: Path) -> None:
+            self.setup_verify_orchestra_fixture(root, minified=True)
+            settings_path = root / ".claude" / "settings.json"
+            settings = json.loads(settings_path.read_text(encoding="utf-8"))
+            settings["permissions"]["deny"].remove("Read(./private/**)")
+            settings_path.write_text(json.dumps(settings, separators=(",", ":")) + "\n", encoding="utf-8")
+
+        result = self.run_python_script("verify_orchestra_guardrails.py", setup)
+
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("Missing in .claude/settings.json: private dir read deny rule", result.stdout)
+        self.assertIn("verify_orchestra_guardrails FAILED", result.stdout)
+
+    def test_verify_orchestra_guardrails_rejects_missing_config_secrets_dir_deny_entry(self) -> None:
+        def setup(root: Path) -> None:
+            self.setup_verify_orchestra_fixture(root, minified=True)
+            settings_path = root / ".claude" / "settings.json"
+            settings = json.loads(settings_path.read_text(encoding="utf-8"))
+            settings["permissions"]["deny"].remove("Read(./config/secrets/**)")
+            settings_path.write_text(json.dumps(settings, separators=(",", ":")) + "\n", encoding="utf-8")
+
+        result = self.run_python_script("verify_orchestra_guardrails.py", setup)
+
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("Missing in .claude/settings.json: config secrets read deny rule", result.stdout)
+        self.assertIn("verify_orchestra_guardrails FAILED", result.stdout)
+
     def test_takt_ci_descriptions_match_current_gate_list(self) -> None:
         expected_condition = (
             "All checks pass: cargo make ci (fmt-check, clippy, test, deny, "
