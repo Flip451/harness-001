@@ -10,6 +10,7 @@ import re
 import sys
 import urllib.error
 import urllib.request
+from datetime import datetime, time, timezone
 from pathlib import Path
 from urllib.parse import urlparse
 
@@ -91,29 +92,53 @@ def trigger_matches(prompt_lower: str, trigger: str) -> bool:
     return trigger.lower() in prompt_lower
 
 
+def _parse_updated_at(raw_value: str) -> datetime:
+    value = raw_value.strip()
+    if not value:
+        raise ValueError("updated_at must be a non-empty string")
+    if value.endswith("Z"):
+        value = value[:-1] + "+00:00"
+    try:
+        parsed = datetime.fromisoformat(value)
+    except ValueError:
+        parsed = datetime.combine(datetime.fromisoformat(value + "T00:00:00").date(), time.min)
+    if parsed.tzinfo is None:
+        return parsed.replace(tzinfo=timezone.utc)
+    return parsed.astimezone(timezone.utc)
+
+
+def _track_updated_at(track_dir: Path) -> datetime:
+    """Return the updated_at datetime from metadata.json, or datetime.min on any failure."""
+    epoch = datetime.min.replace(tzinfo=timezone.utc)
+    metadata_file = track_dir / "metadata.json"
+    if not metadata_file.is_file():
+        return epoch
+    try:
+        data = json.loads(metadata_file.read_text(encoding="utf-8"))
+    except (json.JSONDecodeError, OSError, UnicodeDecodeError):
+        return epoch
+    if not isinstance(data, dict):
+        return epoch
+    raw = data.get("updated_at")
+    if not isinstance(raw, str):
+        return epoch
+    try:
+        return _parse_updated_at(raw)
+    except (ValueError, OverflowError):
+        return epoch
+
+
 def latest_track_dir(root: Path | None = None) -> Path | None:
     repo_root = root or project_root()
     track_root = repo_root / "track" / "items"
-    if not track_root.exists():
+    if not track_root.is_dir():
         return None
 
     dirs = [path for path in track_root.iterdir() if path.is_dir()]
     if not dirs:
         return None
 
-    required_files = ("spec.md", "plan.md", "verification.md")
-
-    def track_mtime(track_dir: Path) -> float:
-        mtimes: list[float] = []
-        for name in required_files:
-            path = track_dir / name
-            if path.exists():
-                mtimes.append(path.stat().st_mtime)
-        if not mtimes:
-            mtimes.append(track_dir.stat().st_mtime)
-        return max(mtimes)
-
-    return max(dirs, key=track_mtime)
+    return max(dirs, key=lambda d: (_track_updated_at(d), d.name))
 
 
 def latest_track_context(root: Path | None = None) -> str:

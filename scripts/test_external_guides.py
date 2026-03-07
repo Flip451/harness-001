@@ -1,6 +1,5 @@
 import io
 import json
-import os
 import tempfile
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
@@ -122,7 +121,7 @@ class ExternalGuidesTest(unittest.TestCase):
 
             self.assertEqual(external_guides.latest_track_context(root), "")
 
-    def test_latest_track_dir_prefers_latest_required_file_mtime(self) -> None:
+    def test_latest_track_dir_prefers_larger_updated_at(self) -> None:
         with tempfile.TemporaryDirectory() as tmp_dir:
             root = Path(tmp_dir)
             older = root / "track" / "items" / "old"
@@ -130,17 +129,86 @@ class ExternalGuidesTest(unittest.TestCase):
             older.mkdir(parents=True, exist_ok=True)
             newer.mkdir(parents=True, exist_ok=True)
 
-            for name in ("spec.md", "plan.md", "verification.md"):
-                old_target = older / name
-                new_target = newer / name
-                old_target.write_text("old\n", encoding="utf-8")
-                new_target.write_text("new\n", encoding="utf-8")
-                os.utime(old_target, (10, 10))
-                os.utime(new_target, (5, 5))
+            (older / "metadata.json").write_text(
+                json.dumps({"updated_at": "2024-01-01"}), encoding="utf-8"
+            )
+            (newer / "metadata.json").write_text(
+                json.dumps({"updated_at": "2025-06-15"}), encoding="utf-8"
+            )
 
-            os.utime(older / "plan.md", (20, 20))
+            self.assertEqual(external_guides.latest_track_dir(root), newer)
 
-            self.assertEqual(external_guides.latest_track_dir(root), older)
+    def test_latest_track_dir_falls_back_to_epoch_when_metadata_missing(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            root = Path(tmp_dir)
+            no_meta = root / "track" / "items" / "zzz-no-meta"
+            with_meta = root / "track" / "items" / "aaa-with-meta"
+            no_meta.mkdir(parents=True, exist_ok=True)
+            with_meta.mkdir(parents=True, exist_ok=True)
+
+            (with_meta / "metadata.json").write_text(
+                json.dumps({"updated_at": "2025-01-01"}), encoding="utf-8"
+            )
+            # no_meta has no metadata.json → treated as epoch, ranked last
+
+            self.assertEqual(external_guides.latest_track_dir(root), with_meta)
+
+    def test_latest_track_dir_falls_back_to_epoch_when_metadata_invalid_json(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            root = Path(tmp_dir)
+            bad_json = root / "track" / "items" / "zzz-bad"
+            with_meta = root / "track" / "items" / "aaa-good"
+            bad_json.mkdir(parents=True, exist_ok=True)
+            with_meta.mkdir(parents=True, exist_ok=True)
+
+            (bad_json / "metadata.json").write_text("not-json", encoding="utf-8")
+            (with_meta / "metadata.json").write_text(
+                json.dumps({"updated_at": "2025-03-01"}), encoding="utf-8"
+            )
+
+            self.assertEqual(external_guides.latest_track_dir(root), with_meta)
+
+    def test_latest_track_dir_falls_back_to_epoch_when_metadata_not_a_dict(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            root = Path(tmp_dir)
+            bad_type = root / "track" / "items" / "zzz-bad-type"
+            with_meta = root / "track" / "items" / "aaa-good"
+            bad_type.mkdir(parents=True, exist_ok=True)
+            with_meta.mkdir(parents=True, exist_ok=True)
+
+            (bad_type / "metadata.json").write_text("[]", encoding="utf-8")
+            (with_meta / "metadata.json").write_text(
+                json.dumps({"updated_at": "2025-05-01"}), encoding="utf-8"
+            )
+
+            self.assertEqual(external_guides.latest_track_dir(root), with_meta)
+
+    def test_latest_track_dir_falls_back_to_epoch_on_extreme_offset_overflow(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            root = Path(tmp_dir)
+            overflow = root / "track" / "items" / "zzz-overflow"
+            with_meta = root / "track" / "items" / "aaa-good"
+            overflow.mkdir(parents=True, exist_ok=True)
+            with_meta.mkdir(parents=True, exist_ok=True)
+
+            # UTC conversion of year-1 with +14:00 offset overflows datetime range
+            (overflow / "metadata.json").write_text(
+                json.dumps({"updated_at": "0001-01-01T00:00:00+14:00"}), encoding="utf-8"
+            )
+            (with_meta / "metadata.json").write_text(
+                json.dumps({"updated_at": "2025-04-01"}), encoding="utf-8"
+            )
+
+            self.assertEqual(external_guides.latest_track_dir(root), with_meta)
+
+    def test_latest_track_dir_returns_none_when_track_items_is_a_file(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            root = Path(tmp_dir)
+            items_path = root / "track" / "items"
+            items_path.parent.mkdir(parents=True, exist_ok=True)
+            items_path.write_text("not-a-dir\n", encoding="utf-8")
+
+            self.assertIsNone(external_guides.latest_track_dir(root))
 
     def test_latest_track_context_reads_available_spec_without_plan(self) -> None:
         with tempfile.TemporaryDirectory() as tmp_dir:
