@@ -2,8 +2,14 @@
 
 ## Sensitive Directories
 
-This project defines two project-specific sensitive directories that must not be read by AI tools
-(Claude Code, Codex, Gemini) or committed to version control.
+This project defines two project-specific sensitive directories. Files in these directories must
+not be committed to version control and must not be read by Claude Code.
+
+> **Scope of enforcement**: The `Read` / `Grep` deny rules in `.claude/settings.json` apply only
+> to Claude Code's own tool calls. They do **not** apply inside a Codex subprocess
+> (`workspace-write` sandbox) or when Gemini CLI accesses the filesystem directly — see
+> `.claude/rules/02-codex-delegation.md` for details. When using Codex with `workspace-write`,
+> instruct it explicitly not to read files under `private/` or `config/secrets/`.
 
 ### `private/`
 
