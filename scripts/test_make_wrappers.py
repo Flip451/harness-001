@@ -601,6 +601,7 @@ class MakeWrappersTest(unittest.TestCase):
                 ("verify-track-metadata", (), ["compose", "run", "--rm", "tools", "cargo", "make", "--allow-private", "verify-track-metadata-local"]),
                 ("verify-tech-stack", (), ["compose", "run", "--rm", "tools", "cargo", "make", "--allow-private", "verify-tech-stack-local"]),
                 ("verify-orchestra", (), ["compose", "run", "--rm", "tools", "cargo", "make", "--allow-private", "verify-orchestra-local"]),
+                ("ci-rust", (), ["compose", "run", "--rm", "tools", "cargo", "make", "--allow-private", "ci-rust-local"]),
                 ("ci", (), ["compose", "run", "--rm", "tools", "cargo", "make", "--allow-private", "ci-local"]),
                 ("clean", (), ["compose", "down", "--volumes", "--remove-orphans"]),
             )

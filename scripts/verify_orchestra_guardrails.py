@@ -108,6 +108,7 @@ EXPECTED_CARGO_MAKE_ALLOW = {
     "Bash(cargo make llvm-cov)": "cargo make llvm-cov permission",
     "Bash(cargo make check-layers)": "cargo make check-layers permission",
     "Bash(cargo make architecture-rules-verify-sync)": "architecture rules wrapper permission",
+    "Bash(cargo make ci-rust)": "cargo make ci-rust permission",
     "Bash(cargo make ci)": "cargo make ci permission",
     "Bash(cargo make verify-arch-docs)": "cargo make verify-arch-docs permission",
     "Bash(cargo make verify-plan-progress)": "cargo make verify-plan-progress permission",

@@ -97,6 +97,8 @@ Specialist capability の実体は `.claude/agent-profiles.json` で決まる。
 
 補足: `cargo make check` はローカルの高速な型確認用で、`cargo make ci` には含まれない。`cargo make machete` は依存整理時の補助監査として個別に実行する。
 
+アプリ開発の内側ループでは `cargo make ci-rust`（fmt-check + clippy + test + deny + check-layers のみ）を使い、コミット前の最終ゲートは必ず `cargo make ci`（全体 CI）を通す。テンプレート基盤（hooks / scripts）を変更した場合も `cargo make ci` を使う。
+
 ## Track Commands
 
 ```bash

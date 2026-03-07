@@ -173,6 +173,7 @@
       "Bash(cargo make scripts-selftest)",
       "Bash(cargo make hooks-selftest)",
       "Bash(cargo make guides-selftest)",
+      "Bash(cargo make ci-rust)",
       "Bash(cargo make ci)",
       "Bash(cargo make add-all)",
       "Bash(cargo make add-pending-paths)",

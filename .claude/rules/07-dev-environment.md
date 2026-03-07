@@ -21,7 +21,8 @@ cargo make build-tools  # ツールコンテナのビルド
 cargo make fmt          # rustfmt でフォーマット（compose内）
 cargo make clippy       # clippy で静的解析（-D warnings）
 cargo make test         # cargo nextest でテスト
-cargo make ci           # compose内で fmt --check + clippy + test + deny
+cargo make ci-rust      # Rust専用CI（fmt-check + clippy + test + deny + check-layers）アプリ開発内側ループ用
+cargo make ci           # 全体CI（ci-rust + scripts/hooks selftest + verify-* すべて）コミット前ゲート
 cargo make check-layers     # レイヤー依存関係チェック（標準CIに含む）
 cargo make verify-arch-docs # ドキュメント乖離チェック（標準CIに含む）
 cargo make add <files>            # 手動の低レベル staging（terminal 直実行用）

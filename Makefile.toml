@@ -384,6 +384,11 @@ dependencies = ["prepare-local-cache-dirs"]
 command = "docker"
 args = ["compose", "run", "--rm", "tools", "cargo", "make", "--allow-private", "hooks-selftest-local"]
 
+[tasks.ci-rust-local]
+private = true
+description = "[internal] Run Rust-only CI checks (fmt + clippy + test + deny + check-layers)"
+dependencies = ["fmt-check-local", "clippy-local", "test-local", "deny-local", "check-layers-local"]
+
 [tasks.ci-local]
 private = true
 description = "[internal] Run local CI checks"
@@ -511,6 +516,12 @@ args = ["compose", "run", "--rm", "tools", "cargo", "make", "--allow-private", "
 description = "[gate] Verify latest track files (host, no docker; uses bash/find only)"
 command = "cargo"
 args = ["make", "--allow-private", "verify-latest-track-local"]
+
+[tasks.ci-rust]
+description = "[gate] Run Rust-only CI checks (docker compose) — inner loop for app developers"
+dependencies = ["prepare-local-cache-dirs"]
+command = "docker"
+args = ["compose", "run", "--rm", "tools", "cargo", "make", "--allow-private", "ci-rust-local"]
 
 [tasks.ci]
 description = "[gate] Run CI checks (docker compose)"
