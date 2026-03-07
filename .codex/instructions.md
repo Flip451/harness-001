@@ -50,6 +50,21 @@ If `project-docs/conventions/` exists, treat it as the source of truth for proje
 **Always check these before giving advice.**
 If Claude Code provides profile context, prefer the capability it resolved rather than assuming a fixed role split.
 
+## Canonical Blocks
+
+When your recommendation includes implementation-critical artifacts, output them in a dedicated
+`## Canonical Blocks` section using fenced blocks.
+
+Include verbatim blocks for:
+- trait definitions
+- error type definitions
+- public signatures with lifetimes / generics / trait bounds
+- module trees
+- Mermaid diagrams when architecture shape matters
+
+Keep Canonical Blocks compact but complete. Do not replace them with prose summaries.
+Claude Code will copy these blocks verbatim into `plan.md` or `DESIGN.md`.
+
 ## Output Format
 
 ```markdown
@@ -67,7 +82,13 @@ If Claude Code provides profile context, prefer the capability it resolved rathe
 
 ## Rust Code Example
 \`\`\`rust
-{concrete Rust code}
+{concrete Rust code — illustrative; may be summarized by Claude Code}
+\`\`\`
+
+## Canonical Blocks
+\`\`\`rust
+{trait / struct / enum / error type definitions and public signatures with lifetimes/generics/bounds
+that Claude Code must copy verbatim into plan.md or DESIGN.md}
 \`\`\`
 
 ## Rationale

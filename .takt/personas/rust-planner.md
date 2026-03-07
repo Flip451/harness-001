@@ -99,6 +99,22 @@ flowchart TD
 
 ## 追加クレート
 {Any new crates needed with justification}
+
+## Canonical Blocks
+
+<!-- Section name kept in English for cross-provider consistency (same as DESIGN.md convention).
+     Claude Code looks for this heading when extracting verbatim artifacts from planner output. -->
+
+Place all implementation-critical artifacts here so Claude Code can copy them verbatim.
+Include:
+- Trait / struct / enum / error type definitions
+- Public signatures with lifetimes / generics / trait bounds
+- Module tree
+- Mermaid diagrams (if architecture shape matters)
+
+\`\`\`rust
+{trait or type definitions — copy verbatim into DESIGN.md / plan.md}
+\`\`\`
 ```
 
 ## Rust Principles to Enforce

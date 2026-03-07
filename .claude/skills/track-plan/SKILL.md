@@ -150,6 +150,17 @@ Teammate 2 — Planner / Architect capability（既定 profile では Codex CLI 
 Researcher と Architect の結果を統合する。
 `track/tech-stack.md` に `TODO:` が残っている場合はここで停止し、ユーザーに確認する。
 
+**Canonical Block preservation rule:**
+When copying `planner` capability output into `plan.md` or `DESIGN.md`, copy every block inside
+the `## Canonical Blocks` section of the planner's response verbatim. Only that section qualifies;
+fenced blocks in `## Rust Code Example`, `## Analysis`, or other sections are illustrative and
+may be summarized.
+
+- `plan.md`: surrounding explanation may be summarized in Japanese; `## Canonical Blocks` content must not be altered
+- `DESIGN.md`: preserve planner's English text and `## Canonical Blocks` content as-is
+- If direct embedding is awkward, save the full planner output to
+  `.claude/docs/research/{capability}-{feature}.md` and reference it
+
 ### Step 2: Create TDD Implementation Plan
 
 Rust TDD を前提としたタスク順序：

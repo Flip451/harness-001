@@ -85,6 +85,29 @@ Claude Code hooks (`block-direct-git-ops.py`, `check-codex-before-write.py`, etc
 3. Do not change `.takt/config.yaml` `provider` to `codex`. The takt provider must remain `claude`
    so that hook protections apply to all operations performed during autonomous task execution.
 
+## Canonical Block Preservation
+
+When a `planner` capability response contains a `## Canonical Blocks` section, Claude Code must
+copy every block in that section verbatim into `plan.md`, `DESIGN.md`, or other design artifacts.
+
+Canonical Blocks are the implementation-critical artifacts explicitly placed in the
+`## Canonical Blocks` section by the specialist. They typically include:
+- fenced `rust` code blocks (trait / struct / enum / error type definitions,
+  signatures containing lifetimes / generics / trait bounds)
+- module trees
+- Mermaid `flowchart TD` diagrams
+
+**Scope**: only the `## Canonical Blocks` section qualifies. Fenced blocks in other sections
+(`## Rust Code Example`, `## Analysis`, `## Risks`, etc.) are illustrative and may be summarized
+or omitted when writing to durable docs.
+
+Claude Code may summarize or translate surrounding explanation text, but must not rewrite, omit,
+translate, normalize, or partially copy blocks inside `## Canonical Blocks`.
+
+If a Canonical Block cannot be embedded directly due to document format constraints, store the
+full specialist output in `.claude/docs/research/{capability}-{feature}.md` and reference it from
+the derived document instead of rewriting the block.
+
 ## Language Protocol
 
 1. Ask Codex in **English**

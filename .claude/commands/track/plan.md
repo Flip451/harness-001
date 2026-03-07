@@ -18,6 +18,7 @@ Execution:
 - If `plan.md` needs an architecture or dependency diagram, use Mermaid `flowchart TD`.
 - Do not use ASCII box drawings in `plan.md`.
 - Keep `.claude/docs/DESIGN.md` in English for cross-provider compatibility, but keep crate/module names aligned with `plan.md`.
+- When the `planner` capability response contains a `## Canonical Blocks` section, copy every block in that section verbatim into `plan.md` or `DESIGN.md`. Do not summarize, translate, or rewrite those blocks. Surrounding explanation text may be summarized in Japanese for `plan.md`.
 
 Behavior:
 - Treat this command as the planning gate before implementation.
