@@ -24,8 +24,15 @@ cargo make test         # cargo nextest でテスト
 cargo make ci           # compose内で fmt --check + clippy + test + deny
 cargo make check-layers     # レイヤー依存関係チェック（標準CIに含む）
 cargo make verify-arch-docs # ドキュメント乖離チェック（標準CIに含む）
-cargo make add <files>  # ファイルをステージング（git add の代替）
-cargo make commit       # ci チェック付きコミット
+cargo make add <files>            # 手動の低レベル staging（terminal 直実行用）
+cargo make add-all                # worktree 全体を stage（transient scratch file は除外）
+cargo make add-pending-paths      # .takt/pending-add-paths.txt から選択的に stage
+cargo make track-add-paths        # tmp/track-commit/add-paths.txt から選択的に stage
+cargo make commit                 # 手動の低レベル commit（terminal 直実行用）
+cargo make commit-pending-message # .takt/pending-commit-message.txt から commit
+cargo make note-pending           # .takt/pending-note.md から note を適用して削除
+cargo make track-commit-message   # tmp/track-commit/commit-message.txt から commit
+cargo make track-note             # tmp/track-commit/note.md から note を適用して削除
 ```
 
 ### `-local` タスクについて

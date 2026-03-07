@@ -116,8 +116,16 @@ class PolicyHooksTest(unittest.TestCase):
             self.assertFalse(should_block, f"should not block: {cmd}")
             self.assertEqual(message, "")
 
-    def test_block_direct_git_ops_allows_guarded_make_paths(self) -> None:
-        for cmd in ["cargo make add src/lib.rs", 'cargo make commit "message"']:
+    def test_block_direct_git_ops_allows_exact_wrapper_paths(self) -> None:
+        for cmd in [
+            "cargo make add-all",
+            "cargo make add-pending-paths",
+            "cargo make track-add-paths",
+            "cargo make commit-pending-message",
+            "cargo make track-commit-message",
+            "cargo make note-pending",
+            "cargo make track-note",
+        ]:
             should_block, message = block_direct_git_ops.check_command(cmd)
             self.assertFalse(should_block, f"should not block: {cmd}")
             self.assertEqual(message, "")

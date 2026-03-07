@@ -116,6 +116,7 @@ Agent Teams / `*-exec` ベースの高速ループに入る前に、`tools-daemo
 
 4. Commit:
    - `/track:commit <message>`（推奨。必要なら git note 付与まで処理）
+   - `cargo make track-add-paths` / `cargo make track-commit-message` / `cargo make track-note`（agent 向け exact wrapper）
    - cargo make commit（terminal 直実行用。note は自動付与しない）
 ```
 

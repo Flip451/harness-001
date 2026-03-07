@@ -87,6 +87,14 @@ Specialist capability の実体は `.claude/agent-profiles.json` で決まる。
 
 `cargo make commit` は terminal 直実行用の低レベル代替で、`cargo make ci`（上記すべてを含む）を通したあと `git commit` を実行するが、git note の自動適用は行わない。
 
+自動化用途では exact wrapper も使える。
+`cargo make add-all` は worktree 全体を stage し、`.takt/pending-note.md` や `tmp/track-commit/add-paths.txt` などの transient pending file は除外する。
+選択的 staging が必要な場合は `.takt/pending-add-paths.txt` に path list を書いて `cargo make add-pending-paths`、または `tmp/track-commit/add-paths.txt` に path list を書いて `cargo make track-add-paths` を使う。
+`cargo make commit-pending-message` は `.takt/pending-commit-message.txt` を commit message として使い、成功後にそのファイルを削除する。
+`cargo make note-pending` は `.takt/pending-note.md` を git note として適用し、成功後にそのファイルを削除する。
+`/track:commit` が takt を使わない通常経路で scratch file を置く場合は `tmp/track-commit/commit-message.txt` と `tmp/track-commit/note.md` を使い、
+`cargo make track-commit-message` / `cargo make track-note` で適用する。
+
 補足: `cargo make check` はローカルの高速な型確認用で、`cargo make ci` には含まれない。`cargo make machete` は依存整理時の補助監査として個別に実行する。
 
 ## Track Commands
@@ -179,6 +187,12 @@ takt の全ピース（`full-cycle`, `spec-to-impl`, `impl-review`, `tdd-cycle`�
 # pending-note.md の内容をそのまま適用（takt 経由。/track:commit なら自動）
 cargo make note "$(cat .takt/pending-note.md)"
 
+# pending-note.md をそのまま適用して削除
+cargo make note-pending
+
+# /track:commit の非-takt scratch file を適用して削除
+cargo make track-note
+
 # 任意のテキストを直接適用
 cargo make note "note text here"
 ```
@@ -186,7 +200,13 @@ cargo make note "note text here"
 `cargo make note` は内部で `git notes add -f -m "$CARGO_MAKE_TASK_ARGS" HEAD` を実行する。
 inline text をそのまま渡す運用で、takt 生成ノートも `$(cat ...)` 経由でそのまま適用できる。
 
+選択的 staging を自動化する場合は `.takt/pending-add-paths.txt` または `tmp/track-commit/add-paths.txt` に
+repo-relative path を 1 行ずつ書き、`cargo make add-pending-paths` または `cargo make track-add-paths` を使う。
+`cargo make add <files>` は terminal 直実行用の低レベル staging として扱う。
+
 `cargo make commit` を terminal から直接実行した場合は、必要に応じて `cargo make note ...` を別途実行する。
+自動化フローでは `.takt/pending-commit-message.txt` を用意して `cargo make commit-pending-message` を使ってよい。
+`/track:commit` の非-takt 経路では `tmp/track-commit/commit-message.txt` と `tmp/track-commit/note.md` を使うので `.takt/` を前提にしない。
 
 ### note フォーマット
 

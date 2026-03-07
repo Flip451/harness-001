@@ -861,6 +861,20 @@ class VerifyScriptsTest(unittest.TestCase):
         self.assertIn("Missing in .claude/settings.json: codex permission", result.stdout)
         self.assertIn("verify_orchestra_guardrails FAILED", result.stdout)
 
+    def test_verify_orchestra_guardrails_rejects_missing_cache_deny_entry(self) -> None:
+        def setup(root: Path) -> None:
+            self.setup_verify_orchestra_fixture(root, minified=True)
+            settings_path = root / ".claude" / "settings.json"
+            settings = json.loads(settings_path.read_text(encoding="utf-8"))
+            settings["permissions"]["deny"].remove("Read(./.cache/cargo/**)")
+            settings_path.write_text(json.dumps(settings, separators=(",", ":")) + "\n", encoding="utf-8")
+
+        result = self.run_python_script("verify_orchestra_guardrails.py", setup)
+
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("Missing in .claude/settings.json: cargo cache read deny rule", result.stdout)
+        self.assertIn("verify_orchestra_guardrails FAILED", result.stdout)
+
     def test_verify_orchestra_guardrails_rejects_direct_script_permission_with_custom_interpreter(self) -> None:
         def setup(root: Path) -> None:
             self.setup_verify_orchestra_fixture(root, minified=True)
@@ -875,20 +889,242 @@ class VerifyScriptsTest(unittest.TestCase):
         self.assertIn("direct repo scripts must be routed through cargo make wrappers", result.stdout)
         self.assertIn("verify_orchestra_guardrails FAILED", result.stdout)
 
-    def test_verify_orchestra_guardrails_rejects_wildcard_for_exact_ci_permission(self) -> None:
+    def test_verify_orchestra_guardrails_rejects_extra_project_allow_entry_without_extension_registry(self) -> None:
         def setup(root: Path) -> None:
             self.setup_verify_orchestra_fixture(root, minified=True)
             settings_path = root / ".claude" / "settings.json"
             settings = json.loads(settings_path.read_text(encoding="utf-8"))
-            allow = settings["permissions"]["allow"]
-            allow.remove("Bash(cargo make ci)")
-            allow.append("Bash(cargo make ci:*)")
+            settings["permissions"]["allow"].append("Bash(cargo make project-custom:*)")
             settings_path.write_text(json.dumps(settings, separators=(",", ":")) + "\n", encoding="utf-8")
 
         result = self.run_python_script("verify_orchestra_guardrails.py", setup)
 
         self.assertEqual(result.returncode, 1)
-        self.assertIn("contains Bash(cargo make ci:*) - direct access would be silently allowed", result.stdout)
+        self.assertIn("contains unexpected allow entry: Bash(cargo make project-custom:*)", result.stdout)
+        self.assertIn("permission-extensions.json", result.stdout)
+        self.assertIn("verify_orchestra_guardrails FAILED", result.stdout)
+
+    def test_verify_orchestra_guardrails_rejects_approval_gated_clean_permission(self) -> None:
+        def setup(root: Path) -> None:
+            self.setup_verify_orchestra_fixture(root, minified=True)
+            settings_path = root / ".claude" / "settings.json"
+            settings = json.loads(settings_path.read_text(encoding="utf-8"))
+            settings["permissions"]["allow"].append("Bash(cargo make clean)")
+            settings_path.write_text(json.dumps(settings, separators=(",", ":")) + "\n", encoding="utf-8")
+
+        result = self.run_python_script("verify_orchestra_guardrails.py", setup)
+
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("contains Bash(cargo make clean) - direct access would be silently allowed", result.stdout)
+        self.assertIn("verify_orchestra_guardrails FAILED", result.stdout)
+
+    def test_verify_orchestra_guardrails_rejects_missing_env_deny_entry(self) -> None:
+        def setup(root: Path) -> None:
+            self.setup_verify_orchestra_fixture(root, minified=True)
+            settings_path = root / ".claude" / "settings.json"
+            settings = json.loads(settings_path.read_text(encoding="utf-8"))
+            settings["permissions"]["deny"].remove("Read(./.env)")
+            settings_path.write_text(json.dumps(settings, separators=(",", ":")) + "\n", encoding="utf-8")
+
+        result = self.run_python_script("verify_orchestra_guardrails.py", setup)
+
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("Missing in .claude/settings.json: env file read deny rule", result.stdout)
+        self.assertIn("verify_orchestra_guardrails FAILED", result.stdout)
+
+    def test_verify_orchestra_guardrails_accepts_extra_deny_entry(self) -> None:
+        def setup(root: Path) -> None:
+            self.setup_verify_orchestra_fixture(root, minified=True)
+            settings_path = root / ".claude" / "settings.json"
+            settings = json.loads(settings_path.read_text(encoding="utf-8"))
+            settings["permissions"]["deny"].append("Grep(./.env)")
+            settings_path.write_text(json.dumps(settings, separators=(",", ":")) + "\n", encoding="utf-8")
+
+        result = self.run_python_script("verify_orchestra_guardrails.py", setup)
+
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn("verify_orchestra_guardrails PASSED", result.stdout)
+
+    def test_verify_orchestra_guardrails_rejects_extra_readonly_git_allow_entry_without_extension_registry(self) -> None:
+        def setup(root: Path) -> None:
+            self.setup_verify_orchestra_fixture(root, minified=True)
+            settings_path = root / ".claude" / "settings.json"
+            settings = json.loads(settings_path.read_text(encoding="utf-8"))
+            settings["permissions"]["allow"].append("Bash(git merge-base:*)")
+            settings_path.write_text(json.dumps(settings, separators=(",", ":")) + "\n", encoding="utf-8")
+
+        result = self.run_python_script("verify_orchestra_guardrails.py", setup)
+
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("contains unexpected allow entry: Bash(git merge-base:*)", result.stdout)
+        self.assertIn("permission-extensions.json", result.stdout)
+        self.assertIn("verify_orchestra_guardrails FAILED", result.stdout)
+
+    def test_verify_orchestra_guardrails_accepts_extra_allow_entry_with_extension_registry(self) -> None:
+        def setup(root: Path) -> None:
+            self.setup_verify_orchestra_fixture(root, minified=True)
+            settings_path = root / ".claude" / "settings.json"
+            settings = json.loads(settings_path.read_text(encoding="utf-8"))
+            settings["permissions"]["allow"].append("Bash(cargo make project-custom:*)")
+            settings["permissions"]["allow"].append("Bash(git merge-base:*)")
+            settings_path.write_text(json.dumps(settings, separators=(",", ":")) + "\n", encoding="utf-8")
+            extension_path = root / ".claude" / "permission-extensions.json"
+            extension_path.write_text(
+                json.dumps(
+                    {
+                        "extra_allow": [
+                            "Bash(cargo make project-custom:*)",
+                            "Bash(git merge-base:*)",
+                        ]
+                    },
+                    separators=(",", ":"),
+                )
+                + "\n",
+                encoding="utf-8",
+            )
+
+        result = self.run_python_script("verify_orchestra_guardrails.py", setup)
+
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn("verify_orchestra_guardrails PASSED", result.stdout)
+
+    def test_verify_orchestra_guardrails_rejects_unsupported_extension_registry_entries(self) -> None:
+        unsupported_entries = [
+            "Read(/etc/**)",
+            "WebSearch(*)",
+            "Bash(curl:*)",
+            "Bash(git checkout:*)",
+        ]
+
+        def setup(root: Path) -> None:
+            self.setup_verify_orchestra_fixture(root, minified=True)
+            settings_path = root / ".claude" / "settings.json"
+            settings = json.loads(settings_path.read_text(encoding="utf-8"))
+            settings["permissions"]["allow"].extend(unsupported_entries)
+            settings_path.write_text(json.dumps(settings, separators=(",", ":")) + "\n", encoding="utf-8")
+            extension_path = root / ".claude" / "permission-extensions.json"
+            extension_path.write_text(
+                json.dumps({"extra_allow": unsupported_entries}, separators=(",", ":")) + "\n",
+                encoding="utf-8",
+            )
+
+        result = self.run_python_script("verify_orchestra_guardrails.py", setup)
+
+        self.assertEqual(result.returncode, 1)
+        self.assertIn(
+            "contains unsupported extra_allow entry: Read(/etc/**)",
+            result.stdout,
+        )
+        self.assertIn(
+            "contains unsupported extra_allow entry: WebSearch(*)",
+            result.stdout,
+        )
+        self.assertIn(
+            "contains unsupported extra_allow entry: Bash(curl:*)",
+            result.stdout,
+        )
+        self.assertIn(
+            "contains unsupported extra_allow entry: Bash(git checkout:*)",
+            result.stdout,
+        )
+        self.assertIn("verify_orchestra_guardrails FAILED", result.stdout)
+
+    def test_verify_orchestra_guardrails_rejects_wildcard_bypass_of_guarded_cargo_make_tasks(self) -> None:
+        bypass_entries = [
+            "Bash(cargo make clean:*)",
+            "Bash(cargo make add-all:*)",
+        ]
+
+        def setup(root: Path) -> None:
+            self.setup_verify_orchestra_fixture(root, minified=True)
+            settings_path = root / ".claude" / "settings.json"
+            settings = json.loads(settings_path.read_text(encoding="utf-8"))
+            settings["permissions"]["allow"].extend(bypass_entries)
+            settings_path.write_text(json.dumps(settings, separators=(",", ":")) + "\n", encoding="utf-8")
+            extension_path = root / ".claude" / "permission-extensions.json"
+            extension_path.write_text(
+                json.dumps({"extra_allow": bypass_entries}, separators=(",", ":")) + "\n",
+                encoding="utf-8",
+            )
+
+        result = self.run_python_script("verify_orchestra_guardrails.py", setup)
+
+        self.assertEqual(result.returncode, 1)
+        self.assertIn(
+            "contains extension for guarded cargo make task: Bash(cargo make clean:*)",
+            result.stdout,
+        )
+        self.assertIn(
+            "contains extension for guarded cargo make task: Bash(cargo make add-all:*)",
+            result.stdout,
+        )
+        self.assertIn("verify_orchestra_guardrails FAILED", result.stdout)
+
+    def test_verify_orchestra_guardrails_rejects_latent_extension_registry_entry(self) -> None:
+        def setup(root: Path) -> None:
+            self.setup_verify_orchestra_fixture(root, minified=True)
+            extension_path = root / ".claude" / "permission-extensions.json"
+            extension_path.write_text(
+                json.dumps(
+                    {"extra_allow": ["Bash(cargo make latent-custom:*)"]},
+                    separators=(",", ":"),
+                )
+                + "\n",
+                encoding="utf-8",
+            )
+
+        result = self.run_python_script("verify_orchestra_guardrails.py", setup)
+
+        self.assertEqual(result.returncode, 1)
+        self.assertIn(
+            "contains latent extra_allow entry not present in .claude/settings.json permissions.allow: "
+            "Bash(cargo make latent-custom:*)",
+            result.stdout,
+        )
+        self.assertIn("verify_orchestra_guardrails FAILED", result.stdout)
+
+    def test_verify_orchestra_guardrails_rejects_direct_script_permission_even_with_extension_registry(self) -> None:
+        def setup(root: Path) -> None:
+            self.setup_verify_orchestra_fixture(root, minified=True)
+            settings_path = root / ".claude" / "settings.json"
+            settings = json.loads(settings_path.read_text(encoding="utf-8"))
+            settings["permissions"]["allow"].append("Bash(/opt/python/bin/python3 scripts/architecture_rules.py:*)")
+            settings_path.write_text(json.dumps(settings, separators=(",", ":")) + "\n", encoding="utf-8")
+            extension_path = root / ".claude" / "permission-extensions.json"
+            extension_path.write_text(
+                json.dumps(
+                    {
+                        "extra_allow": [
+                            "Bash(/opt/python/bin/python3 scripts/architecture_rules.py:*)",
+                        ]
+                    },
+                    separators=(",", ":"),
+                )
+                + "\n",
+                encoding="utf-8",
+            )
+
+        result = self.run_python_script("verify_orchestra_guardrails.py", setup)
+
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("direct repo scripts must be routed through cargo make wrappers", result.stdout)
+        self.assertIn("verify_orchestra_guardrails FAILED", result.stdout)
+
+    def test_verify_orchestra_guardrails_rejects_extra_git_allow_entry(self) -> None:
+        def setup(root: Path) -> None:
+            self.setup_verify_orchestra_fixture(root, minified=True)
+            settings_path = root / ".claude" / "settings.json"
+            settings = json.loads(settings_path.read_text(encoding="utf-8"))
+            settings["permissions"]["allow"].append("Bash(git fetch:*)")
+            settings_path.write_text(json.dumps(settings, separators=(",", ":")) + "\n", encoding="utf-8")
+
+        result = self.run_python_script("verify_orchestra_guardrails.py", setup)
+
+        self.assertEqual(result.returncode, 1)
+        self.assertIn(
+            "contains Bash(git fetch:*) - direct access would be silently allowed",
+            result.stdout,
+        )
         self.assertIn("verify_orchestra_guardrails FAILED", result.stdout)
 
     def test_takt_ci_descriptions_match_current_gate_list(self) -> None:
@@ -1019,6 +1255,11 @@ class VerifyScriptsTest(unittest.TestCase):
         commit_doc = (PROJECT_ROOT / ".claude" / "commands" / "track" / "commit.md").read_text(encoding="utf-8")
         self.assertIn("git diff --cached --stat", commit_doc)
         self.assertIn("track/registry.md", commit_doc)
+        self.assertIn("tmp/track-commit/commit-message.txt", commit_doc)
+        self.assertIn("cargo make track-commit-message", commit_doc)
+        self.assertIn("tmp/track-commit/note.md", commit_doc)
+        self.assertIn("cargo make track-note", commit_doc)
+        self.assertIn("cargo make note-pending", commit_doc)
 
         new_doc = (PROJECT_ROOT / ".claude" / "commands" / "track" / "new.md").read_text(encoding="utf-8")
         self.assertIn("metadata.json.id", new_doc)

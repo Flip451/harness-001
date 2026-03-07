@@ -92,6 +92,11 @@ AI が読む順番:
 - 必要箇所だけ読む
 - 採用結論だけをプロジェクト固有ルールとして残す
 
+補足:
+
+- `.cache/external-guides/` は raw guide の fallback 用キャッシュであり、他のビルド/ツール系キャッシュと違って blanket deny の対象にはしない
+- ただし、索引と要約で足りる限り raw guide を開かない運用を維持する
+
 ## 5. 著作権とライセンス
 
 - 原文取得前に出典とライセンスを `docs/external-guides.json` に記録する

@@ -6,14 +6,32 @@ Verify Claude orchestra hooks, permissions, and agent definitions structurally.
 from __future__ import annotations
 
 import json
+import re
 import sys
 from pathlib import Path
 from typing import Any
 
 
 SETTINGS_PATH = Path(".claude/settings.json")
+PERMISSION_EXTENSIONS_PATH = Path(".claude/permission-extensions.json")
 BLOCK_HOOK_PATH = Path(".claude/hooks/block-direct-git-ops.py")
 AGENTS_DIR = Path(".claude/agents")
+
+EXTRA_CARGO_MAKE_ALLOW_RE = re.compile(
+    r"^Bash\(cargo make (?P<task>[A-Za-z0-9][A-Za-z0-9_-]*)(?::\*)?\)$"
+)
+EXTRA_GIT_ALLOW_RE = re.compile(
+    r"^Bash\(git (?P<subcommand>[a-z][a-z-]*)(?::\*)?\)$"
+)
+ALLOWED_EXTRA_GIT_SUBCOMMANDS = {
+    "cat-file",
+    "describe",
+    "for-each-ref",
+    "merge-base",
+    "name-rev",
+    "rev-list",
+    "show-ref",
+}
 
 EXPECTED_HOOK_PATHS = {
     ".claude/hooks/agent-router.py": "agent-router hook",
@@ -28,33 +46,117 @@ EXPECTED_HOOK_PATHS = {
     ".claude/hooks/post-implementation-review.py": "post-implementation-review hook",
 }
 
-EXPECTED_ALLOW = {
+EXPECTED_OTHER_ALLOW = {
+    "Read(./**)": "repo read permission",
+    "Edit(./**)": "repo edit permission",
+    "Write(./**)": "repo write permission",
+    "Glob(./**)": "repo glob permission",
+    "Grep(./**)": "repo grep permission",
+    "Task(*)": "task permission",
+    "Skill(*)": "skill permission",
+    "TodoWrite(*)": "todo write permission",
     "Bash(codex:*)": "codex permission",
     "Bash(gemini:*)": "gemini permission",
-    "Bash(cargo make architecture-rules-verify-sync)": "architecture rules wrapper permission",
-    "Bash(cargo make conventions-add:*)": "convention docs wrapper permission",
-    "Bash(cargo make guides-add:*)": "external guides wrapper permission",
-    "Bash(cargo make takt-failure-report:*)": "takt failure report wrapper permission",
-    "Bash(cargo make ci)": "cargo make ci permission",
-    "Bash(cargo make build-tools)": "cargo make build-tools permission",
-    "Bash(cargo make verify-arch-docs)": "cargo make verify-arch-docs permission",
-    "Bash(cargo make guides-list)": "cargo make guides-list permission",
-    "Bash(cargo make takt-run)": "cargo make takt-run permission",
-    "Bash(cargo make takt-render-personas)": "cargo make takt-render-personas permission",
-    "Bash(cargo make takt-full-cycle:*)": "cargo make takt-full-cycle permission",
-    "Bash(cargo make note:*)": "cargo make note permission",
+    "Bash(tree:*)": "tree permission",
+    "Bash(which:*)": "which permission",
+    "Bash(true)": "true permission",
+}
+
+EXPECTED_GIT_ALLOW = {
     "Bash(git status:*)": "git status permission",
     "Bash(git diff:*)": "git diff permission",
     "Bash(git log:*)": "git log permission",
-    "Bash(git branch:*)": "git branch permission (create/rename)",
-    "Bash(cargo make add:*)": "cargo make add permission",
-    "Bash(cargo make commit:*)": "cargo make commit permission",
+    "Bash(git show:*)": "git show permission",
+    "Bash(git branch --list:*)": "git branch --list permission",
+    "Bash(git rev-parse:*)": "git rev-parse permission",
+    "Bash(git ls-files:*)": "git ls-files permission",
+    "Bash(git notes show:*)": "git notes show permission",
+    "Bash(git notes list:*)": "git notes list permission",
+}
+
+EXPECTED_CARGO_MAKE_ALLOW = {
+    "Bash(cargo make help)": "cargo make help permission",
+    "Bash(cargo make build-tools)": "cargo make build-tools permission",
+    "Bash(cargo make build-dev)": "cargo make build-dev permission",
+    "Bash(cargo make up)": "cargo make up permission",
+    "Bash(cargo make down)": "cargo make down permission",
+    "Bash(cargo make logs)": "cargo make logs permission",
+    "Bash(cargo make ps)": "cargo make ps permission",
+    "Bash(cargo make shell)": "cargo make shell permission",
+    "Bash(cargo make tools-up)": "cargo make tools-up permission",
+    "Bash(cargo make tools-down)": "cargo make tools-down permission",
+    "Bash(cargo make fmt-exec)": "cargo make fmt-exec permission",
+    "Bash(cargo make clippy-exec)": "cargo make clippy-exec permission",
+    "Bash(cargo make test-exec)": "cargo make test-exec permission",
+    "Bash(cargo make test-one-exec:*)": "cargo make test-one-exec permission",
+    "Bash(cargo make check-exec)": "cargo make check-exec permission",
+    "Bash(cargo make machete-exec)": "cargo make machete-exec permission",
+    "Bash(cargo make deny-exec)": "cargo make deny-exec permission",
+    "Bash(cargo make llvm-cov-exec)": "cargo make llvm-cov-exec permission",
+    "Bash(cargo make fmt)": "cargo make fmt permission",
+    "Bash(cargo make fmt-check)": "cargo make fmt-check permission",
+    "Bash(cargo make clippy)": "cargo make clippy permission",
+    "Bash(cargo make test)": "cargo make test permission",
+    "Bash(cargo make test-doc)": "cargo make test-doc permission",
+    "Bash(cargo make test-nocapture)": "cargo make test-nocapture permission",
+    "Bash(cargo make bacon)": "cargo make bacon permission",
+    "Bash(cargo make bacon-test)": "cargo make bacon-test permission",
+    "Bash(cargo make check)": "cargo make check permission",
+    "Bash(cargo make deny)": "cargo make deny permission",
+    "Bash(cargo make machete)": "cargo make machete permission",
+    "Bash(cargo make clippy-tests)": "cargo make clippy-tests permission",
+    "Bash(cargo make llvm-cov)": "cargo make llvm-cov permission",
+    "Bash(cargo make check-layers)": "cargo make check-layers permission",
+    "Bash(cargo make architecture-rules-verify-sync)": "architecture rules wrapper permission",
+    "Bash(cargo make ci)": "cargo make ci permission",
+    "Bash(cargo make verify-arch-docs)": "cargo make verify-arch-docs permission",
+    "Bash(cargo make verify-plan-progress)": "cargo make verify-plan-progress permission",
+    "Bash(cargo make verify-track-metadata)": "cargo make verify-track-metadata permission",
+    "Bash(cargo make verify-tech-stack)": "cargo make verify-tech-stack permission",
+    "Bash(cargo make verify-orchestra)": "cargo make verify-orchestra permission",
+    "Bash(cargo make verify-latest-track)": "cargo make verify-latest-track permission",
+    "Bash(cargo make scripts-selftest)": "cargo make scripts-selftest permission",
+    "Bash(cargo make hooks-selftest)": "cargo make hooks-selftest permission",
+    "Bash(cargo make guides-selftest)": "cargo make guides-selftest permission",
+    "Bash(cargo make add-all)": "cargo make add-all permission",
+    "Bash(cargo make add-pending-paths)": "cargo make add-pending-paths permission",
+    "Bash(cargo make track-add-paths)": "cargo make track-add-paths permission",
+    "Bash(cargo make commit-pending-message)": "cargo make commit-pending-message permission",
+    "Bash(cargo make note-pending)": "cargo make note-pending permission",
+    "Bash(cargo make track-commit-message)": "cargo make track-commit-message permission",
+    "Bash(cargo make track-note)": "cargo make track-note permission",
+    "Bash(cargo make architecture-rules-workspace-members)": "architecture rules workspace-members permission",
+    "Bash(cargo make architecture-rules-direct-checks)": "architecture rules direct-checks permission",
+    "Bash(cargo make architecture-rules-verify-claude-workspace-map)": "architecture rules claude workspace map permission",
+    "Bash(cargo make conventions-add:*)": "conventions add permission",
+    "Bash(cargo make conventions-update-index)": "conventions update-index permission",
+    "Bash(cargo make conventions-verify-index)": "conventions verify-index permission",
+    "Bash(cargo make guides-add:*)": "guides add permission",
+    "Bash(cargo make guides-list)": "cargo make guides-list permission",
+    "Bash(cargo make guides-fetch:*)": "guides fetch permission",
+    "Bash(cargo make guides-usage)": "cargo make guides-usage permission",
+    "Bash(cargo make guides-setup)": "cargo make guides-setup permission",
+    "Bash(cargo make takt-failure-report:*)": "takt failure report permission",
+    "Bash(cargo make takt-add:*)": "cargo make takt-add permission",
+    "Bash(cargo make takt-run)": "cargo make takt-run permission",
+    "Bash(cargo make takt-render-personas)": "cargo make takt-render-personas permission",
+    "Bash(cargo make takt-full-cycle:*)": "cargo make takt-full-cycle permission",
+    "Bash(cargo make takt-spec-to-impl:*)": "cargo make takt-spec-to-impl permission",
+    "Bash(cargo make takt-impl-review:*)": "cargo make takt-impl-review permission",
+    "Bash(cargo make takt-tdd-cycle:*)": "cargo make takt-tdd-cycle permission",
+}
+
+EXPECTED_ALLOW = {
+    **EXPECTED_OTHER_ALLOW,
+    **EXPECTED_GIT_ALLOW,
+    **EXPECTED_CARGO_MAKE_ALLOW,
 }
 
 FORBIDDEN_ALLOW = {
     "Bash(git:*)",
     "Bash(git add:*)",
     "Bash(git commit:*)",
+    "Bash(git fetch:*)",
     "Bash(git remote:*)",
     "Bash(git tag:*)",
     "Bash(cat:*)",
@@ -92,16 +194,72 @@ FORBIDDEN_ALLOW = {
     "Bash(python3 scripts/convention_docs.py:*)",
     "Bash(python3 scripts/external_guides.py:*)",
     "Bash(python3 scripts/takt_failure_report.py:*)",
+    "Bash(cargo make add:*)",
+    "Bash(cargo make commit:*)",
+    "Bash(cargo make note:*)",
+    "Bash(cargo make clean)",
     "Bash(cargo make architecture-rules-verify-sync:*)",
-    "Bash(cargo make build-tools:*)",
-    "Bash(cargo make ci:*)",
-    "Bash(cargo make guides-list:*)",
-    "Bash(cargo make takt-render-personas:*)",
-    "Bash(cargo make takt-run:*)",
-    "Bash(cargo make verify-arch-docs:*)",
+}
+
+
+def cargo_make_task_name(entry: str) -> str | None:
+    match = EXTRA_CARGO_MAKE_ALLOW_RE.fullmatch(entry)
+    if not match:
+        return None
+    return match.group("task")
+
+
+def git_subcommand_name(entry: str) -> str | None:
+    match = EXTRA_GIT_ALLOW_RE.fullmatch(entry)
+    if not match:
+        return None
+    return match.group("subcommand")
+
+# Baseline allow entries and forbidden entries both reserve task names so
+# extra_allow cannot re-approve them via a wider wildcard form.
+KNOWN_CARGO_MAKE_TASKS = {
+    task_name
+    for entry in set(EXPECTED_CARGO_MAKE_ALLOW) | FORBIDDEN_ALLOW
+    for task_name in [cargo_make_task_name(entry)]
+    if task_name is not None
+}
+
+# Apply the same reservation rule to git subcommands so extensions cannot widen
+# already-reviewed baseline/forbidden git permissions.
+KNOWN_GIT_SUBCOMMANDS = {
+    subcommand
+    for entry in set(EXPECTED_GIT_ALLOW) | FORBIDDEN_ALLOW
+    for subcommand in [git_subcommand_name(entry)]
+    if subcommand is not None
 }
 
 EXPECTED_DENY = {
+    "Read(./.env)": "env file read deny rule",
+    "Read(./.env.*)": "env wildcard read deny rule",
+    "Read(./.cache/cargo/**)": "cargo cache read deny rule",
+    "Grep(./.cache/cargo/**)": "cargo cache grep deny rule",
+    "Read(./.cache/home/**)": "home cache read deny rule",
+    "Grep(./.cache/home/**)": "home cache grep deny rule",
+    "Read(./.cache/pytest/**)": "pytest cache read deny rule",
+    "Grep(./.cache/pytest/**)": "pytest cache grep deny rule",
+    "Read(./.cache/sccache/**)": "sccache read deny rule",
+    "Grep(./.cache/sccache/**)": "sccache grep deny rule",
+    "Read(./.cache/takt-uv/**)": "takt uv cache read deny rule",
+    "Grep(./.cache/takt-uv/**)": "takt uv cache grep deny rule",
+    "Read(./.cache/uv/**)": "uv cache read deny rule",
+    "Grep(./.cache/uv/**)": "uv cache grep deny rule",
+    "Read(./**/*.db)": "db file read deny rule",
+    "Grep(./**/*.db)": "db file grep deny rule",
+    "Read(./**/*.sqlite)": "sqlite file read deny rule",
+    "Grep(./**/*.sqlite)": "sqlite file grep deny rule",
+    "Read(./**/*.pem)": "pem read deny rule",
+    "Read(./**/*.key)": "key read deny rule",
+    "Read(./**/credentials*)": "credentials read deny rule",
+    "Read(./**/*secret*)": "secret-pattern read deny rule",
+    "Read(~/.ssh/**)": "ssh read deny rule",
+    "Read(~/.aws/**)": "aws read deny rule",
+    "Bash(rm -rf /)": "rm root deny rule",
+    "Bash(rm -rf ~)": "rm home deny rule",
     "Bash(cargo make --allow-private:*)": "host allow-private deny rule",
 }
 
@@ -124,6 +282,93 @@ def load_settings(path: Path) -> dict[str, Any]:
     if not isinstance(data, dict):
         raise ValueError(f"{path} must decode to a JSON object")
     return data
+
+
+def load_permission_extensions(path: Path) -> set[str]:
+    if not path.exists():
+        return set()
+
+    try:
+        with path.open(encoding="utf-8") as handle:
+            data = json.load(handle)
+    except json.JSONDecodeError as err:
+        raise ValueError(f"Invalid JSON in {path}: line {err.lineno}") from err
+
+    if not isinstance(data, dict):
+        raise ValueError(f"{path} must decode to a JSON object")
+
+    entries = data.get("extra_allow", [])
+    if not isinstance(entries, list) or any(not isinstance(item, str) for item in entries):
+        raise ValueError(f"{path} field 'extra_allow' must be an array of strings")
+    return set(entries)
+
+
+def validate_permission_extensions(extra_allow: set[str], allow: set[str]) -> bool:
+    failed = False
+    for entry in sorted(extra_allow):
+        if entry not in allow:
+            emit_error(
+                f"{PERMISSION_EXTENSIONS_PATH} contains latent extra_allow entry not present in "
+                f"{SETTINGS_PATH} permissions.allow: {entry}"
+            )
+            failed = True
+            continue
+
+        if entry in EXPECTED_ALLOW:
+            emit_error(
+                f"{PERMISSION_EXTENSIONS_PATH} contains baseline allow entry: {entry} - "
+                "extra_allow is only for project-specific additions"
+            )
+            failed = True
+            continue
+
+        if entry in FORBIDDEN_ALLOW:
+            emit_error(
+                f"{PERMISSION_EXTENSIONS_PATH} contains forbidden extra_allow entry: {entry} - "
+                "direct access would be silently allowed"
+            )
+            failed = True
+            continue
+
+        if entry.startswith("Bash(") and "scripts/" in entry:
+            emit_error(
+                f"{PERMISSION_EXTENSIONS_PATH} contains {entry} - "
+                "direct repo scripts must be routed through cargo make wrappers"
+            )
+            failed = True
+            continue
+
+        task_name = cargo_make_task_name(entry)
+        if task_name is not None:
+            if task_name in KNOWN_CARGO_MAKE_TASKS:
+                emit_error(
+                    f"{PERMISSION_EXTENSIONS_PATH} contains extension for guarded cargo make task: {entry} - "
+                    "baseline or approval-gated cargo make task names cannot be widened via extra_allow"
+                )
+                failed = True
+                continue
+            emit_ok(f"{PERMISSION_EXTENSIONS_PATH}: allowed project cargo make extension: {entry}")
+            continue
+
+        subcommand = git_subcommand_name(entry)
+        if subcommand is not None and subcommand in ALLOWED_EXTRA_GIT_SUBCOMMANDS:
+            if subcommand in KNOWN_GIT_SUBCOMMANDS:
+                emit_error(
+                    f"{PERMISSION_EXTENSIONS_PATH} contains extension for guarded git subcommand: {entry} - "
+                    "baseline git permissions cannot be widened via extra_allow"
+                )
+                failed = True
+                continue
+            emit_ok(f"{PERMISSION_EXTENSIONS_PATH}: allowed read-only git extension: {entry}")
+            continue
+
+        emit_error(
+            f"{PERMISSION_EXTENSIONS_PATH} contains unsupported extra_allow entry: {entry} - "
+            "only project-specific Bash(cargo make <task>) / Bash(cargo make <task>:*) and "
+            "whitelisted read-only Bash(git <subcommand>) / Bash(git <subcommand>:*) are allowed"
+        )
+        failed = True
+    return failed
 
 
 def hook_commands(settings: dict[str, Any]) -> list[str]:
@@ -188,7 +433,7 @@ def verify_hook_paths(commands: list[str]) -> bool:
     return failed
 
 
-def verify_allowlist(allow: set[str]) -> bool:
+def verify_allowlist(allow: set[str], extra_allow: set[str]) -> bool:
     failed = False
     for entry, label in EXPECTED_ALLOW.items():
         if entry in allow:
@@ -207,8 +452,17 @@ def verify_allowlist(allow: set[str]) -> bool:
     for entry in sorted(allow):
         if entry in FORBIDDEN_ALLOW:
             continue
+
         if entry.startswith("Bash(") and "scripts/" in entry:
             emit_error(f"{SETTINGS_PATH} contains {entry} - direct repo scripts must be routed through cargo make wrappers")
+            failed = True
+            continue
+
+        if entry not in EXPECTED_ALLOW and entry not in extra_allow:
+            emit_error(
+                f"{SETTINGS_PATH} contains unexpected allow entry: {entry} - "
+                f"add it to {PERMISSION_EXTENSIONS_PATH} if this project intentionally extends the baseline"
+            )
             failed = True
     return failed
 
@@ -268,6 +522,7 @@ def main() -> int:
     print("--- Verify orchestra guardrails ---")
     try:
         settings = load_settings(SETTINGS_PATH)
+        extra_allow = load_permission_extensions(PERMISSION_EXTENSIONS_PATH)
         commands = hook_commands(settings)
         allow = permission_set(settings, "allow")
         deny = permission_set(settings, "deny")
@@ -278,7 +533,8 @@ def main() -> int:
 
     failed = False
     failed = verify_hook_paths(commands) or failed
-    failed = verify_allowlist(allow) or failed
+    failed = validate_permission_extensions(extra_allow, allow) or failed
+    failed = verify_allowlist(allow, extra_allow) or failed
     failed = verify_denylist(deny) or failed
     failed = verify_env(settings) or failed
     failed = verify_block_hook() or failed

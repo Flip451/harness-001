@@ -391,9 +391,12 @@ cargo make guides-add -- ...            # ガイド定義を正規化して追�
 
 ## 8. 運用ルール（重要）
 
-1. `git add` / `git commit` を直接使わない（`cargo make add <files>` と `/track:commit` を使う。terminal 直実行時のみ低レベル代替として `cargo make commit` を使う）。
+1. `git add` / `git commit` を直接使わない（agent/automation で選択的 staging が必要なら `tmp/track-commit/add-paths.txt` を作って `cargo make track-add-paths` を使う。commit は `/track:commit`、または exact wrapper の `cargo make track-commit-message` / `cargo make track-note` を使う。`cargo make add <files>` / `cargo make commit` / `cargo make note` は terminal 直実行時の低レベル代替としてのみ使う）。
 2. `*-local` タスクをホストから直接実行しない（`/track:ci` または `cargo make ci` など通常コマンドを使う）。
 3. 新しい作業は必ずトラックとして開始する。
    `spec.md` と `plan.md` を持たない作業をそのまま実装しない。
 4. 実装前に `track/tech-stack.md` の `TODO:` を解消する。
    技術選定が未確定のまま進めない。
+5. `.claude/settings.json` の baseline permission 以外を追加する場合は、`.claude/permission-extensions.json` に同じ entry を明記して guardrail の SoT に加える。
+   追加できるのは project-specific な `Bash(cargo make ...)` と、whitelist 済み read-only `Bash(git ...)` だけとする。
+   `extra_allow` は current の `permissions.allow` に存在する active entry だけを並べ、baseline / approval-gated task の wildcard 化には使わない。

@@ -44,6 +44,12 @@
   - `verify-latest-track-local` — 最新トラックの spec.md / plan.md / verification.md 完成度確認
 - `/track:commit <message>` = 推奨経路。必要なら pending-note の適用まで行う
 - `cargo make commit` = `cargo make ci` + `git commit` の低レベル代替（追加の独立ゲートなし、note 自動適用なし）
+- exact automation wrapper:
+  - `cargo make add-all` = worktree 全体を stage（`.takt/pending-*` の transient file は除外）
+  - `cargo make commit-pending-message` = `.takt/pending-commit-message.txt` を commit message に使い、成功後に削除
+  - `cargo make note-pending` = `.takt/pending-note.md` を git note に適用し、成功後に削除
+  - `cargo make track-commit-message` = `tmp/track-commit/commit-message.txt` を commit message に使い、成功後に削除
+  - `cargo make track-note` = `tmp/track-commit/note.md` を git note に適用し、成功後に削除
 - `cargo make machete` = 依存整理時の補助監査。標準 `ci` には含めない
 
 ## 4. Interactive Implementation Contract
@@ -76,10 +82,13 @@ takt の全ピース（`full-cycle`, `spec-to-impl`, `impl-review`, `tdd-cycle`�
 ```bash
 cargo make note "$(cat .takt/pending-note.md)"   # from takt output (preferred)
 cargo make note "note text here"                 # inline text
+cargo make note-pending                          # apply .takt/pending-note.md and delete it
 ```
 
 `cargo make note` は `git notes add -f -m "$CARGO_MAKE_TASK_ARGS" HEAD` を使って text をそのまま渡す。
 そのため、inline text でも `$(cat .takt/pending-note.md)` 経由でも同じ経路で適用される。
+自動化フローでは `.takt/pending-commit-message.txt` を作成して `cargo make commit-pending-message` を使ってよい。
+`/track:commit` の非-takt 経路では `tmp/track-commit/commit-message.txt` / `tmp/track-commit/note.md` を scratch file として使う。
 
 note は `track/workflow.md` の「Git Notes」セクションに定義したフォーマットに従う。
 
@@ -104,6 +113,8 @@ cargo make verify-latest-track
 # Git notes
 cargo make note "$(cat .takt/pending-note.md)"  # from takt output (preferred)
 cargo make note "note text here"                # inline text
+cargo make note-pending                         # apply .takt/pending-note.md and delete it
+cargo make track-note                           # apply tmp/track-commit/note.md and delete it
 git notes show HEAD
 git notes list
 ```

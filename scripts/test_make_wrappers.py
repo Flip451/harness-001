@@ -123,6 +123,23 @@ VERIFY_ORCHESTRA_STUB = textwrap.dedent(
     """
 )
 
+GIT_OPS_STUB = textwrap.dedent(
+    """\
+    import json
+    import sys
+
+    print(
+        json.dumps(
+            {
+                "script": "git_ops.py",
+                "argv": sys.argv[1:],
+                "python": sys.executable,
+            }
+        )
+    )
+    """
+)
+
 
 PASSING_TEST = textwrap.dedent(
     """\
@@ -153,12 +170,14 @@ class MakeWrappersTest(unittest.TestCase):
         self.write_text(root / "scripts" / "takt_failure_report.py", TAKT_FAILURE_STUB)
         self.write_text(root / "scripts" / "takt_profile.py", TAKT_STUB)
         self.write_text(root / "scripts" / "verify_orchestra_guardrails.py", VERIFY_ORCHESTRA_STUB)
+        self.write_text(root / "scripts" / "git_ops.py", GIT_OPS_STUB)
 
         for test_name in (
             "test_architecture_rules.py",
             "test_verify_scripts.py",
             "test_convention_docs.py",
             "test_external_guides.py",
+            "test_git_ops.py",
             "test_make_wrappers.py",
             "test_takt_failure_report.py",
             "test_takt_profile.py",
@@ -470,6 +489,71 @@ class MakeWrappersTest(unittest.TestCase):
             self.assertEqual(payload["python"], str(sys.executable))
             self.assertEqual(payload["takt_session"], "1")
             self.assertEqual(payload["wrapper_marker"], "repo-venv")
+
+    def test_git_ops_wrapper_tasks_are_exact_and_file_backed(self) -> None:
+        makefile = (PROJECT_ROOT / "Makefile.toml").read_text(encoding="utf-8")
+
+        task_header = "[tasks.add-all]"
+        task_start = makefile.index(task_header)
+        next_task = makefile.find("\n[tasks.", task_start + len(task_header))
+        task_body = makefile[task_start:] if next_task == -1 else makefile[task_start:next_task]
+        self.assertIn('script = [\'"${PYTHON_BIN:-python3}" scripts/git_ops.py add-all\']', task_body)
+
+        task_header = "[tasks.add-pending-paths]"
+        task_start = makefile.index(task_header)
+        next_task = makefile.find("\n[tasks.", task_start + len(task_header))
+        task_body = makefile[task_start:] if next_task == -1 else makefile[task_start:next_task]
+        self.assertIn(
+            'script = [\'"${PYTHON_BIN:-python3}" scripts/git_ops.py add-from-file .takt/pending-add-paths.txt --cleanup\']',
+            task_body,
+        )
+
+        task_header = "[tasks.track-add-paths]"
+        task_start = makefile.index(task_header)
+        next_task = makefile.find("\n[tasks.", task_start + len(task_header))
+        task_body = makefile[task_start:] if next_task == -1 else makefile[task_start:next_task]
+        self.assertIn(
+            'script = [\'"${PYTHON_BIN:-python3}" scripts/git_ops.py add-from-file tmp/track-commit/add-paths.txt --cleanup\']',
+            task_body,
+        )
+
+        task_header = "[tasks.commit-pending-message]"
+        task_start = makefile.index(task_header)
+        next_task = makefile.find("\n[tasks.", task_start + len(task_header))
+        task_body = makefile[task_start:] if next_task == -1 else makefile[task_start:next_task]
+        self.assertIn('dependencies = ["ci"]', task_body)
+        self.assertIn(
+            'script = [\'"${PYTHON_BIN:-python3}" scripts/git_ops.py commit-from-file .takt/pending-commit-message.txt --cleanup\']',
+            task_body,
+        )
+
+        task_header = "[tasks.note-pending]"
+        task_start = makefile.index(task_header)
+        next_task = makefile.find("\n[tasks.", task_start + len(task_header))
+        task_body = makefile[task_start:] if next_task == -1 else makefile[task_start:next_task]
+        self.assertIn(
+            'script = [\'"${PYTHON_BIN:-python3}" scripts/git_ops.py note-from-file .takt/pending-note.md --cleanup\']',
+            task_body,
+        )
+
+        task_header = "[tasks.track-commit-message]"
+        task_start = makefile.index(task_header)
+        next_task = makefile.find("\n[tasks.", task_start + len(task_header))
+        task_body = makefile[task_start:] if next_task == -1 else makefile[task_start:next_task]
+        self.assertIn('dependencies = ["ci"]', task_body)
+        self.assertIn(
+            'script = [\'"${PYTHON_BIN:-python3}" scripts/git_ops.py commit-from-file tmp/track-commit/commit-message.txt --cleanup\']',
+            task_body,
+        )
+
+        task_header = "[tasks.track-note]"
+        task_start = makefile.index(task_header)
+        next_task = makefile.find("\n[tasks.", task_start + len(task_header))
+        task_body = makefile[task_start:] if next_task == -1 else makefile[task_start:next_task]
+        self.assertIn(
+            'script = [\'"${PYTHON_BIN:-python3}" scripts/git_ops.py note-from-file tmp/track-commit/note.md --cleanup\']',
+            task_body,
+        )
 
     def test_docker_wrappers_smoke(self) -> None:
         with tempfile.TemporaryDirectory() as tmp_dir:

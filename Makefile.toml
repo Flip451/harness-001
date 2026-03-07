@@ -107,6 +107,7 @@ args = [
   "scripts/test_verify_scripts.py",
   "scripts/test_convention_docs.py",
   "scripts/test_external_guides.py",
+  "scripts/test_git_ops.py",
   "scripts/test_make_wrappers.py",
   "scripts/test_takt_failure_report.py",
   "scripts/test_takt_profile.py",
@@ -522,16 +523,53 @@ description = "[wrapper] Stage files for commit (use instead of git add)"
 command = "git"
 args = ["add", "${@}"]
 
+[tasks.add-all]
+description = "[wrapper] Stage all worktree changes except transient .takt pending files"
+script_runner = "@shell"
+script = ['"${PYTHON_BIN:-python3}" scripts/git_ops.py add-all']
+
+[tasks.add-pending-paths]
+description = "[wrapper] Stage paths listed in .takt/pending-add-paths.txt and delete the pending file"
+script_runner = "@shell"
+script = ['"${PYTHON_BIN:-python3}" scripts/git_ops.py add-from-file .takt/pending-add-paths.txt --cleanup']
+
+[tasks.track-add-paths]
+description = "[wrapper] Stage paths listed in tmp/track-commit/add-paths.txt and delete the scratch file"
+script_runner = "@shell"
+script = ['"${PYTHON_BIN:-python3}" scripts/git_ops.py add-from-file tmp/track-commit/add-paths.txt --cleanup']
+
 [tasks.commit]
 description = "[gate] Run CI then commit"
 dependencies = ["ci"]
 script_runner = "@shell"
 script = ['git commit -m "$CARGO_MAKE_TASK_ARGS"']
 
+[tasks.commit-pending-message]
+description = "[wrapper] Run CI then commit using .takt/pending-commit-message.txt"
+dependencies = ["ci"]
+script_runner = "@shell"
+script = ['"${PYTHON_BIN:-python3}" scripts/git_ops.py commit-from-file .takt/pending-commit-message.txt --cleanup']
+
+[tasks.track-commit-message]
+description = "[wrapper] Run CI then commit using tmp/track-commit/commit-message.txt"
+dependencies = ["ci"]
+script_runner = "@shell"
+script = ['"${PYTHON_BIN:-python3}" scripts/git_ops.py commit-from-file tmp/track-commit/commit-message.txt --cleanup']
+
 [tasks.note]
 description = "[git] Attach a git note to HEAD (usage: cargo make note '<note text>')"
 script_runner = "@shell"
 script = ['git notes add -f -m "$CARGO_MAKE_TASK_ARGS" HEAD']
+
+[tasks.note-pending]
+description = "[wrapper] Attach a git note from .takt/pending-note.md and delete the pending file"
+script_runner = "@shell"
+script = ['"${PYTHON_BIN:-python3}" scripts/git_ops.py note-from-file .takt/pending-note.md --cleanup']
+
+[tasks.track-note]
+description = "[wrapper] Attach a git note from tmp/track-commit/note.md and delete the scratch file"
+script_runner = "@shell"
+script = ['"${PYTHON_BIN:-python3}" scripts/git_ops.py note-from-file tmp/track-commit/note.md --cleanup']
 
 [tasks.clean]
 description = "[wrapper] Remove compose resources"

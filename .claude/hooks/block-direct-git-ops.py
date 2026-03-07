@@ -14,11 +14,13 @@ from _shared import load_stdin_json, print_hook_error, tool_input
 GIT_POLICY_PREFIX = "[Git Policy]"
 GIT_COMMIT_MESSAGE = (
     f"{GIT_POLICY_PREFIX} Direct `git commit` is blocked.\n"
-    "Run `cargo make commit` so CI/guardrails run first."
+    "Use `/track:commit`, or write the message to `tmp/track-commit/commit-message.txt` "
+    "and run `cargo make track-commit-message`."
 )
 GIT_ADD_MESSAGE = (
     f"{GIT_POLICY_PREFIX} Direct `git add` is blocked.\n"
-    "Run `cargo make add <files>` instead."
+    "For selective staging, write repo-relative paths to `tmp/track-commit/add-paths.txt` "
+    "and run `cargo make track-add-paths`. Use `cargo make add-all` only when staging the whole worktree is intended."
 )
 GIT_BRANCH_DELETE_MESSAGE = (
     f"{GIT_POLICY_PREFIX} Direct `git branch -d/-D/--delete` is blocked.\n"
