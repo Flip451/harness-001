@@ -27,7 +27,17 @@ Before committing:
 1. Run `git diff --cached --stat` and verify the staged scope matches the intended commit.
 2. If the staged diff is empty or includes unrelated changes, stop and fix staging before continuing.
 3. If the latest active track exists, read `track/registry.md` and confirm it reflects the current track status, next command, and completion state.
-4. If `track/registry.md` is stale for the current track, update and stage it before running the commit command.
+4. If `track/registry.md` is stale for the current track, update and stage it as part of this same commit (pre-commit step, not post-commit):
+   - If this is a **completion commit** — all tasks in `plan.md` are marked done (`[x]`, `[X]`, or `[x] <hash>` variants) — take these actions:
+     1. Remove the track row from the `Active Tracks` table.
+     2. Add a new row to `Completed Tracks` with columns `Track | Result | Updated` (e.g., `Done | YYYY-MM-DD`).
+     3. In the `Current Focus` section, set `Latest active track` to the next remaining active track, or `None yet` if none remain. Set `Next recommended command` and `Last updated` accordingly.
+   - Otherwise (mid-track commit): update the `Status`, `Next`, and `Updated` columns in-place under `Active Tracks`, and update `Last updated` in `Current Focus`.
+   - After editing `track/registry.md`, write its path to `tmp/track-commit/add-paths.txt`, then run:
+
+     ```bash
+     cargo make track-add-paths
+     ```
 
 ## Step 2: Guarded commit
 
