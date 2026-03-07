@@ -33,7 +33,10 @@ GIT_COMMAND_LAUNCHERS = {"-exec", "-execdir", "xargs"}
 SHELL_CONTROL_OPERATORS = {"&&", "||", ";", "&", "|", "(", ")", "\n"}
 PYTHON_GIT_COMMAND_PATTERNS = (
     re.compile(r"\bgit\s+(add|commit)\b", re.IGNORECASE),
+    # Bare name: subprocess.run(["git", "commit", ...])
     re.compile(r"['\"]git['\"]\s*,\s*['\"](add|commit)['\"]", re.IGNORECASE),
+    # Absolute/relative path: subprocess.run(["/usr/bin/git", "commit", ...])
+    re.compile(r"['\"][^'\"]*[/\\]git['\"]\s*,\s*['\"](add|commit)['\"]", re.IGNORECASE),
 )
 
 

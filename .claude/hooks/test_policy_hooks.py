@@ -49,6 +49,28 @@ class PolicyHooksTest(unittest.TestCase):
         self.assertTrue(should_block)
         self.assertEqual(message, block_direct_git_ops.GIT_ADD_MESSAGE)
 
+    def test_block_direct_git_ops_rejects_absolute_path_python_subprocess_git_commit(self) -> None:
+        # Absolute path binary in list: subprocess.run(["/usr/bin/git", "commit", ...])
+        should_block, message = block_direct_git_ops.check_command(
+            'python3 -c "import subprocess; subprocess.run([\'/usr/bin/git\', \'commit\', \'-m\', \'msg\'])"'
+        )
+        self.assertTrue(should_block)
+        self.assertEqual(message, block_direct_git_ops.GIT_COMMIT_MESSAGE)
+
+    def test_block_direct_git_ops_rejects_absolute_path_python_subprocess_git_add(self) -> None:
+        should_block, message = block_direct_git_ops.check_command(
+            'python3 -c "import subprocess; subprocess.run([\'/usr/bin/git\', \'add\', \'src/lib.rs\'])"'
+        )
+        self.assertTrue(should_block)
+        self.assertEqual(message, block_direct_git_ops.GIT_ADD_MESSAGE)
+
+    def test_block_direct_git_ops_does_not_block_absolute_path_python_subprocess_git_status(self) -> None:
+        # git status via absolute path must not be blocked.
+        should_block, _ = block_direct_git_ops.check_command(
+            'python3 -c "import subprocess; subprocess.run([\'/usr/bin/git\', \'status\'])"'
+        )
+        self.assertFalse(should_block)
+
     def test_block_direct_git_ops_does_not_block_echoed_git_text(self) -> None:
         should_block, message = block_direct_git_ops.check_command('bash -lc "echo git add src/lib.rs"')
         self.assertFalse(should_block)
