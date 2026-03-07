@@ -1,5 +1,6 @@
 import json
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -8,6 +9,91 @@ from pathlib import Path
 
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
+RUSTFMT_CATALOG_SOURCE_RUST_VERSION = "1.93.1"
+RUSTFMT_CATALOG_SOURCE_RUSTFMT_VERSION = "1.8.0"
+
+RUSTFMT_PRINT_CONFIG_DEFAULT_SNAPSHOT = """\
+max_width = 100
+hard_tabs = false
+tab_spaces = 4
+newline_style = "Auto"
+indent_style = "Block"
+use_small_heuristics = "Default"
+fn_call_width = 60
+attr_fn_like_width = 70
+struct_lit_width = 18
+struct_variant_width = 35
+array_width = 60
+chain_width = 60
+single_line_if_else_max_width = 50
+single_line_let_else_max_width = 50
+wrap_comments = false
+format_code_in_doc_comments = false
+doc_comment_code_block_width = 100
+comment_width = 80
+normalize_comments = false
+normalize_doc_attributes = false
+format_strings = false
+format_macro_matchers = false
+format_macro_bodies = true
+skip_macro_invocations = []
+hex_literal_case = "Preserve"
+empty_item_single_line = true
+struct_lit_single_line = true
+fn_single_line = false
+where_single_line = false
+imports_indent = "Block"
+imports_layout = "Mixed"
+imports_granularity = "Preserve"
+group_imports = "Preserve"
+reorder_imports = true
+reorder_modules = true
+reorder_impl_items = false
+type_punctuation_density = "Wide"
+space_before_colon = false
+space_after_colon = true
+spaces_around_ranges = false
+binop_separator = "Front"
+remove_nested_parens = true
+combine_control_expr = true
+short_array_element_width_threshold = 10
+overflow_delimited_expr = false
+struct_field_align_threshold = 0
+enum_discrim_align_threshold = 0
+match_arm_blocks = true
+match_arm_leading_pipes = "Never"
+force_multiline_blocks = false
+fn_params_layout = "Tall"
+brace_style = "SameLineWhere"
+control_brace_style = "AlwaysSameLine"
+trailing_semicolon = true
+trailing_comma = "Vertical"
+match_block_trailing_comma = false
+blank_lines_upper_bound = 1
+blank_lines_lower_bound = 0
+edition = "2015"
+style_edition = "2015"
+version = "One"
+inline_attribute_width = 0
+format_generated_files = true
+generated_marker_line_search_limit = 5
+merge_derives = true
+use_try_shorthand = false
+use_field_init_shorthand = false
+force_explicit_abi = true
+condense_wildcard_suffixes = false
+color = "Auto"
+required_version = "1.8.0"
+unstable_features = false
+disable_all_formatting = false
+skip_children = false
+show_parse_errors = true
+error_on_line_overflow = false
+error_on_unformatted = false
+ignore = []
+emit_mode = "Files"
+make_backup = false
+"""
 
 
 class VerifyScriptsTest(unittest.TestCase):
@@ -1315,6 +1401,76 @@ class VerifyScriptsTest(unittest.TestCase):
         )
         self.assertIn("cargo make tools-up", orchestrator_doc)
         self.assertIn("Cargo.lock", orchestrator_doc)
+
+    def test_rustfmt_config_exposes_overrides_and_default_catalog(self) -> None:
+        rustfmt = (PROJECT_ROOT / "rustfmt.toml").read_text(encoding="utf-8")
+        self.assertIn("Generated from `rustfmt --print-config default`", rustfmt)
+        self.assertIn(f"`rustfmt {RUSTFMT_CATALOG_SOURCE_RUSTFMT_VERSION}`", rustfmt)
+        self.assertIn(f"Rust `{RUSTFMT_CATALOG_SOURCE_RUST_VERSION}`", rustfmt)
+        self.assertIn('# group_imports = "StdExternalCrate"', rustfmt)
+        self.assertIn('# imports_granularity = "Crate"', rustfmt)
+
+        active_overrides: list[str] = []
+        catalog_lines: list[str] = []
+        in_catalog = False
+        for line in rustfmt.splitlines():
+            if line == "# Default options (commented reference)":
+                in_catalog = True
+                continue
+            if in_catalog:
+                self.assertTrue(line.startswith("# "), f"catalog line must stay commented: {line!r}")
+                catalog_lines.append(line[2:])
+                continue
+            if line.startswith("#") or not line.strip():
+                continue
+            active_overrides.append(line)
+
+        self.assertEqual(
+            active_overrides,
+            [
+                'edition = "2024"',
+                'style_edition = "2024"',
+                'max_width = 100',
+                'use_small_heuristics = "Max"',
+            ],
+        )
+
+        # Keep this test independent from whatever rustfmt happens to be on the host PATH.
+        self.assertEqual(catalog_lines, RUSTFMT_PRINT_CONFIG_DEFAULT_SNAPSHOT.splitlines())
+
+        dockerfile = (PROJECT_ROOT / "Dockerfile").read_text(encoding="utf-8")
+        docker_match = re.search(r"^ARG RUST_VERSION=(.+)$", dockerfile, re.MULTILINE)
+        self.assertIsNotNone(docker_match)
+        self.assertEqual(docker_match.group(1), RUSTFMT_CATALOG_SOURCE_RUST_VERSION)
+
+        cargo_toml = (PROJECT_ROOT / "Cargo.toml").read_text(encoding="utf-8")
+        cargo_match = re.search(r'^rust-version = "([^"]+)"$', cargo_toml, re.MULTILINE)
+        self.assertIsNotNone(cargo_match)
+        self.assertEqual(
+            cargo_match.group(1),
+            ".".join(RUSTFMT_CATALOG_SOURCE_RUST_VERSION.split(".")[:2]),
+        )
+
+        def extract_first_toml_block(path: Path) -> list[str]:
+            content = path.read_text(encoding="utf-8")
+            marker = "```toml\n"
+            start = content.index(marker) + len(marker)
+            end = content.index("\n```", start)
+            return content[start:end].splitlines()
+
+        styleguide_lines = extract_first_toml_block(PROJECT_ROOT / "track" / "code_styleguides" / "rust.md")
+        self.assertEqual(styleguide_lines, active_overrides)
+
+        dev_env_lines = extract_first_toml_block(PROJECT_ROOT / ".claude" / "rules" / "07-dev-environment.md")
+        self.assertEqual(dev_env_lines, active_overrides)
+
+        styleguide = (PROJECT_ROOT / "track" / "code_styleguides" / "rust.md").read_text(encoding="utf-8")
+        self.assertIn("full catalog", styleguide)
+        self.assertIn("warning", styleguide)
+
+        dev_env = (PROJECT_ROOT / ".claude" / "rules" / "07-dev-environment.md").read_text(encoding="utf-8")
+        self.assertIn("full catalog", dev_env)
+        self.assertIn("warning", dev_env)
 
     def test_plan_language_and_diagram_policy_are_aligned(self) -> None:
         plan_doc = (PROJECT_ROOT / ".claude" / "commands" / "track" / "plan.md").read_text(encoding="utf-8")

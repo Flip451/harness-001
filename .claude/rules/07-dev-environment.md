@@ -85,9 +85,14 @@ cargo make clippy-tests      # テスト対象のみ個別確認したい時
 
 ```toml
 edition = "2024"
+style_edition = "2024"
 max_width = 100
 use_small_heuristics = "Max"
 ```
+
+`rustfmt.toml` には `rustfmt --print-config default` ベースの full catalog を保持する。
+`group_imports` / `imports_granularity` は stable rustfmt では warning になるため、
+必要な候補値をコメントで残して AI が参照できるようにする。
 
 ## Testing
 

@@ -6,6 +6,7 @@
 
 ```toml
 edition = "2024"
+style_edition = "2024"
 max_width = 100
 use_small_heuristics = "Max"
 ```
@@ -104,7 +105,10 @@ pub trait UserRepository: Send + Sync {
 
 ## Import Organization
 
-rustfmt で import を整列し、標準ライブラリ・外部クレート・ローカルクレートを読みやすく整理する：
+rustfmt で import を整列し、標準ライブラリ・外部クレート・ローカルクレートを読みやすく整理する。
+`rustfmt.toml` には `rustfmt --print-config default` ベースの full catalog を置き、
+stable `rustfmt 1.8.0` で warning になる `group_imports` /
+`imports_granularity` はコメントで候補値を保持する：
 
 ```rust
 use std::sync::Arc;
