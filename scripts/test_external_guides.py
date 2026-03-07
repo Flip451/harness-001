@@ -375,5 +375,55 @@ class ExternalGuidesTest(unittest.TestCase):
         self.assertIn("response exceeded download limit", stderr.getvalue())
 
 
+class DeriveRawUrlTest(unittest.TestCase):
+    """Unit tests for derive_raw_url() query/fragment stripping."""
+
+    def test_plain_blob_url_converts_to_raw(self) -> None:
+        url = "https://github.com/example/repo/blob/main/docs/guide.md"
+        self.assertEqual(
+            external_guides.derive_raw_url(url),
+            "https://raw.githubusercontent.com/example/repo/main/docs/guide.md",
+        )
+
+    def test_blob_url_with_query_strips_query_before_converting(self) -> None:
+        url = "https://github.com/example/repo/blob/main/docs/guide.md?plain=1"
+        self.assertEqual(
+            external_guides.derive_raw_url(url),
+            "https://raw.githubusercontent.com/example/repo/main/docs/guide.md",
+        )
+
+    def test_blob_url_with_fragment_strips_fragment_before_converting(self) -> None:
+        url = "https://github.com/example/repo/blob/main/docs/guide.md#L10-L20"
+        self.assertEqual(
+            external_guides.derive_raw_url(url),
+            "https://raw.githubusercontent.com/example/repo/main/docs/guide.md",
+        )
+
+    def test_blob_url_with_query_and_fragment_strips_both(self) -> None:
+        url = "https://github.com/example/repo/blob/main/docs/guide.md?plain=1#L10-L20"
+        self.assertEqual(
+            external_guides.derive_raw_url(url),
+            "https://raw.githubusercontent.com/example/repo/main/docs/guide.md",
+        )
+
+    def test_non_blob_url_is_returned_unchanged_without_query(self) -> None:
+        url = "https://raw.githubusercontent.com/example/repo/main/docs/guide.md"
+        self.assertEqual(external_guides.derive_raw_url(url), url)
+
+    def test_non_blob_url_with_query_is_returned_unchanged(self) -> None:
+        # Non-GitHub-blob URLs (e.g. signed or versioned raw URLs) must keep their query params.
+        url = "https://example.com/docs/guide.md?version=2&token=abc"
+        self.assertEqual(external_guides.derive_raw_url(url), url)
+
+    def test_non_blob_url_with_query_and_fragment_is_returned_unchanged(self) -> None:
+        url = "https://example.com/docs/guide.md?v=1#section"
+        self.assertEqual(external_guides.derive_raw_url(url), url)
+
+    def test_url_with_github_blob_only_in_query_does_not_crash(self) -> None:
+        # marker/blob are present in URL but only inside a query param — must not crash.
+        url = "https://example.com/path?redirect=https://github.com/example/repo/blob/main/docs/guide.md"
+        self.assertEqual(external_guides.derive_raw_url(url), url)
+
+
 if __name__ == "__main__":
     unittest.main()

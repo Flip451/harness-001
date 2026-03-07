@@ -17,6 +17,8 @@ PERMISSION_EXTENSIONS_PATH = Path(".claude/permission-extensions.json")
 BLOCK_HOOK_PATH = Path(".claude/hooks/block-direct-git-ops.py")
 AGENTS_DIR = Path(".claude/agents")
 
+REQUIRED_AGENT_FILES = {"orchestrator.md", "rust-implementation-lead.md"}
+
 EXTRA_CARGO_MAKE_ALLOW_RE = re.compile(
     r"^Bash\(cargo make (?P<task>[A-Za-z0-9][A-Za-z0-9_-]*)(?::\*)?\)$"
 )
@@ -514,13 +516,14 @@ def verify_block_hook() -> bool:
 
 
 def verify_agent_definitions() -> bool:
-    agent_files = list(AGENTS_DIR.glob("*.md")) if AGENTS_DIR.exists() else []
-    if len(agent_files) >= 2:
-        emit_ok(f"{AGENTS_DIR} has {len(agent_files)} markdown definitions.")
-        return False
-
-    emit_error(f"Expected at least 2 agent definitions in {AGENTS_DIR}, found: {len(agent_files)}")
-    return True
+    failed = False
+    for required in sorted(REQUIRED_AGENT_FILES):
+        if (AGENTS_DIR / required).is_file():
+            emit_ok(f"{AGENTS_DIR}/{required}: agent definition exists")
+        else:
+            emit_error(f"Missing required agent definition: {AGENTS_DIR}/{required}")
+            failed = True
+    return failed
 
 
 def main() -> int:

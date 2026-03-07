@@ -28,6 +28,7 @@ FAILURE_PATTERNS = [
     r"^error:",
     r"FAILED",
     r"test .* FAILED",
+    r"FAIL\s+\[",  # cargo nextest single-test failure: "FAIL  [ 0.123s] crate::mod test_name"
     r"thread '.*' panicked",
     r"assertion `left == right` failed",
     r"aborting due to",
@@ -68,6 +69,10 @@ def has_complex_failure(output: str) -> tuple[bool, str]:
         return True, "Rust compiler error (with error code)"
     if re.search(r"thread '.*' panicked", output):
         return True, "Test panic detected"
+    # Claude Code's Bash tool returns plain text (ANSI stripped), so ANSI
+    # false-negatives are not a concern in practice.
+    if re.search(r"FAIL\s+\[", output):
+        return True, "cargo nextest test failure detected"
     if failure_count >= 2:
         return True, f"Multiple Rust failures detected ({failure_count} issues)"
     return False, ""

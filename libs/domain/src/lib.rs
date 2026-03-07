@@ -1,18 +1,34 @@
 use thiserror::Error;
 
+/// Opaque user identifier. Construct via [`new_user`], which validates
+/// that the underlying string is non-empty and non-whitespace-only.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct User {
-    id: String,
-}
+pub struct UserId(String);
 
-impl User {
+impl UserId {
+    /// Returns the underlying string slice.
     #[must_use]
-    pub fn id(&self) -> &str {
-        &self.id
+    pub fn as_str(&self) -> &str {
+        &self.0
     }
 }
 
-#[derive(Debug, Error, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct User {
+    id: UserId,
+}
+
+impl User {
+    /// Returns the user's ID as a string slice.
+    #[must_use]
+    pub fn id(&self) -> &str {
+        self.id.as_str()
+    }
+}
+
+/// Domain errors. Does not derive `PartialEq`/`Eq` so that variants can
+/// wrap external error types (e.g., `sqlx::Error`) via `#[from]` in the future.
+#[derive(Debug, Error)]
 pub enum DomainError {
     #[error("invalid user id")]
     InvalidUserId,
@@ -36,7 +52,7 @@ pub fn new_user(id: &str) -> Result<User, DomainError> {
     if id.trim().is_empty() {
         return Err(DomainError::InvalidUserId);
     }
-    Ok(User { id: id.to_owned() })
+    Ok(User { id: UserId(id.to_owned()) })
 }
 
 #[cfg(test)]

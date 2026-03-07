@@ -54,11 +54,17 @@ def derive_raw_url(source_url: str) -> str:
     marker = "github.com/"
     blob = "/blob/"
     if marker in source_url and blob in source_url:
-        prefix, rest = source_url.split(marker, 1)
-        repo_path = rest.split(blob, 1)
-        if len(repo_path) == 2:
-            repo, tail = repo_path
-            return f"{prefix}raw.githubusercontent.com/{repo}/{tail}"
+        # Strip query string and fragment before converting so they don't appear
+        # in the raw URL (e.g. ?plain=1 or #L10-L20 from GitHub blob links).
+        # Re-check after stripping in case marker/blob were only in the query.
+        parsed = urlparse(source_url)
+        clean_url = parsed._replace(query="", fragment="").geturl()
+        if marker in clean_url and blob in clean_url:
+            prefix, rest = clean_url.split(marker, 1)
+            repo_path = rest.split(blob, 1)
+            if len(repo_path) == 2:
+                repo, tail = repo_path
+                return f"{prefix}raw.githubusercontent.com/{repo}/{tail}"
     return source_url
 
 

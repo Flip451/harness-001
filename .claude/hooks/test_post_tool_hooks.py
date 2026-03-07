@@ -291,6 +291,34 @@ class PostToolHooksTest(unittest.TestCase):
         self.assertIn("/track:review", message)
         self.assertNotIn("codex exec", message)
 
+    def test_post_test_analysis_detects_nextest_single_fail_line(self) -> None:
+        # cargo nextest emits "FAIL  [ 0.003s] crate::mod test_name" for single failures.
+        nextest_output = "FAIL  [ 0.003s] domain::tests::test_new_user_with_blank_id_returns_invalid_user_id_error"
+        has_failure, reason = post_test_analysis.has_complex_failure(nextest_output)
+        self.assertTrue(has_failure)
+        self.assertIn("nextest", reason)
+
+    def test_post_test_analysis_main_emits_debug_for_nextest_fail(self) -> None:
+        data = {
+            "tool_name": "Bash",
+            "tool_input": {"command": "cargo make test"},
+            "tool_response": {
+                "stdout": "FAIL  [ 0.003s] domain::tests::test_new_user_with_blank_id_returns_invalid_user_id_error"
+            },
+        }
+
+        stdout = io.StringIO()
+        with mock.patch.object(post_test_analysis, "load_stdin_json", return_value=data):
+            with redirect_stdout(stdout):
+                with self.assertRaises(SystemExit) as exc:
+                    post_test_analysis.main()
+
+        self.assertEqual(exc.exception.code, 0)
+        payload = json.loads(stdout.getvalue())
+        message = payload["hookSpecificOutput"]["additionalContext"]
+        self.assertIn(post_test_analysis.DEBUG_PREFIX, message)
+        self.assertIn("nextest", message)
+
     def test_check_codex_after_plan_message_can_switch_reviewer_provider(self) -> None:
         with self.with_profile("claude-heavy"):
             message = check_codex_after_plan.build_design_review_message()

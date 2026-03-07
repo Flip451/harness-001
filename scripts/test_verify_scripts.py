@@ -1241,6 +1241,51 @@ class VerifyScriptsTest(unittest.TestCase):
         self.assertIn("Missing in .claude/settings.json: config secrets read deny rule", result.stdout)
         self.assertIn("verify_orchestra_guardrails FAILED", result.stdout)
 
+    def test_verify_orchestra_guardrails_rejects_readme_only_without_real_agent_files(self) -> None:
+        def setup(root: Path) -> None:
+            self.setup_verify_orchestra_fixture(root, minified=True)
+            agents_dir = root / ".claude" / "agents"
+            # Remove all real agent files, leaving only README.md
+            for f in agents_dir.glob("*.md"):
+                if f.name != "README.md":
+                    f.unlink()
+
+        result = self.run_python_script("verify_orchestra_guardrails.py", setup)
+
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("Missing required agent definition", result.stdout)
+        self.assertIn("orchestrator.md", result.stdout)
+        self.assertIn("rust-implementation-lead.md", result.stdout)
+        self.assertIn("verify_orchestra_guardrails FAILED", result.stdout)
+
+    def test_verify_orchestra_guardrails_rejects_readme_plus_one_real_agent_file(self) -> None:
+        def setup(root: Path) -> None:
+            self.setup_verify_orchestra_fixture(root, minified=True)
+            agents_dir = root / ".claude" / "agents"
+            # Remove one required agent file; README.md + one real file = not enough
+            target = agents_dir / "rust-implementation-lead.md"
+            self.assertTrue(target.exists(), "Fixture must contain rust-implementation-lead.md")
+            target.unlink()
+
+        result = self.run_python_script("verify_orchestra_guardrails.py", setup)
+
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("Missing required agent definition", result.stdout)
+        self.assertIn("rust-implementation-lead.md", result.stdout)
+        self.assertIn("verify_orchestra_guardrails FAILED", result.stdout)
+
+    def test_verify_orchestra_guardrails_accepts_readme_plus_two_required_agent_files(self) -> None:
+        def setup(root: Path) -> None:
+            self.setup_verify_orchestra_fixture(root, minified=True)
+            # The fixture already copies all .md files including README.md and both agent files
+
+        result = self.run_python_script("verify_orchestra_guardrails.py", setup)
+
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn("orchestrator.md: agent definition exists", result.stdout)
+        self.assertIn("rust-implementation-lead.md: agent definition exists", result.stdout)
+        self.assertIn("verify_orchestra_guardrails PASSED", result.stdout)
+
     def test_takt_ci_descriptions_match_current_gate_list(self) -> None:
         expected_condition = (
             "All checks pass: cargo make ci (fmt-check, clippy, test, deny, "

@@ -6,9 +6,12 @@
 // Bad: hardcoded secrets
 let api_key = "sk-1234abcd";
 
-// Good: from environment
-let api_key = std::env::var("API_KEY")
-    .expect("API_KEY environment variable must be set");
+// Good: from environment — propagate error instead of panicking
+// Implement From<std::env::VarError> for ConfigError to preserve the error kind.
+fn init_config() -> Result<Config, ConfigError> {
+    let api_key = std::env::var("API_KEY")?; // ? uses From<VarError> for ConfigError
+    Ok(Config { api_key })
+}
 ```
 
 `.env` はコミットしない。`.env.example` のみコミットする。
