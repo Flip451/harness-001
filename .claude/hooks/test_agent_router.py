@@ -164,6 +164,91 @@ class AgentRouterTest(unittest.TestCase):
         self.assertIn(agent_router.WORKFLOW_PREFIX, context)
         self.assertIn(agent_router.EXTERNAL_GUIDES_PREFIX, context)
 
+    def test_external_guide_message_includes_cache_path_when_present(self) -> None:
+        message = agent_router.build_external_guides_message(
+            [
+                (
+                    {
+                        "id": "pg-guide",
+                        "summary": ["Use for schema review."],
+                        "project_usage": ["Check before changing SQL conventions."],
+                        "cache_path": ".cache/external-guides/pg-guide.md",
+                    },
+                    "postgres",
+                )
+            ]
+        )
+
+        self.assertIn("cache path: .cache/external-guides/pg-guide.md", message)
+
+    def test_external_guide_message_omits_cache_path_when_absent(self) -> None:
+        message = agent_router.build_external_guides_message(
+            [
+                (
+                    {
+                        "id": "pg-guide",
+                        "summary": ["Use for schema review."],
+                        "project_usage": ["Check before changing SQL conventions."],
+                    },
+                    "postgres",
+                )
+            ]
+        )
+
+        self.assertNotIn("cache path:", message)
+
+    def test_external_guide_message_footer_uses_active_profile_researcher_label(self) -> None:
+        with self.with_profile("default"):
+            message_default = agent_router.build_external_guides_message(
+                [
+                    (
+                        {
+                            "id": "pg-guide",
+                            "summary": ["s"],
+                            "project_usage": ["u"],
+                        },
+                        "postgres",
+                    )
+                ]
+            )
+
+        with self.with_profile("codex-heavy"):
+            message_codex_heavy = agent_router.build_external_guides_message(
+                [
+                    (
+                        {
+                            "id": "pg-guide",
+                            "summary": ["s"],
+                            "project_usage": ["u"],
+                        },
+                        "postgres",
+                    )
+                ]
+            )
+
+        self.assertIn("Gemini CLI", message_default)
+        self.assertIn("Codex CLI", message_codex_heavy)
+        self.assertNotIn("Gemini CLI", message_codex_heavy)
+
+    def test_external_guide_message_footer_discourages_full_read_and_suggests_grep(self) -> None:
+        message = agent_router.build_external_guides_message(
+            [
+                (
+                    {
+                        "id": "pg-guide",
+                        "summary": ["s"],
+                        "project_usage": ["u"],
+                    },
+                    "postgres",
+                )
+            ]
+        )
+
+        self.assertIn("Avoid", message)
+        self.assertIn("Read tool", message)
+        self.assertIn("Grep", message)
+        self.assertIn("researcher", message)
+
     def test_find_external_guide_matches_only_runs_for_track_execution_prompts(self) -> None:
         with mock.patch.object(
             agent_router.external_guides,

@@ -299,9 +299,16 @@ def build_external_guides_message(matches: list[tuple[dict, str]]) -> str:
     for guide, trigger in matches:
         summary = " ".join(guide.get("summary", [])) or "Summary not recorded."
         usage = " ".join(guide.get("project_usage", [])) or "Project usage not recorded."
+        cache_path = guide.get("cache_path", "")
         lines.append(f"- {guide['id']} (trigger: {trigger}): {summary}")
         lines.append(f"  project usage: {usage}")
-    lines.append("Read docs/external-guides.json first; open cached raw guide only when the summary is insufficient.")
+        if cache_path:
+            lines.append(f"  cache path: {cache_path}")
+    lines.append(
+        f"Avoid reading the full cached guide with the Read tool. "
+        f"Use Grep for specific sections; if full-document analysis is needed, "
+        f"delegate to the `researcher` capability ({provider_label('researcher')})."
+    )
     return "\n".join(lines)
 
 
