@@ -277,6 +277,12 @@ BLOCK_HOOK_MARKERS = {
     "GIT_BRANCH_DELETE_MESSAGE": "git branch delete block confirmed",
 }
 
+# Phrases that must appear in the TeammateIdle feedback to prevent drift.
+TEAMMATE_IDLE_MARKERS = {
+    "parent directory": "TeammateIdle feedback instructs creating parent directory before writing",
+    "agent-teams": "TeammateIdle feedback references agent-teams log directory",
+}
+
 
 def load_settings(path: Path) -> dict[str, Any]:
     try:
@@ -515,6 +521,26 @@ def verify_block_hook() -> bool:
     return failed
 
 
+def verify_teammate_idle_feedback(settings: dict[str, Any]) -> bool:
+    hooks = settings.get("hooks", {})
+    idle_bindings = hooks.get("TeammateIdle", [])
+    feedback_text = ""
+    for binding in idle_bindings:
+        for hook in binding.get("hooks", []):
+            command = hook.get("command", "")
+            if isinstance(command, str):
+                feedback_text += command
+
+    failed = False
+    for marker, label in TEAMMATE_IDLE_MARKERS.items():
+        if marker in feedback_text:
+            emit_ok(f"{SETTINGS_PATH}: {label}")
+        else:
+            emit_error(f"Missing in {SETTINGS_PATH} TeammateIdle feedback: {label!r}")
+            failed = True
+    return failed
+
+
 def verify_agent_definitions() -> bool:
     failed = False
     for required in sorted(REQUIRED_AGENT_FILES):
@@ -546,6 +572,7 @@ def main() -> int:
     failed = verify_denylist(deny) or failed
     failed = verify_env(settings) or failed
     failed = verify_block_hook() or failed
+    failed = verify_teammate_idle_feedback(settings) or failed
     failed = verify_agent_definitions() or failed
 
     if failed:

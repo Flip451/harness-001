@@ -1241,6 +1241,40 @@ class VerifyScriptsTest(unittest.TestCase):
         self.assertIn("Missing in .claude/settings.json: config secrets read deny rule", result.stdout)
         self.assertIn("verify_orchestra_guardrails FAILED", result.stdout)
 
+    def test_verify_orchestra_guardrails_rejects_missing_parent_dir_instruction_in_teammate_idle(self) -> None:
+        def setup(root: Path) -> None:
+            self.setup_verify_orchestra_fixture(root, minified=True)
+            settings_path = root / ".claude" / "settings.json"
+            settings = json.loads(settings_path.read_text(encoding="utf-8"))
+            # Remove the "parent directory" phrase from TeammateIdle feedback
+            for binding in settings["hooks"]["TeammateIdle"]:
+                for hook in binding["hooks"]:
+                    hook["command"] = hook["command"].replace("parent directory", "")
+            settings_path.write_text(json.dumps(settings, separators=(",", ":")) + "\n", encoding="utf-8")
+
+        result = self.run_python_script("verify_orchestra_guardrails.py", setup)
+
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("TeammateIdle feedback instructs creating parent directory", result.stdout)
+        self.assertIn("verify_orchestra_guardrails FAILED", result.stdout)
+
+    def test_verify_orchestra_guardrails_rejects_missing_agent_teams_dir_in_teammate_idle(self) -> None:
+        def setup(root: Path) -> None:
+            self.setup_verify_orchestra_fixture(root, minified=True)
+            settings_path = root / ".claude" / "settings.json"
+            settings = json.loads(settings_path.read_text(encoding="utf-8"))
+            # Remove the "agent-teams" phrase from TeammateIdle feedback
+            for binding in settings["hooks"]["TeammateIdle"]:
+                for hook in binding["hooks"]:
+                    hook["command"] = hook["command"].replace("agent-teams", "")
+            settings_path.write_text(json.dumps(settings, separators=(",", ":")) + "\n", encoding="utf-8")
+
+        result = self.run_python_script("verify_orchestra_guardrails.py", setup)
+
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("TeammateIdle feedback references agent-teams log directory", result.stdout)
+        self.assertIn("verify_orchestra_guardrails FAILED", result.stdout)
+
     def test_verify_orchestra_guardrails_rejects_readme_only_without_real_agent_files(self) -> None:
         def setup(root: Path) -> None:
             self.setup_verify_orchestra_fixture(root, minified=True)

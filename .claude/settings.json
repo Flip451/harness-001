@@ -96,7 +96,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "echo '{\"hookSpecificOutput\": {\"feedback\": \"Before going idle: (1) Check the shared task list for pending tasks. If all tasks are complete, verify results. (2) IMPORTANT: Write your work log to .claude/logs/agent-teams/{team-name}/{your-teammate-name}.md. The work log must include: Summary, Tasks Completed, Files Modified, Key Decisions, and Issues Encountered. (3) Report to the team lead.\"}}'"
+            "command": "echo '{\"hookSpecificOutput\": {\"feedback\": \"Before going idle: (1) Check the shared task list for pending tasks. If all tasks are complete, verify results. (2) IMPORTANT: Write your work log to .claude/logs/agent-teams/{team-name}/{your-teammate-name}.md. Use available tools (Write or Edit) to create the parent directory first if it does not exist, then write the file. The work log must include: Summary, Tasks Completed, Files Modified, Key Decisions, and Issues Encountered. (3) Report to the team lead.\"}}'"
           }
         ]
       }
