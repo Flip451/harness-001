@@ -275,6 +275,7 @@ BLOCK_HOOK_MARKERS = {
     "GIT_ADD_MESSAGE": "git add block confirmed",
     "GIT_COMMIT_MESSAGE": "git commit block confirmed",
     "GIT_BRANCH_DELETE_MESSAGE": "git branch delete block confirmed",
+    "GIT_PUSH_MESSAGE": "git push block confirmed",
 }
 
 # Phrases that must appear in the TeammateIdle feedback to prevent drift.

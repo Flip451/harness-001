@@ -152,12 +152,387 @@ class PolicyHooksTest(unittest.TestCase):
             self.assertFalse(should_block, f"should not block: {cmd}")
             self.assertEqual(message, "")
 
+    # --- git push block ---
+
+    def test_block_git_push(self) -> None:
+        should_block, message = block_direct_git_ops.check_command("git push origin main")
+        self.assertTrue(should_block)
+        self.assertEqual(message, block_direct_git_ops.GIT_PUSH_MESSAGE)
+
+    def test_block_git_push_force(self) -> None:
+        should_block, message = block_direct_git_ops.check_command("git push --force origin main")
+        self.assertTrue(should_block)
+        self.assertEqual(message, block_direct_git_ops.GIT_PUSH_MESSAGE)
+
+    def test_block_git_push_bare(self) -> None:
+        should_block, message = block_direct_git_ops.check_command("git push")
+        self.assertTrue(should_block)
+        self.assertEqual(message, block_direct_git_ops.GIT_PUSH_MESSAGE)
+
+    def test_block_git_push_chained(self) -> None:
+        should_block, message = block_direct_git_ops.check_command("git status && git push origin main")
+        self.assertTrue(should_block)
+        self.assertEqual(message, block_direct_git_ops.GIT_PUSH_MESSAGE)
+
+    # --- git option-argument parsing (e.g. git -C dir add) ---
+
+    def test_block_git_with_dash_C_option_add(self) -> None:
+        should_block, message = block_direct_git_ops.check_command("git -C /some/dir add src/lib.rs")
+        self.assertTrue(should_block)
+        self.assertEqual(message, block_direct_git_ops.GIT_ADD_MESSAGE)
+
+    def test_block_git_with_dash_C_option_commit(self) -> None:
+        should_block, message = block_direct_git_ops.check_command("git -C /some/dir commit -m test")
+        self.assertTrue(should_block)
+        self.assertEqual(message, block_direct_git_ops.GIT_COMMIT_MESSAGE)
+
+    def test_block_git_with_dash_C_option_push(self) -> None:
+        should_block, message = block_direct_git_ops.check_command("git -C /some/dir push origin main")
+        self.assertTrue(should_block)
+        self.assertEqual(message, block_direct_git_ops.GIT_PUSH_MESSAGE)
+
+    def test_block_git_with_config_option_add(self) -> None:
+        should_block, message = block_direct_git_ops.check_command("git -c user.name=test add src/lib.rs")
+        self.assertTrue(should_block)
+        self.assertEqual(message, block_direct_git_ops.GIT_ADD_MESSAGE)
+
+    def test_block_git_with_git_dir_option_commit(self) -> None:
+        should_block, message = block_direct_git_ops.check_command("git --git-dir=.git commit -m test")
+        self.assertTrue(should_block)
+        self.assertEqual(message, block_direct_git_ops.GIT_COMMIT_MESSAGE)
+
+    def test_block_git_with_work_tree_option_add(self) -> None:
+        should_block, message = block_direct_git_ops.check_command("git --work-tree /tmp add .")
+        self.assertTrue(should_block)
+        self.assertEqual(message, block_direct_git_ops.GIT_ADD_MESSAGE)
+
+    def test_allow_git_with_dash_C_option_status(self) -> None:
+        should_block, _ = block_direct_git_ops.check_command("git -C /some/dir status")
+        self.assertFalse(should_block)
+
+    def test_block_git_branch_delete_with_dash_C(self) -> None:
+        should_block, message = block_direct_git_ops.check_command("git -C /some/dir branch -D old")
+        self.assertTrue(should_block)
+        self.assertEqual(message, block_direct_git_ops.GIT_BRANCH_DELETE_MESSAGE)
+
+    # --- env option parsing bypass prevention ---
+
+    def test_block_env_with_options_git_add(self) -> None:
+        should_block, message = block_direct_git_ops.check_command("env -i git add src/lib.rs")
+        self.assertTrue(should_block)
+        self.assertEqual(message, block_direct_git_ops.GIT_ADD_MESSAGE)
+
+    def test_block_env_with_unset_option_git_commit(self) -> None:
+        should_block, message = block_direct_git_ops.check_command("env -u HOME git commit -m test")
+        self.assertTrue(should_block)
+        self.assertEqual(message, block_direct_git_ops.GIT_COMMIT_MESSAGE)
+
+    def test_block_env_with_chdir_option_git_push(self) -> None:
+        should_block, message = block_direct_git_ops.check_command("env -C /tmp git push origin main")
+        self.assertTrue(should_block)
+        self.assertEqual(message, block_direct_git_ops.GIT_PUSH_MESSAGE)
+
+    def test_block_env_with_double_dash_git_add(self) -> None:
+        should_block, message = block_direct_git_ops.check_command("env -- git add src/lib.rs")
+        self.assertTrue(should_block)
+        self.assertEqual(message, block_direct_git_ops.GIT_ADD_MESSAGE)
+
+    def test_block_env_with_var_and_option_git_commit(self) -> None:
+        should_block, message = block_direct_git_ops.check_command("env FOO=bar -i git commit -m test")
+        self.assertTrue(should_block)
+        self.assertEqual(message, block_direct_git_ops.GIT_COMMIT_MESSAGE)
+
+    def test_block_absolute_env_git_add(self) -> None:
+        should_block, message = block_direct_git_ops.check_command("/usr/bin/env git add src/lib.rs")
+        self.assertTrue(should_block)
+        self.assertEqual(message, block_direct_git_ops.GIT_ADD_MESSAGE)
+
+    def test_block_env_empty_value_git_add(self) -> None:
+        """VAR= (empty value) must not bypass the block."""
+        should_block, message = block_direct_git_ops.check_command("VAR= git add .")
+        self.assertTrue(should_block)
+        self.assertEqual(message, block_direct_git_ops.GIT_ADD_MESSAGE)
+
+    def test_block_env_cmd_empty_value_git_add(self) -> None:
+        should_block, message = block_direct_git_ops.check_command("env FOO= git add .")
+        self.assertTrue(should_block)
+        self.assertEqual(message, block_direct_git_ops.GIT_ADD_MESSAGE)
+
+    def test_block_find_exec_env_git_add(self) -> None:
+        should_block, message = block_direct_git_ops.check_command("find . -exec env git add . \\;")
+        self.assertTrue(should_block)
+        self.assertEqual(message, block_direct_git_ops.GIT_ADD_MESSAGE)
+
+    # --- Python subprocess git push detection ---
+
+    def test_block_python_os_system_git_push(self) -> None:
+        should_block, message = block_direct_git_ops.check_command(
+            'python3 -c "import os; os.system(\'git push origin main\')"'
+        )
+        self.assertTrue(should_block)
+        self.assertEqual(message, block_direct_git_ops.GIT_PUSH_MESSAGE)
+
+    def test_block_python_subprocess_git_push(self) -> None:
+        should_block, message = block_direct_git_ops.check_command(
+            'python3 -c "import subprocess; subprocess.run([\'git\', \'push\'])"'
+        )
+        self.assertTrue(should_block)
+        self.assertEqual(message, block_direct_git_ops.GIT_PUSH_MESSAGE)
+
+    # --- False positive prevention ---
+
+    def test_allow_echo_exec_git_add(self) -> None:
+        """echo -exec git add is not a real launcher — must not be blocked."""
+        should_block, _ = block_direct_git_ops.check_command("echo -exec git add")
+        self.assertFalse(should_block)
+
+    def test_allow_echo_xargs_git_push(self) -> None:
+        should_block, _ = block_direct_git_ops.check_command("echo xargs git push")
+        self.assertFalse(should_block)
+
+    # --- xargs with options ---
+
+    def test_block_xargs_with_null_option_git_push(self) -> None:
+        should_block, message = block_direct_git_ops.check_command("xargs -0 git push")
+        self.assertTrue(should_block)
+        self.assertEqual(message, block_direct_git_ops.GIT_PUSH_MESSAGE)
+
+    def test_block_xargs_with_env_git_add(self) -> None:
+        should_block, message = block_direct_git_ops.check_command("xargs -0 env FOO=bar git add .")
+        self.assertTrue(should_block)
+        self.assertEqual(message, block_direct_git_ops.GIT_ADD_MESSAGE)
+
+    # --- Python git branch -d ---
+
+    def test_block_python_os_system_git_branch_delete(self) -> None:
+        should_block, message = block_direct_git_ops.check_command(
+            'python3 -c "import os; os.system(\'git branch -d old\')"'
+        )
+        self.assertTrue(should_block)
+        self.assertEqual(message, block_direct_git_ops.GIT_BRANCH_DELETE_MESSAGE)
+
+    def test_block_python_os_system_git_branch_delete_D(self) -> None:
+        should_block, message = block_direct_git_ops.check_command(
+            'python3 -c "import os; os.system(\'git branch -D old\')"'
+        )
+        self.assertTrue(should_block)
+        self.assertEqual(message, block_direct_git_ops.GIT_BRANCH_DELETE_MESSAGE)
+
+    # --- Bug fix: Python list-form without whitespace ---
+
+    def test_block_python_list_form_no_whitespace_commit(self) -> None:
+        """Regression: "git","commit" (no space) must not crash with IndexError."""
+        should_block, message = block_direct_git_ops.check_command(
+            """python3 -c 'import subprocess; subprocess.run(["git","commit","-m","test"])'"""
+        )
+        self.assertTrue(should_block)
+        self.assertEqual(message, block_direct_git_ops.GIT_COMMIT_MESSAGE)
+
+    def test_block_python_list_form_no_whitespace_push(self) -> None:
+        should_block, message = block_direct_git_ops.check_command(
+            """python3 -c 'import subprocess; subprocess.run(["git","push"])'"""
+        )
+        self.assertTrue(should_block)
+        self.assertEqual(message, block_direct_git_ops.GIT_PUSH_MESSAGE)
+
+    # --- Bug fix: xargs options with arguments ---
+
+    def test_block_xargs_n1_git_commit(self) -> None:
+        """Regression: xargs -n 1 git commit must be blocked (-n takes an argument)."""
+        should_block, message = block_direct_git_ops.check_command("xargs -n 1 git commit")
+        self.assertTrue(should_block)
+        self.assertEqual(message, block_direct_git_ops.GIT_COMMIT_MESSAGE)
+
+    def test_block_xargs_I_replacement_git_push(self) -> None:
+        should_block, message = block_direct_git_ops.check_command("xargs -I {} git push")
+        self.assertTrue(should_block)
+        self.assertEqual(message, block_direct_git_ops.GIT_PUSH_MESSAGE)
+
+    # --- Bug fix: Python list-form branch delete ---
+
+    def test_block_python_list_form_branch_delete(self) -> None:
+        """Regression: subprocess.run(["git", "branch", "-D", "old"]) must be blocked."""
+        should_block, message = block_direct_git_ops.check_command(
+            """python3 -c 'subprocess.run(["git", "branch", "-D", "old"])'"""
+        )
+        self.assertTrue(should_block)
+        self.assertEqual(message, block_direct_git_ops.GIT_BRANCH_DELETE_MESSAGE)
+
+    def test_block_python_list_form_branch_delete_lowercase(self) -> None:
+        should_block, message = block_direct_git_ops.check_command(
+            """python3 -c 'subprocess.run(["git", "branch", "-d", "old"])'"""
+        )
+        self.assertTrue(should_block)
+        self.assertEqual(message, block_direct_git_ops.GIT_BRANCH_DELETE_MESSAGE)
+
+    def test_block_python_list_form_abspath_branch_delete(self) -> None:
+        should_block, message = block_direct_git_ops.check_command(
+            """python3 -c 'subprocess.run(["/usr/bin/git", "branch", "--delete", "old"])'"""
+        )
+        self.assertTrue(should_block)
+        self.assertEqual(message, block_direct_git_ops.GIT_BRANCH_DELETE_MESSAGE)
+
+    # --- Round 4 fixes: python -W/-X, xargs -a/-d, env -iC, git --exec-path ---
+
+    def test_block_python_W_flag_with_arg_git_commit(self) -> None:
+        """python3 -W ignore -c must still detect nested git commit."""
+        should_block, message = block_direct_git_ops.check_command(
+            'python3 -W ignore -c "import os; os.system(\'git commit -m test\')"'
+        )
+        self.assertTrue(should_block)
+        self.assertEqual(message, block_direct_git_ops.GIT_COMMIT_MESSAGE)
+
+    def test_block_python_X_flag_with_arg_git_push(self) -> None:
+        should_block, message = block_direct_git_ops.check_command(
+            'python3 -X dev -c "import os; os.system(\'git push\')"'
+        )
+        self.assertTrue(should_block)
+        self.assertEqual(message, block_direct_git_ops.GIT_PUSH_MESSAGE)
+
+    def test_block_xargs_a_option_git_commit(self) -> None:
+        should_block, message = block_direct_git_ops.check_command("xargs -a input git commit -m test")
+        self.assertTrue(should_block)
+        self.assertEqual(message, block_direct_git_ops.GIT_COMMIT_MESSAGE)
+
+    def test_block_xargs_d_option_git_push(self) -> None:
+        should_block, message = block_direct_git_ops.check_command(r"xargs -d '\n' git push")
+        self.assertTrue(should_block)
+        self.assertEqual(message, block_direct_git_ops.GIT_PUSH_MESSAGE)
+
+    def test_block_xargs_arg_file_long_option_git_add(self) -> None:
+        should_block, message = block_direct_git_ops.check_command("xargs --arg-file input git add .")
+        self.assertTrue(should_block)
+        self.assertEqual(message, block_direct_git_ops.GIT_ADD_MESSAGE)
+
+    def test_block_env_combined_short_flag_iC_git_push(self) -> None:
+        """env -iC /tmp git push: -iC is -i + -C (chdir takes argument)."""
+        should_block, message = block_direct_git_ops.check_command("env -iC /tmp git push")
+        self.assertTrue(should_block)
+        self.assertEqual(message, block_direct_git_ops.GIT_PUSH_MESSAGE)
+
+    def test_block_git_exec_path_separate_arg_push(self) -> None:
+        should_block, message = block_direct_git_ops.check_command("git --exec-path /tmp push origin main")
+        self.assertTrue(should_block)
+        self.assertEqual(message, block_direct_git_ops.GIT_PUSH_MESSAGE)
+
+    def test_block_git_exec_path_equals_push(self) -> None:
+        """git --exec-path=/tmp push: equals form is handled by startswith('-') fallback."""
+        should_block, message = block_direct_git_ops.check_command("git --exec-path=/tmp push origin main")
+        self.assertTrue(should_block)
+        self.assertEqual(message, block_direct_git_ops.GIT_PUSH_MESSAGE)
+
+    # --- Round 5 fixes: command launchers, xargs/find branch delete ---
+
+    def test_block_nohup_git_push(self) -> None:
+        should_block, message = block_direct_git_ops.check_command("nohup git push origin main")
+        self.assertTrue(should_block)
+        self.assertEqual(message, block_direct_git_ops.GIT_PUSH_MESSAGE)
+
+    def test_block_nice_git_add(self) -> None:
+        should_block, message = block_direct_git_ops.check_command("nice -n 10 git add .")
+        self.assertTrue(should_block)
+        self.assertEqual(message, block_direct_git_ops.GIT_ADD_MESSAGE)
+
+    def test_block_timeout_git_commit(self) -> None:
+        should_block, message = block_direct_git_ops.check_command("timeout 5 git commit -m test")
+        self.assertTrue(should_block)
+        self.assertEqual(message, block_direct_git_ops.GIT_COMMIT_MESSAGE)
+
+    def test_block_command_git_commit(self) -> None:
+        should_block, message = block_direct_git_ops.check_command("command git commit -m test")
+        self.assertTrue(should_block)
+        self.assertEqual(message, block_direct_git_ops.GIT_COMMIT_MESSAGE)
+
+    def test_block_stdbuf_git_push(self) -> None:
+        should_block, message = block_direct_git_ops.check_command("stdbuf -o0 git push")
+        self.assertTrue(should_block)
+        self.assertEqual(message, block_direct_git_ops.GIT_PUSH_MESSAGE)
+
+    def test_block_xargs_git_branch_delete(self) -> None:
+        should_block, message = block_direct_git_ops.check_command("xargs -0 git branch -D old")
+        self.assertTrue(should_block)
+        self.assertEqual(message, block_direct_git_ops.GIT_BRANCH_DELETE_MESSAGE)
+
+    def test_block_xargs_n1_git_branch_delete(self) -> None:
+        should_block, message = block_direct_git_ops.check_command("xargs -n 1 git branch -d old")
+        self.assertTrue(should_block)
+        self.assertEqual(message, block_direct_git_ops.GIT_BRANCH_DELETE_MESSAGE)
+
+    def test_block_find_exec_git_branch_delete(self) -> None:
+        should_block, message = block_direct_git_ops.check_command(r"find . -exec git branch --delete old \;")
+        self.assertTrue(should_block)
+        self.assertEqual(message, block_direct_git_ops.GIT_BRANCH_DELETE_MESSAGE)
+
+    def test_block_find_exec_env_git_branch_delete(self) -> None:
+        should_block, message = block_direct_git_ops.check_command(r"find . -exec env FOO=bar git branch -D old \;")
+        self.assertTrue(should_block)
+        self.assertEqual(message, block_direct_git_ops.GIT_BRANCH_DELETE_MESSAGE)
+
+    # --- Round 6 fixes: shell options before -c, python -c'code', time/exec ---
+
+    def test_block_bash_norc_c_git_commit(self) -> None:
+        should_block, message = block_direct_git_ops.check_command("bash --norc -c 'git commit -m test'")
+        self.assertTrue(should_block)
+        self.assertEqual(message, block_direct_git_ops.GIT_COMMIT_MESSAGE)
+
+    def test_block_bash_O_extglob_c_git_push(self) -> None:
+        should_block, message = block_direct_git_ops.check_command("bash -O extglob -c 'git push'")
+        self.assertTrue(should_block)
+        self.assertEqual(message, block_direct_git_ops.GIT_PUSH_MESSAGE)
+
+    def test_block_sh_e_c_git_add(self) -> None:
+        should_block, message = block_direct_git_ops.check_command("sh -e -c 'git add .'")
+        self.assertTrue(should_block)
+        self.assertEqual(message, block_direct_git_ops.GIT_ADD_MESSAGE)
+
+    def test_block_python_c_concatenated_push(self) -> None:
+        """python3 -c'import os; os.system(\"git push\")' with no space after -c."""
+        should_block, message = block_direct_git_ops.check_command(
+            """python3 -c'import os; os.system("git push")'"""
+        )
+        self.assertTrue(should_block)
+        self.assertEqual(message, block_direct_git_ops.GIT_PUSH_MESSAGE)
+
+    def test_block_python_Wignore_c_git_commit(self) -> None:
+        """python3 -Wignore -c (concatenated -W flag) must still detect -c."""
+        should_block, message = block_direct_git_ops.check_command(
+            """python3 -Wignore -c 'import os; os.system("git commit -m test")'"""
+        )
+        self.assertTrue(should_block)
+        self.assertEqual(message, block_direct_git_ops.GIT_COMMIT_MESSAGE)
+
+    def test_block_time_git_commit(self) -> None:
+        should_block, message = block_direct_git_ops.check_command("time git commit -m test")
+        self.assertTrue(should_block)
+        self.assertEqual(message, block_direct_git_ops.GIT_COMMIT_MESSAGE)
+
+    def test_block_usr_bin_time_git_push(self) -> None:
+        should_block, message = block_direct_git_ops.check_command("/usr/bin/time git push")
+        self.assertTrue(should_block)
+        self.assertEqual(message, block_direct_git_ops.GIT_PUSH_MESSAGE)
+
+    def test_block_exec_git_add(self) -> None:
+        should_block, message = block_direct_git_ops.check_command("exec git add .")
+        self.assertTrue(should_block)
+        self.assertEqual(message, block_direct_git_ops.GIT_ADD_MESSAGE)
+
+    def test_allow_git_branch_create(self) -> None:
+        """git branch without delete flags must not be blocked."""
+        should_block, _ = block_direct_git_ops.check_command("git branch new-feature")
+        self.assertFalse(should_block)
+
+    def test_allow_timeout_git_status(self) -> None:
+        """timeout with safe git commands must not be blocked."""
+        should_block, _ = block_direct_git_ops.check_command("timeout 5 git status")
+        self.assertFalse(should_block)
+
     def test_block_direct_git_ops_exposes_constants_checked_by_orchestra_guardrails(self) -> None:
         # verify_orchestra_guardrails.py checks these markers as proof that the blocking
         # mechanism is in place. This test ensures those symbols still exist and contain
         # meaningful content so a rename does not silently break CI.
         self.assertIn("git add", block_direct_git_ops.GIT_ADD_MESSAGE.lower())
         self.assertIn("git commit", block_direct_git_ops.GIT_COMMIT_MESSAGE.lower())
+        self.assertIn("git push", block_direct_git_ops.GIT_PUSH_MESSAGE.lower())
         self.assertIn("git branch", block_direct_git_ops.GIT_BRANCH_DELETE_MESSAGE.lower())
 
 
