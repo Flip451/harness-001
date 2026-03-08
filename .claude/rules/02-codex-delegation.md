@@ -33,24 +33,27 @@
 
 ## How to Consult When Assigned
 
+`{model}` is resolved at runtime from `agent-profiles.json`:
+profile `provider_model_overrides` > provider `default_model`.
+
 ### `planner` / `reviewer` 向け Read-only 例
 
 ```bash
-codex exec --model gpt-5.3-codex --sandbox read-only --full-auto \
+codex exec --model {model} --sandbox read-only --full-auto \
   "Review this Rust trait design: {description}" 2>/dev/null
 ```
 
 ### `implementer` 向け With file access 例
 
 ```bash
-codex exec --model gpt-5.3-codex --sandbox workspace-write --full-auto \
+codex exec --model {model} --sandbox workspace-write --full-auto \
   "Implement this Rust feature: {description}" 2>/dev/null
 ```
 
 ### `debugger` 向け Rust Compiler Error 診断例
 
 ```bash
-codex exec --model gpt-5.3-codex --sandbox read-only --full-auto "
+codex exec --model {model} --sandbox read-only --full-auto "
 Debug this Rust compiler error:
 Error code: E0XXX
 Full error: {error message}

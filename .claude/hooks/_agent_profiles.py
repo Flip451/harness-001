@@ -27,7 +27,7 @@ ORCHESTRATOR_PROVIDER = "claude"
 TAKT_HOST_PROVIDER_KEY = "takt_host_provider"
 TAKT_HOST_MODEL_KEY = "takt_host_model"
 TAKT_SUPPORTED_HOST_PROVIDERS = ("claude", "codex")
-PLACEHOLDER_KEYS = ("task", "path")
+PLACEHOLDER_KEYS = ("task", "path", "model")
 
 
 class AgentProfilesError(ValueError):
@@ -210,6 +210,16 @@ def validate_profiles(profiles: dict[str, Any]) -> None:
         label = provider.get("label")
         if not isinstance(label, str) or not label.strip():
             raise AgentProfilesError(f"Provider '{provider_name}' must define a non-empty label")
+        default_model = provider.get("default_model")
+        if default_model is not None:
+            if not isinstance(default_model, str):
+                raise AgentProfilesError(
+                    f"Provider '{provider_name}' default_model must be a string"
+                )
+            if not default_model.strip():
+                raise AgentProfilesError(
+                    f"Provider '{provider_name}' default_model must not be empty"
+                )
         invoke_examples = provider.get("invoke_examples", {})
         if not isinstance(invoke_examples, dict):
             raise AgentProfilesError(
@@ -273,6 +283,36 @@ def validate_profiles(profiles: dict[str, Any]) -> None:
                     f"'{capability}'"
                 )
 
+        # Validate {model} placeholder resolvability for each active capability
+        model_overrides = mapping.get("provider_model_overrides", {})
+        if not isinstance(model_overrides, dict):
+            model_overrides = {}
+        for capability in REQUIRED_CAPABILITIES:
+            prov_name = mapping.get(capability)
+            if not isinstance(prov_name, str) or prov_name not in providers:
+                continue
+            prov = providers[prov_name]
+            invoke_examples = prov.get("invoke_examples", {})
+            if not isinstance(invoke_examples, dict):
+                continue
+            template = invoke_examples.get(capability) or invoke_examples.get("default", "")
+            if "{model}" in template:
+                has_override = (
+                    isinstance(model_overrides.get(prov_name), str)
+                    and model_overrides[prov_name].strip()
+                )
+                has_default = (
+                    isinstance(prov.get("default_model"), str)
+                    and prov["default_model"].strip()
+                )
+                if not has_override and not has_default:
+                    raise AgentProfilesError(
+                        f"Profile '{profile_name}' capability '{capability}' uses provider "
+                        f"'{prov_name}' whose template contains {{model}} but no model is "
+                        f"configured (set default_model on provider or "
+                        f"provider_model_overrides in profile)"
+                    )
+
         takt_host_provider_name = mapping.get(TAKT_HOST_PROVIDER_KEY)
         if not isinstance(takt_host_provider_name, str) or not takt_host_provider_name:
             raise AgentProfilesError(
@@ -295,6 +335,24 @@ def validate_profiles(profiles: dict[str, Any]) -> None:
             raise AgentProfilesError(
                 f"Profile '{profile_name}' must define a non-empty {TAKT_HOST_MODEL_KEY}"
             )
+
+        model_overrides = mapping.get("provider_model_overrides")
+        if model_overrides is not None:
+            if not isinstance(model_overrides, dict):
+                raise AgentProfilesError(
+                    f"Profile '{profile_name}' provider_model_overrides must be a dict"
+                )
+            for override_provider, override_model in model_overrides.items():
+                if not isinstance(override_model, str) or not override_model.strip():
+                    raise AgentProfilesError(
+                        f"Profile '{profile_name}' provider_model_overrides values must be "
+                        f"non-empty strings, got {override_model!r} for '{override_provider}'"
+                    )
+                if override_provider not in providers:
+                    raise AgentProfilesError(
+                        f"Profile '{profile_name}' provider_model_overrides references "
+                        f"unknown provider '{override_provider}'"
+                    )
 
 
 def active_profile_name(
@@ -358,6 +416,29 @@ def provider_label(
     return provider_label_for_name(provider_name, profiles=profiles, path=path)
 
 
+def resolve_provider_model(
+    provider_name: str,
+    profiles: dict[str, Any] | None = None,
+    path: str | Path | None = None,
+) -> str | None:
+    """Resolve the model for a provider: profile override > provider default_model > None.
+
+    Returned value is always stripped (no leading/trailing whitespace).
+    """
+    resolved_profiles = profiles if profiles is not None else load_profiles(path)
+    profile = active_profile(profiles=resolved_profiles)
+    model_overrides = profile.get("provider_model_overrides")
+    if isinstance(model_overrides, dict):
+        override = model_overrides.get(provider_name)
+        if isinstance(override, str) and override.strip():
+            return override.strip()
+    provider = provider_definition(provider_name, profiles=resolved_profiles)
+    default_model = provider.get("default_model")
+    if isinstance(default_model, str) and default_model.strip():
+        return default_model.strip()
+    return None
+
+
 def provider_example(
     capability: str, profiles: dict[str, Any] | None = None, path: str | Path | None = None
 ) -> str:
@@ -383,10 +464,20 @@ def render_provider_example(
     profiles: dict[str, Any] | None = None,
     path: str | Path | None = None,
 ) -> str:
-    example = provider_example(capability, profiles=profiles, path=path)
+    resolved_profiles = profiles if profiles is not None else load_profiles(path)
+    provider_name = resolve_provider(capability, profiles=resolved_profiles)
+    example = provider_example(capability, profiles=resolved_profiles)
+    model = resolve_provider_model(provider_name, profiles=resolved_profiles)
+    if "{model}" in example and model is None:
+        raise AgentProfilesError(
+            f"Provider '{provider_name}' invoke_example uses {{model}} placeholder "
+            f"but model is not configured (set default_model on provider or "
+            f"provider_model_overrides in profile)"
+        )
     values = {
         "task": task,
         "path": file_path,
+        "model": model or "",
     }
     if _looks_like_shell_command_template(example):
         return _render_shell_template(example, values)
