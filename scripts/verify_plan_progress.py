@@ -70,7 +70,10 @@ def validate_track(dir_path: Path) -> list[str]:
 
     if actual != expected:
         return [
-            f"  [ERROR] plan.md is out of sync with metadata.json (SSoT) in {dir_path.name}"
+            f"  [ERROR] plan.md is out of sync with metadata.json (SSoT) in {dir_path.name}",
+            "  [ERROR] Read-only violation: plan.md must not be edited directly.",
+            "  [ERROR] SSoT guidance: edit metadata.json via transition_task() / add_task(),",
+            "          then run sync_rendered_views() to regenerate plan.md.",
         ]
     return ["  [OK] plan.md is in sync with metadata.json (SSoT)"]
 

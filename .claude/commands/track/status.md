@@ -1,5 +1,5 @@
 ---
-description: Show current track progress from track/registry.md and latest plan state.
+description: Show current track progress from track/registry.md and metadata.json state.
 ---
 
 Report current progress for the track workflow.
@@ -15,7 +15,7 @@ Execution rules:
   - active tracks
   - latest track id/name
   - metadata status / updated_at (if present)
-  - task state counts in `plan.md` (`[ ]`, `[~]`, `[x]`)
+  - task state counts from `metadata.json` (todo / in_progress / done)
   - manual verification status from `verification.md` (if present)
   - next recommended action
 

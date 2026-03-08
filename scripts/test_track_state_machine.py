@@ -10,6 +10,8 @@ from pathlib import Path
 
 from track_state_machine import (
     add_task,
+    next_open_task,
+    task_counts,
     transition_task,
     set_track_override,
     sync_rendered_views,
@@ -542,6 +544,109 @@ class TestSyncRenderedViews(unittest.TestCase):
             plan_content = (track_dir / "plan.md").read_text(encoding="utf-8")
             self.assertIn("<!-- Generated from metadata.json", plan_content)
             self.assertIn("- [ ] Task T001", plan_content)
+
+
+class TestNextOpenTask(unittest.TestCase):
+
+    def test_next_open_task_returns_first_todo(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            track_dir = Path(tmp) / "track" / "items" / "demo"
+            track_dir.mkdir(parents=True)
+            _write_v2_metadata(
+                track_dir,
+                tasks=[_task("T001", "done", "abc1234"), _task("T002", "todo"), _task("T003", "todo")],
+                sections=[_section("s1", ["T001", "T002", "T003"])],
+                status="in_progress",
+            )
+            task = next_open_task(track_dir)
+            self.assertIsNotNone(task)
+            self.assertEqual(task.id, "T002")
+
+    def test_next_open_task_returns_in_progress_before_todo(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            track_dir = Path(tmp) / "track" / "items" / "demo"
+            track_dir.mkdir(parents=True)
+            _write_v2_metadata(
+                track_dir,
+                tasks=[_task("T001", "done", "abc1234"), _task("T002", "in_progress"), _task("T003", "todo")],
+                sections=[_section("s1", ["T001", "T002", "T003"])],
+                status="in_progress",
+            )
+            task = next_open_task(track_dir)
+            self.assertIsNotNone(task)
+            self.assertEqual(task.id, "T002")
+
+    def test_next_open_task_returns_none_when_all_done(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            track_dir = Path(tmp) / "track" / "items" / "demo"
+            track_dir.mkdir(parents=True)
+            _write_v2_metadata(
+                track_dir,
+                tasks=[_task("T001", "done", "abc1234"), _task("T002", "done", "def5678")],
+                sections=[_section("s1", ["T001", "T002"])],
+                status="done",
+            )
+            task = next_open_task(track_dir)
+            self.assertIsNone(task)
+
+    def test_next_open_task_returns_none_when_no_tasks(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            track_dir = Path(tmp) / "track" / "items" / "demo"
+            track_dir.mkdir(parents=True)
+            _write_v2_metadata(track_dir, tasks=[], sections=[_section("s1", [])])
+            task = next_open_task(track_dir)
+            self.assertIsNone(task)
+
+    def test_next_open_task_follows_plan_order_not_tasks_array(self) -> None:
+        """When tasks array order differs from plan section order, use plan order."""
+        with tempfile.TemporaryDirectory() as tmp:
+            track_dir = Path(tmp) / "track" / "items" / "demo"
+            track_dir.mkdir(parents=True)
+            # tasks array: T003 before T002, but plan section orders T002 first
+            _write_v2_metadata(
+                track_dir,
+                tasks=[_task("T001", "done", "abc1234"), _task("T003", "todo"), _task("T002", "todo")],
+                sections=[_section("s1", ["T001", "T002", "T003"])],
+                status="in_progress",
+            )
+            task = next_open_task(track_dir)
+            self.assertIsNotNone(task)
+            self.assertEqual(task.id, "T002")
+
+
+class TestTaskCounts(unittest.TestCase):
+
+    def test_task_counts_correct(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            track_dir = Path(tmp) / "track" / "items" / "demo"
+            track_dir.mkdir(parents=True)
+            _write_v2_metadata(
+                track_dir,
+                tasks=[
+                    _task("T001", "done", "abc1234"),
+                    _task("T002", "in_progress"),
+                    _task("T003", "todo"),
+                    _task("T004", "todo"),
+                ],
+                sections=[_section("s1", ["T001", "T002", "T003", "T004"])],
+                status="in_progress",
+            )
+            counts = task_counts(track_dir)
+            self.assertEqual(counts["done"], 1)
+            self.assertEqual(counts["in_progress"], 1)
+            self.assertEqual(counts["todo"], 2)
+            self.assertEqual(counts["total"], 4)
+
+    def test_task_counts_empty(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            track_dir = Path(tmp) / "track" / "items" / "demo"
+            track_dir.mkdir(parents=True)
+            _write_v2_metadata(track_dir, tasks=[], sections=[_section("s1", [])])
+            counts = task_counts(track_dir)
+            self.assertEqual(counts["total"], 0)
+            self.assertEqual(counts["done"], 0)
+            self.assertEqual(counts["in_progress"], 0)
+            self.assertEqual(counts["todo"], 0)
 
 
 if __name__ == "__main__":

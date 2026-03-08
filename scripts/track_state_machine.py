@@ -217,6 +217,46 @@ def set_track_override(
     _save_metadata(track_dir, data, now=now)
 
 
+def next_open_task(track_dir: Path) -> TrackTask | None:
+    """Return the next task to work on: first in_progress, then first todo. None if all done.
+
+    Iterates in canonical plan order (section.task_ids), not raw tasks array order.
+    """
+    data = _load_metadata(track_dir)
+    meta = parse_metadata_v2(data)
+    task_map = {t.id: t for t in meta.tasks}
+
+    # Build ordered task list from plan sections
+    ordered_ids: list[str] = []
+    for section in meta.plan.sections:
+        for tid in section.task_ids:
+            if tid not in ordered_ids:
+                ordered_ids.append(tid)
+
+    # Prioritize in_progress tasks first
+    for tid in ordered_ids:
+        task = task_map.get(tid)
+        if task and task.status == "in_progress":
+            return task
+    for tid in ordered_ids:
+        task = task_map.get(tid)
+        if task and task.status == "todo":
+            return task
+    return None
+
+
+def task_counts(track_dir: Path) -> dict[str, int]:
+    """Return task status counts: {total, todo, in_progress, done}."""
+    data = _load_metadata(track_dir)
+    meta = parse_metadata_v2(data)
+    counts = {"total": 0, "todo": 0, "in_progress": 0, "done": 0}
+    for task in meta.tasks:
+        counts["total"] += 1
+        if task.status in counts:
+            counts[task.status] += 1
+    return counts
+
+
 def sync_rendered_views(
     root: Path,
     *,

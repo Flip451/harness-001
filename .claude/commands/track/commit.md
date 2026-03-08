@@ -28,7 +28,7 @@ Before committing:
 2. If the staged diff is empty or includes unrelated changes, stop and fix staging before continuing.
 3. If the latest active track exists, read `track/registry.md` and confirm it reflects the current track status, next command, and completion state.
 4. If `track/registry.md` is stale for the current track, update and stage it as part of this same commit (pre-commit step, not post-commit):
-   - If this is a **completion commit** — all tasks in `plan.md` are marked done (`[x]`, `[X]`, or `[x] <hash>` variants) — take these actions:
+   - If this is a **completion commit** — all tasks in `metadata.json` have `"status": "done"` (metadata.json is SSoT) — take these actions:
      1. Remove the track row from the `Active Tracks` table.
      2. Add a new row to `Completed Tracks` with columns `Track | Result | Updated` (e.g., `Done | YYYY-MM-DD`).
      3. In the `Current Focus` section, set `Latest active track` to the next remaining active track, or `None yet` if none remain. Set `Next recommended command` and `Last updated` accordingly.
@@ -82,7 +82,7 @@ and mention this in the summary.
 ## Task Summary: <brief description>
 
 **Track:** <track-id or "no-track">
-**Task:** <task name from plan.md [x] item, or commit subject>
+**Task:** <task description from metadata.json done task, or commit subject>
 **Date:** <YYYY-MM-DD>
 
 ### Changes

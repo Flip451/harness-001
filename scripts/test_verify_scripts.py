@@ -489,6 +489,9 @@ class VerifyScriptsTest(unittest.TestCase):
 
         self.assertEqual(result.returncode, 1)
         self.assertIn("plan.md is out of sync with metadata.json", result.stdout)
+        self.assertIn("Read-only violation", result.stdout)
+        self.assertIn("SSoT guidance", result.stdout)
+        self.assertIn("transition_task()", result.stdout)
 
     def test_verify_track_metadata_rejects_unsupported_schema_version(self) -> None:
         """schema_version other than 2 should be rejected."""

@@ -10,9 +10,9 @@ as `.takt/pending-note.md`. This file will be applied to the commit by `/track:c
 ## Steps
 
 1. Find the latest track: look for the most recently modified directory under `track/items/`.
-2. Read `spec.md` and `plan.md` from that track.
-3. Identify recently completed tasks: `[x]` items in `plan.md` (especially those without a
-   commit hash, indicating completion in the current session).
+2. Read `spec.md` and `metadata.json` from that track (metadata.json is SSoT for task status).
+3. Identify recently completed tasks: tasks with `"status": "done"` in `metadata.json`
+   (especially those without a `commit_hash`, indicating completion in the current session).
 4. Inspect modified files: run `git status --short` to list all changed/untracked files,
    and `git diff --stat` (unstaged) or `git diff --cached --stat` (staged) for detail.
    Do NOT rely on `git diff HEAD~1 --stat` — the takt workflow runs with `--skip-git`,
@@ -25,17 +25,17 @@ as `.takt/pending-note.md`. This file will be applied to the commit by `/track:c
 Write `.takt/pending-note.md` with exactly this structure:
 
 ```
-## Task Summary: <brief task description from the completed plan.md item>
+## Task Summary: <brief task description from the completed metadata.json task>
 
 **Track:** <track-id (directory name under track/items/)>
-**Task:** <task name from the [x] item in plan.md>
+**Task:** <task description from the done task in metadata.json>
 **Date:** <YYYY-MM-DD>
 
 ### Changes
 - <filename>: <what changed and why — one line per key file, max 10 bullets>
 
 ### Why
-<1–3 sentences from spec.md or plan.md rationale explaining the purpose of this change>
+<1–3 sentences from spec.md or metadata.json context explaining the purpose of this change>
 ```
 
 ## Rules

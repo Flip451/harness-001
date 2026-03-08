@@ -15,8 +15,9 @@ strictly following the Red → Green → Refactor TDD cycle.
 
 ### Before Starting
 
-1. Read `track/items/<id>/plan.md` — understand the task list
-2. Mark the current task as in-progress (`[ ]` → `[~]`)
+1. Read `track/items/<id>/metadata.json` — understand the task list and status
+2. Transition the current task to in-progress via `transition_task()` API
+   (metadata.json is SSoT; do NOT edit plan.md checkboxes directly)
 3. Read `track/tech-stack.md` — confirm crates and patterns to use
 4. Read `.claude/rules/04-coding-principles.md` — follow Rust principles
 5. If you will use `cargo make *-exec`, confirm `cargo make tools-up` already started `tools-daemon`. Otherwise switch to `run --rm` commands.
@@ -65,8 +66,9 @@ container startup overhead on every iteration.
 
 ### After Each Task
 
-- Update `track/items/<id>/plan.md`: `[~]` → `[x]`
-- If a real git commit exists later, append its short hash to the completed `[x]` entry
+- Transition the task to done via `transition_task(track_dir, task_id, "done")`
+  (metadata.json is SSoT; plan.md is auto-generated — do NOT edit it directly)
+- If a real git commit exists later, pass `commit_hash=` to `transition_task()`
 - Run `cargo make test-exec` to confirm no regressions
 
 ## Rust Rules (Strict)

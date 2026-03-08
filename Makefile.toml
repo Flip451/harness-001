@@ -115,6 +115,7 @@ args = [
   "scripts/test_track_markdown.py",
   "scripts/test_track_state_machine.py",
   "scripts/test_track_registry.py",
+  "scripts/test_takt_personas.py",
 ]
 
 [tasks.scripts-selftest]
