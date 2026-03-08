@@ -33,16 +33,18 @@ mod tests {
 
 ```rust
 // tests/user_integration.rs
-#[tokio::test]
-async fn test_register_user_flow() {
+#[test]
+fn test_register_user_flow() {
     let repo = MockUserRepository::new();
     let use_case = RegisterUserUseCase::new(Arc::new(repo));
     let result = use_case.execute(RegisterUserCommand {
         email: "alice@example.com".to_string(),
-    }).await;
+    });
     assert!(result.is_ok());
 }
 ```
+
+> **Note**: `track/tech-stack.md` で async runtime を採用した場合は `#[tokio::test]` + `async fn` に切り替える。
 
 ### Naming Convention
 
@@ -61,11 +63,14 @@ test_{target}_{condition}_{expected_result}
 use mockall::automock;
 
 #[automock]
-#[async_trait]
 pub trait UserRepository: Send + Sync {
-    async fn find_by_email(&self, email: &Email) -> Result<Option<User>, DomainError>;
+    fn find_by_email(&self, email: &Email) -> Result<Option<User>, DomainError>;
 }
 ```
+
+> **Note**: `track/tech-stack.md` で async runtime を採用した場合は native `async fn in trait`
+> （Rust 1.75+）または `async-trait` クレートと組み合わせる。
+> `mockall` は `#[automock]` + `#[async_trait]` の順で属性を付与する。
 
 ## Commands
 

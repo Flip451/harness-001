@@ -80,28 +80,28 @@ All public items must have `///` comments：
 /// # Examples
 ///
 /// ```rust
-/// let user = register_user("alice@example.com").await?;
+/// let user = register_user("alice@example.com")?;
 /// ```
-pub async fn register_user(email: &str) -> Result<User, DomainError> {
+pub fn register_user(email: &str) -> Result<User, DomainError> {
     // ...
 }
 ```
 
 ## Trait Design
 
-> **Note**: The async examples below apply when an async runtime (e.g., tokio) is chosen.
-> Confirm `track/tech-stack.md` runtime decision before adopting `async_trait`.
+Sync baseline（テンプレート初期状態）：
 
 ```rust
-use async_trait::async_trait;
-
 /// Port: defines the contract for user persistence.
-#[async_trait]
 pub trait UserRepository: Send + Sync {
-    async fn save(&self, user: &User) -> Result<(), DomainError>;
-    async fn find_by_id(&self, id: UserId) -> Result<Option<User>, DomainError>;
+    fn save(&self, user: &User) -> Result<(), DomainError>;
+    fn find_by_id(&self, id: UserId) -> Result<Option<User>, DomainError>;
 }
 ```
+
+> **Note**: async runtime（tokio 等）を `track/tech-stack.md` で採用した場合は、
+> native `async fn in trait`（Rust 1.75+）を優先する。`async-trait` クレートは
+> dyn dispatch（object safety）や明示的な future auto-trait bounds が必要な場合に使用する。
 
 ## Import Organization
 
@@ -128,7 +128,7 @@ use crate::errors::AppError;
 let user = find_user(id).unwrap();
 
 // ✅ Use ? operator
-let user = find_user(id).await?;
+let user = find_user(id)?;
 
 // ❌ String as domain ID
 fn find_user(id: String) {}
@@ -137,8 +137,8 @@ fn find_user(id: String) {}
 fn find_user(id: UserId) {}
 
 // ❌ Silent error swallowing
-let _ = something().await;
+let _ = something();
 
 // ✅ Explicit handling
-something().await.map_err(|e| tracing::error!("Failed: {e}"))?;
+something().map_err(|e| tracing::error!("Failed: {e}"))?;
 ```

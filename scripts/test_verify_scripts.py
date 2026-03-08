@@ -1664,5 +1664,44 @@ class VerifyScriptsTest(unittest.TestCase):
         self.assertIn("flowchart TD", planner_template)
 
 
+    # --- async-trait drift prevention ---
+
+    # --- async-trait drift prevention ---
+    # These tests verify the template's DEFAULT examples use sync traits.
+    # When a project adopts an async runtime via track/tech-stack.md,
+    # these files should be updated and these tests adjusted accordingly.
+
+    def test_rules_04_uses_sync_trait_baseline(self) -> None:
+        """04-coding-principles.md should use sync trait examples by default."""
+        content = (PROJECT_ROOT / ".claude" / "rules" / "04-coding-principles.md").read_text(encoding="utf-8")
+        self.assertNotIn("#[async_trait]", content)
+        # Async note should point to tech-stack decision
+        self.assertIn("track/tech-stack.md", content)
+
+    def test_rules_05_uses_sync_mock_baseline(self) -> None:
+        """05-testing.md should use sync mock examples by default."""
+        content = (PROJECT_ROOT / ".claude" / "rules" / "05-testing.md").read_text(encoding="utf-8")
+        # Code blocks should not contain async-trait attribute or tokio test macro.
+        # Note: conditional notes in blockquotes (> ...) may mention these for guidance,
+        # so we check that they don't appear as actual code (preceded by newline, not >).
+        import re
+        # No #[async_trait] as actual code (not inside a > blockquote line)
+        async_attr_in_code = re.findall(r"^(?!>).*#\[async_trait\]", content, re.MULTILINE)
+        self.assertEqual(async_attr_in_code, [], "async_trait attribute found in code blocks")
+        # No #[tokio::test] as actual code
+        tokio_in_code = re.findall(r"^(?!>).*#\[tokio::test\]", content, re.MULTILINE)
+        self.assertEqual(tokio_in_code, [], "tokio::test macro found in code blocks")
+        self.assertIn("#[automock]", content)
+        # Async note should point to tech-stack decision
+        self.assertIn("track/tech-stack.md", content)
+
+    def test_styleguide_uses_sync_trait_baseline(self) -> None:
+        """code_styleguides/rust.md should use sync trait baseline by default."""
+        content = (PROJECT_ROOT / "track" / "code_styleguides" / "rust.md").read_text(encoding="utf-8")
+        self.assertNotIn("use async_trait::async_trait;", content)
+        self.assertNotIn("#[async_trait]", content)
+        self.assertIn("track/tech-stack.md", content)
+
+
 if __name__ == "__main__":
     unittest.main()

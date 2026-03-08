@@ -27,8 +27,8 @@ impl Email {
 let user = find_user(id).unwrap();
 
 // Good: ? operator
-pub async fn find_user(id: UserId) -> Result<User, AppError> {
-    let user = self.repo.find_by_id(id).await?;
+pub fn find_user(&self, id: UserId) -> Result<User, AppError> {
+    let user = self.repo.find_by_id(id)?;
     Ok(user)
 }
 ```
@@ -38,19 +38,21 @@ pub async fn find_user(id: UserId) -> Result<User, AppError> {
 インフラ依存を Trait で分離する：
 
 ```rust
-// Port (domain layer)
-#[async_trait]
+// Port (domain layer) — sync baseline
 pub trait UserRepository: Send + Sync {
-    async fn save(&self, user: &User) -> Result<(), DomainError>;
+    fn save(&self, user: &User) -> Result<(), DomainError>;
 }
 
 // Adapter (infrastructure layer)
 pub struct PostgresUserRepository { pool: PgPool }
-#[async_trait]
 impl UserRepository for PostgresUserRepository {
-    async fn save(&self, user: &User) -> Result<(), DomainError> { ... }
+    fn save(&self, user: &User) -> Result<(), DomainError> { ... }
 }
 ```
+
+> **Note**: async runtime（tokio 等）を `track/tech-stack.md` で採用した場合は、
+> native `async fn in trait`（Rust 1.75+）を優先する。`async-trait` クレートは
+> dyn dispatch（object safety）や明示的な future auto-trait bounds が必要な場合に使用する。
 
 ## Naming Conventions
 
