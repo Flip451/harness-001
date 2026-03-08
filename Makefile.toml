@@ -114,6 +114,7 @@ args = [
   "scripts/test_track_schema.py",
   "scripts/test_track_markdown.py",
   "scripts/test_track_state_machine.py",
+  "scripts/test_track_registry.py",
 ]
 
 [tasks.scripts-selftest]
@@ -375,6 +376,12 @@ description = "[internal] Verify orchestra hooks, delegation, and agent definiti
 script_runner = "@shell"
 script = ['"${PYTHON_BIN:-python3}" scripts/verify_orchestra_guardrails.py']
 
+[tasks.verify-track-registry-local]
+private = true
+description = "[internal] Verify track registry.md is in sync with metadata.json"
+script_runner = "@shell"
+script = ['"${PYTHON_BIN:-python3}" scripts/verify_track_registry.py']
+
 [tasks.verify-latest-track-local]
 private = true
 description = "[internal] Verify latest track has spec.md, plan.md, and verification.md"
@@ -395,7 +402,7 @@ dependencies = ["fmt-check-local", "clippy-local", "test-local", "deny-local", "
 [tasks.ci-local]
 private = true
 description = "[internal] Run local CI checks"
-dependencies = ["fmt-check-local", "clippy-local", "test-local", "deny-local", "scripts-selftest-local", "hooks-selftest-local", "check-layers-local", "verify-arch-docs-local", "verify-plan-progress-local", "verify-track-metadata-local", "verify-tech-stack-local", "verify-orchestra-local", "verify-latest-track-local"]
+dependencies = ["fmt-check-local", "clippy-local", "test-local", "deny-local", "scripts-selftest-local", "hooks-selftest-local", "check-layers-local", "verify-arch-docs-local", "verify-plan-progress-local", "verify-track-metadata-local", "verify-track-registry-local", "verify-tech-stack-local", "verify-orchestra-local", "verify-latest-track-local"]
 
 # Compose wrappers
 [tasks.fmt]
@@ -515,6 +522,12 @@ args = ["compose", "run", "--rm", "tools", "cargo", "make", "--allow-private", "
 # Note: unlike verify-orchestra (docker compose), this task runs directly on the
 # host because it only uses bash/find and needs no Rust toolchain. When called via
 # ci-local, it already runs inside the Docker container that ci-local executes in.
+[tasks.verify-track-registry]
+description = "[gate] Verify track registry.md sync (docker compose)"
+dependencies = ["prepare-local-cache-dirs"]
+command = "docker"
+args = ["compose", "run", "--rm", "tools", "cargo", "make", "--allow-private", "verify-track-registry-local"]
+
 [tasks.verify-latest-track]
 description = "[gate] Verify latest track files (host, no docker; uses bash/find only)"
 command = "cargo"

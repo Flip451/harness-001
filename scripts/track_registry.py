@@ -1,0 +1,140 @@
+"""track_registry.py — Render registry.md from track metadata.json files.
+
+registry.md is a read-only view generated from metadata.json (SSoT).
+The output is deterministic: same metadata → same registry.md content.
+"""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+from track_schema import TrackMetadataV2, parse_metadata_v2
+
+
+# Status values that belong in the Active Tracks table
+_ACTIVE_STATUSES = {"planned", "in_progress", "blocked", "cancelled"}
+# Status values that belong in the Completed Tracks table
+_DONE_STATUSES = {"done"}
+
+
+def _next_command_for_status(status: str) -> str:
+    """Suggest the next /track:* command based on track status."""
+    if status == "planned":
+        return "`/track:implement`"
+    if status == "in_progress":
+        return "`/track:full-cycle <task>`"
+    if status == "blocked":
+        return "`/track:status`"
+    if status == "cancelled":
+        return "`/track:new <feature>`"
+    return "`/track:status`"
+
+
+def _format_date(iso_timestamp: str) -> str:
+    """Extract YYYY-MM-DD from an ISO timestamp."""
+    return iso_timestamp[:10] if len(iso_timestamp) >= 10 else iso_timestamp
+
+
+def collect_track_metadata(root: Path) -> list[TrackMetadataV2]:
+    """Collect and parse all v2 track metadata, sorted by updated_at descending."""
+    track_root = root / "track" / "items"
+    if not track_root.is_dir():
+        return []
+
+    results: list[TrackMetadataV2] = []
+    for track_dir in sorted(track_root.iterdir()):
+        if not track_dir.is_dir():
+            continue
+        metadata_file = track_dir / "metadata.json"
+        if not metadata_file.exists():
+            continue
+        try:
+            data = json.loads(metadata_file.read_text(encoding="utf-8"))
+        except (json.JSONDecodeError, OSError):
+            continue
+        if not isinstance(data, dict) or data.get("schema_version") != 2:
+            continue
+        results.append(parse_metadata_v2(data))
+
+    # Sort by updated_at descending (most recently updated first)
+    results.sort(key=lambda m: m.updated_at, reverse=True)
+    return results
+
+
+def render_registry(tracks: list[TrackMetadataV2]) -> str:
+    """Render registry.md content from a list of track metadata.
+
+    Output is deterministic: same input → same output.
+    """
+    active = [t for t in tracks if t.status in _ACTIVE_STATUSES]
+    completed = [t for t in tracks if t.status in _DONE_STATUSES]
+
+    lines: list[str] = []
+
+    # Header
+    lines.append("# Track Registry")
+    lines.append("")
+    lines.append("> このファイルはすべてのトラックの一覧と現在地を管理します。")
+    lines.append("> `/track:new` で自動更新されます。")
+    lines.append("> `/track:status` はこのファイルを入口にして現在地を要約します。")
+    lines.append("> 各トラックは `spec.md` / `plan.md` / `metadata.json` / `verification.md` を持つ前提です。")
+    lines.append("")
+
+    # Current Focus
+    lines.append("## Current Focus")
+    lines.append("")
+    if active:
+        latest = active[0]
+        lines.append(f"- Latest active track: `{latest.id}`")
+        lines.append(f"- Next recommended command: {_next_command_for_status(latest.status)}")
+        lines.append(f"- Last updated: `{_format_date(latest.updated_at)}`")
+    else:
+        lines.append("- Latest active track: `None yet`")
+        lines.append("- Next recommended command: `/track:new <feature>`")
+        lines.append("- Last updated: `YYYY-MM-DD`")
+    lines.append("")
+
+    # Active Tracks
+    lines.append("## Active Tracks")
+    lines.append("")
+    lines.append("| Track | Status | Next | Updated |")
+    lines.append("|------|--------|------|---------|")
+    if active:
+        for t in active:
+            lines.append(
+                f"| {t.id} | {t.status} | {_next_command_for_status(t.status)} | {_format_date(t.updated_at)} |"
+            )
+    else:
+        lines.append("| _No active tracks yet_ | - | `/track:new <feature>` | - |")
+    lines.append("")
+
+    # Completed Tracks
+    lines.append("## Completed Tracks")
+    lines.append("")
+    lines.append("| Track | Result | Updated |")
+    lines.append("|------|--------|---------|")
+    if completed:
+        for t in completed:
+            lines.append(f"| {t.id} | Done | {_format_date(t.updated_at)} |")
+    else:
+        lines.append("| _No completed tracks yet_ | - | - |")
+    lines.append("")
+
+    # Footer
+    lines.append("---")
+    lines.append("")
+    lines.append("Use `/track:new <feature>` to start a new feature or bugfix track.")
+    lines.append("")
+
+    return "\n".join(lines)
+
+
+def write_registry(root: Path) -> Path:
+    """Collect metadata, render registry.md, and write it. Returns the path."""
+    tracks = collect_track_metadata(root)
+    content = render_registry(tracks)
+    registry_path = root / "track" / "registry.md"
+    registry_path.parent.mkdir(parents=True, exist_ok=True)
+    registry_path.write_text(content, encoding="utf-8")
+    return registry_path

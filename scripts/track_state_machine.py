@@ -19,6 +19,7 @@ from track_schema import (
     parse_metadata_v2,
 )
 from track_markdown import render_plan
+from track_registry import collect_track_metadata, render_registry
 
 
 class TransitionError(Exception):
@@ -221,7 +222,7 @@ def sync_rendered_views(
     *,
     track_id: str | None = None,
 ) -> list[Path]:
-    """Render plan.md from metadata.json for specified or all tracks."""
+    """Render plan.md and registry.md from metadata.json for specified or all tracks."""
     changed: list[Path] = []
     track_root = root / "track" / "items"
 
@@ -244,5 +245,15 @@ def sync_rendered_views(
         plan_file = track_dir / "plan.md"
         plan_file.write_text(plan_content, encoding="utf-8")
         changed.append(plan_file)
+
+    # Render registry.md (always uses all tracks, regardless of track_id filter)
+    tracks = collect_track_metadata(root)
+    registry_content = render_registry(tracks)
+    registry_path = root / "track" / "registry.md"
+    registry_path.parent.mkdir(parents=True, exist_ok=True)
+    old_content = registry_path.read_text(encoding="utf-8") if registry_path.exists() else None
+    if old_content != registry_content:
+        registry_path.write_text(registry_content, encoding="utf-8")
+        changed.append(registry_path)
 
     return changed
