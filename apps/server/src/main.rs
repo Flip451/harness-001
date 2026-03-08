@@ -1,3 +1,8 @@
+// WARNING: This is a synchronous single-threaded stub server for template demonstration only.
+// Connection handling runs serially on the main thread, causing head-of-line blocking.
+// Before extending this for production use, replace with an async runtime (e.g. tokio + axum)
+// or at minimum add thread-per-connection handling. See track/tech-stack.md for stack decisions.
+
 use domain::new_user;
 use infrastructure::InMemoryUserRepository;
 use std::env;
