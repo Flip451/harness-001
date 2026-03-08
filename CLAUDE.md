@@ -206,6 +206,9 @@ Core guardrails:
 - Keep `track/tech-stack.md` free of blocking `TODO:` before implementation
 - Keep `track/registry.md`, `spec.md`, `plan.md`, and `verification.md` synchronized
 - Keep `cargo make ci`, `cargo make deny`, and `cargo make verify-*` as reproducible final gates (`run --rm`)
+- Before committing code changes, run the `reviewer` capability review cycle
+  (review → fix → review → ... → no findings). Do not commit until the reviewer
+  reports zero findings. The reviewer provider is resolved via `.claude/agent-profiles.json`.
 
 Operational details live in:
 

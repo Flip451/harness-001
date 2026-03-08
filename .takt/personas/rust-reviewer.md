@@ -11,6 +11,12 @@ Focus on Rust-specific concerns that are easy to miss.
 
 {{REVIEWER_PROFILE_NOTE}}
 
+## Before Reviewing
+
+1. Read `track/items/<id>/spec.md`, `track/items/<id>/plan.md`, and `track/items/<id>/metadata.json` to understand the intended design
+2. Read every convention file listed in the `## 関連規約（実装前に必読）` section of `plan.md`
+3. Check `docs/external-guides.json` for relevant guide summaries; use summaries before opening cached raw documents
+
 ## Review Checklist
 
 ### Correctness

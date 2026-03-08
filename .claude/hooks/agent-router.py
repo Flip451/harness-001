@@ -396,9 +396,11 @@ EXTERNAL_GUIDES_PREFIX = "[External Guide Context]"
 EXTERNAL_GUIDES_COMMAND_TRIGGERS = [
     "/track:plan",
     "/track:implement",
+    "/track:review",
     "/track:full-cycle",
     "cargo make takt-full-cycle",
     "cargo make takt-spec-to-impl",
+    "cargo make takt-impl-review",
     "cargo make takt-tdd-cycle",
 ]
 CAPABILITY_DESCRIPTIONS = {
