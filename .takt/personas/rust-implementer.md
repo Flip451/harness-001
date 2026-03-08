@@ -95,8 +95,10 @@ cargo make check       # reproducible run --rm path
 cargo build            # host-only fallback when explicitly needed
 
 # Test — exec (fast, requires tools-daemon running)
-cargo make test-one-exec {test_name}  # single test
-cargo make test-exec                  # full suite
+# In parallel Agent Teams, prefer test-one-exec to avoid target/ lock contention.
+# Reserve test-exec / check-exec for integration phases or a single worker.
+cargo make test-one-exec {test_name}  # single test (parallel-safe)
+cargo make test-exec                  # full suite (single worker only when parallel)
 
 # Test — run --rm (no daemon needed)
 cargo make test

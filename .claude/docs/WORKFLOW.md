@@ -95,6 +95,7 @@ quality-checker
 tools-daemon 起動中（`cargo make tools-up`）は exec 経由で高速実行できる。
 Agent Teams / `*-exec` ベースの高速ループに入る前に、`tools-daemon` が起動済みか確認する。
 依存追加や `Cargo.lock` 更新が必要な場合は、その変更を 1 つの worker に直列化し、完了後に並列実装へ戻す。
+並列 worker は `test-one-exec` で単一テスト確認を行い、full-suite（`test-exec` / `check-exec`）は統合段階または単一 worker に寄せる（`target/` build lock 競合回避）。
 
 ```
 1. Red Phase:

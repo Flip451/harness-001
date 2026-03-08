@@ -16,6 +16,7 @@ Execution:
 - Use any auto-injected external guide summaries from `docs/external-guides.json` before opening cached raw guide documents.
 - If `$ARGUMENTS` is provided, treat it as implementation scope.
 - Do not modify dependencies or rewrite `Cargo.lock` from multiple workers at once. Serialize `cargo add`, `cargo update`, and any `Cargo.lock`-changing step through a single worker, then resume parallel work.
+- Parallel workers should prefer `cargo make test-one-exec {test_name}` for single-test validation. Reserve full-suite commands (`test-exec`, `check-exec`) for integration phases or a single worker to avoid `target/` build lock contention.
 - Before reporting completion, require `cargo make ci` equivalent validation.
 - Use `transition_task()` to mark completed tasks as `done` (with `commit_hash` when available), then regenerate `plan.md`. If work remains blocked, keep tasks in `in_progress` and report why.
 
