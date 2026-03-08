@@ -209,6 +209,31 @@ Codex will return structured output. Extract and relay to user in Japanese:
 {Potential issues to watch}
 ```
 
+## Iterative Review Loop
+
+For review-fix-review cycles ("修正→レビュー→修正→…→指摘なし"):
+
+1. **Write review prompt** to `tmp/codex-review-prompt.md` with: files to review, design rules, changes since last review, review checklist, output format
+2. **Run Codex** with file reference: `codex exec -m gpt-5.4 --sandbox read-only --full-auto "Read tmp/codex-review-prompt.md for instructions. Then read {files}. Follow the review checklist and output format in the prompt file."`
+3. **Add RED tests** for each finding (TDD)
+4. **Implement GREEN fixes**
+5. **Update review prompt** with "Changes Since Last Review" and repeat from step 2
+6. Stop when Codex returns "LGTM"
+
+### Tips
+
+- Instruct Codex "do not run Python code" if you want text-only analysis (faster)
+- Codex may run code in `read-only` sandbox to verify edge cases — this is fine and often produces better findings
+- Each round's review prompt should reference only the delta, not the full history
+- Keep review prompts under ~2KB; for larger context, tell Codex to read files directly
+
+## Execution Tips
+
+- **Model flag**: use `-m gpt-5.4` (not `--model gpt-5.4-codex`)
+- **Foreground preferred**: `2>&1` captures both stdout and stderr reliably; `2>/dev/null` may hide useful diagnostics
+- **Long prompts**: always use the file-based briefing pattern — inline prompts over ~1KB risk shell escaping issues or timeouts
+- **Short prompts**: inline is fine for 1–2 paragraph queries
+
 ## Notes
 
 - Always ask in English for best results

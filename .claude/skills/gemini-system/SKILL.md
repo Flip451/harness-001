@@ -166,10 +166,16 @@ Always save research results before discarding the briefing file:
 .claude/docs/libraries/{crate-name}.md # crate-specific notes
 ```
 
+## Execution Tips
+
+- **Foreground preferred**: `2>&1` captures both stdout and stderr reliably; `2>/dev/null` may hide useful diagnostics
+- **Long prompts**: always use the file-based briefing pattern via stdin — inline `-p` prompts over ~1KB risk shell escaping issues
+- **Short prompts**: inline `-p` is fine for 1–2 paragraph queries
+
 ## Notes
 
 - Ask in English for best results
 - Use `-p` flag for prompts (not interactive mode)
-- `2>/dev/null` to suppress error output
+- `2>&1` is safer than `2>/dev/null` for debugging; use the latter only in production hooks
 - For very large codebases, specify which directories to focus on
 - Summarize results to 5–10 bullet points before reporting to user

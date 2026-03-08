@@ -177,6 +177,193 @@ WORKFLOW_TRIGGERS = {
     ],
 }
 
+# ================================================================
+# Weighted scoring constants and cue classification
+# ================================================================
+
+INTENT_WEIGHT = 4
+INTERROGATIVE_WEIGHT = 3
+DOMAIN_WEIGHT = 1
+CLEAR_MIN_SCORE = 4
+CLEAR_MIN_MARGIN = 2
+
+# Interrogative patterns that signal planner intent even without explicit planning verbs.
+PLANNER_INTENT_PATTERNS = [
+    # English interrogative patterns
+    re.compile(r"\bshould\s+(?:we|i|you)\b", re.IGNORECASE),
+    re.compile(r"\bhow\s+should\b", re.IGNORECASE),
+    re.compile(r"\bcould\s+(?:we|i)\b", re.IGNORECASE),
+    re.compile(r"\bwould\s+(?:it|we)\s+be\s+better\b", re.IGNORECASE),
+    # Japanese interrogative patterns
+    re.compile(r"べきか"),
+    re.compile(r"どうすべき"),
+    re.compile(r"したほうがいい"),
+    re.compile(r"していいか"),
+]
+
+# Scored cues: intent cues express action type (+4), domain cues express topic (+1).
+# Per-capability, only the higher family scores (intent XOR domain, not both).
+SCORED_CUES: dict[str, dict[str, list[str]]] = {
+    "planner": {
+        "intent": [
+            "設計", "どう設計",
+            "計画", "計画を立てて", "計画して", "実装計画",
+            "どちらがいい", "比較して", "トレードオフ", "検討して",
+            "迷ってる", "設計したい",
+            "compare", "trade-off", "tradeoff", "which is better",
+            "red green refactor",
+        ],
+        "domain": [
+            "アーキテクチャ",
+            "深く", "所有権", "ライフタイム", "借用",
+            "トレイト設計", "ジェネリクス",
+            "design", "architecture", "architect",
+            "plan", "planning",
+            "ownership", "lifetime", "borrow",
+            "trait design", "generics",
+            "tdd",
+            "hexagonal", "domain layer", "usecase layer",
+            "ddd", "command pattern", "query pattern",
+            "arc vs", "box vs", "rc vs",
+            "async-trait vs", "rpitit",
+            "method signature", "return type",
+            "option vs", "clone vs borrow", "owned vs borrowed",
+            "deeply", "think", "analyze",
+            "考えて", "分析して",
+        ],
+    },
+    "implementer": {
+        "intent": [
+            "実装して", "テストして", "どう実装",
+            "リファクタリング", "リファクタ",
+            "implement", "write tests", "how to implement",
+            "refactor", "simplify",
+        ],
+        "domain": [
+            "実装", "テスト", "実装方法", "パフォーマンス", "最適化",
+            "test", "implementation", "complex", "performance", "optimize",
+        ],
+    },
+    "debugger": {
+        "intent": [
+            "なぜ動かない", "デバッグ",
+            "debug", "not working",
+        ],
+        "domain": [
+            "エラー", "バグ",
+            "error", "bug", "fails",
+            "compile", "compiler error", "lifetime mismatch",
+            "コンパイル通らない", "コンパイルエラー", "コンパイル",
+            "e0382", "e0505", "e0507", "e0277", "e0308",
+            "moved value", "borrow conflict", "cannot borrow",
+        ],
+    },
+    "reviewer": {
+        "intent": [
+            "レビュー", "コードレビュー", "見てほしい", "確認してほしい",
+            "review",
+        ],
+        "domain": [
+            "正しさ",
+            "rust patterns",
+            "イディオマティック", "idiomatic",
+        ],
+    },
+    "researcher": {
+        "intent": [
+            "調べて", "リサーチ", "調査", "サーベイ",
+            "research", "investigate", "survey",
+        ],
+        "domain": [
+            "最新", "ドキュメント", "クレート", "ライブラリ", "パッケージ",
+            "コードベース", "リポジトリ", "全体構造", "理解して", "把握して",
+            "latest", "documentation", "docs",
+            "crate", "library", "package", "framework",
+            "codebase", "repository", "project structure",
+            "understand", "analyze the code",
+            "look up", "find out",
+        ],
+    },
+}
+
+# Priority order for tie-breaking: planner is the safest default.
+SCORING_TIEBREAK_ORDER = ("planner", "debugger", "reviewer", "implementer", "researcher")
+
+
+def _has_planner_interrogative(prompt_lower: str) -> bool:
+    """Check if prompt contains a planner interrogative pattern."""
+    return any(p.search(prompt_lower) for p in PLANNER_INTENT_PATTERNS)
+
+
+def score_keywords(prompt_lower: str) -> dict[str, int]:
+    """Score prompt against each capability using intent/domain cue weights.
+
+    Per capability, only the higher family scores (intent beats domain).
+    Each family is capped at 1 hit.
+    """
+    scores: dict[str, int] = {cap: 0 for cap in SCORED_CUES}
+    has_interrogative = _has_planner_interrogative(prompt_lower)
+    for capability, families in SCORED_CUES.items():
+        intent_hit = any(
+            trigger_matches(prompt_lower, t) for t in families.get("intent", [])
+        )
+        # Planner also checks interrogative regex patterns (lower weight).
+        interrogative_hit = False
+        if capability == "planner" and not intent_hit and has_interrogative:
+            interrogative_hit = True
+        if intent_hit:
+            scores[capability] = INTENT_WEIGHT
+        elif interrogative_hit:
+            scores[capability] = INTERROGATIVE_WEIGHT
+        else:
+            domain_hit = any(
+                trigger_matches(prompt_lower, t) for t in families.get("domain", [])
+            )
+            if domain_hit:
+                scores[capability] = DOMAIN_WEIGHT
+    # When a planner interrogative is present ("should we", "could we", etc.),
+    # demote implementer intent to domain — the user is asking for advice, not action.
+    if has_interrogative and scores.get("implementer", 0) >= INTENT_WEIGHT:
+        scores["implementer"] = DOMAIN_WEIGHT
+    return scores
+
+
+def is_clear(scores: dict[str, int]) -> bool:
+    """Return True when the top scorer has a decisive margin."""
+    sorted_scores = sorted(scores.values(), reverse=True)
+    top = sorted_scores[0]
+    second = sorted_scores[1] if len(sorted_scores) > 1 else 0
+    return top >= CLEAR_MIN_SCORE and (top - second) >= CLEAR_MIN_MARGIN
+
+
+def _top_capability(scores: dict[str, int]) -> str | None:
+    """Return highest-scoring capability, using tiebreak order on ties."""
+    max_score = max(scores.values())
+    if max_score <= 0:
+        return None
+    for cap in SCORING_TIEBREAK_ORDER:
+        if scores.get(cap) == max_score:
+            return cap
+    return None
+
+
+def _find_scored_trigger(prompt_lower: str, capability: str) -> str:
+    """Find the first matching trigger string for a scored capability."""
+    families = SCORED_CUES.get(capability, {})
+    for trigger in families.get("intent", []):
+        if trigger_matches(prompt_lower, trigger):
+            return trigger
+    if capability == "planner":
+        for pattern in PLANNER_INTENT_PATTERNS:
+            m = pattern.search(prompt_lower)
+            if m:
+                return m.group(0)
+    for trigger in families.get("domain", []):
+        if trigger_matches(prompt_lower, trigger):
+            return trigger
+    return capability
+
+
 MULTIMODAL_PREFIX = "[Multimodal Routing]"
 MULTIMODAL_TEMPLATE = (
     "{prefix} Found '{trigger}' in prompt. "
@@ -281,18 +468,44 @@ def detect_agent(prompt: str) -> tuple[str | None, str, bool]:
                 if trigger_matches(prompt_lower, trigger):
                     return "reviewer", trigger, False
 
-    # Phase 3: Strong debugger signals beat planner triggers like "借用" / "ownership".
-    strong_match = STRONG_DEBUGGER_PATTERN.search(prompt_lower)
-    if strong_match:
-        return "debugger", strong_match.group(0), False
+    # Phase 3: Weighted scoring for remaining capabilities.
+    scores = score_keywords(prompt_lower)
 
-    # Phase 4: Remaining capabilities in priority order.
-    for capability in ("planner", "debugger", "reviewer", "implementer"):
-        for triggers in CAPABILITY_TRIGGERS[capability].values():
-            for trigger in triggers:
-                if trigger_matches(prompt_lower, trigger):
-                    return capability, trigger, False
+    # Phase 3a: Detect planner interrogative (shared helper, consistent with scoring).
+    has_interrogative = _has_planner_interrogative(prompt_lower)
+    planner_score = scores.get("planner", 0)
 
+    # Phase 3b: If implementer has intent, skip strong debugger (let scoring decide).
+    has_implementer_intent = scores.get("implementer", 0) >= INTENT_WEIGHT
+
+    # Phase 3c: Strong debugger signals beat planner triggers like "借用" / "ownership",
+    # but skip when:
+    # - implementer has intent (scoring is more accurate)
+    # - planner has intent-level score (+4) — explicit planning verbs beat error tokens
+    # - planner interrogative + demoted implementer verb (user asking advice about action)
+    # Note: pure interrogative + debugger domain (no planner intent/action) → debugger wins.
+    # Ambiguous cases like "Should we use Arc to avoid E0505?" are deferred to Phase 2 LLM.
+    has_demoted_implementer = has_interrogative and any(
+        trigger_matches(prompt_lower, t)
+        for t in SCORED_CUES.get("implementer", {}).get("intent", [])
+    )
+    suppress_debugger = (
+        has_implementer_intent
+        or planner_score >= INTENT_WEIGHT
+        or (has_interrogative and has_demoted_implementer)
+    )
+    if not suppress_debugger:
+        strong_match = STRONG_DEBUGGER_PATTERN.search(prompt_lower)
+        if strong_match:
+            return "debugger", strong_match.group(0), False
+
+    # Phase 3c: Return top scorer (planner wins ties).
+    top_cap = _top_capability(scores)
+    if top_cap and scores[top_cap] > 0:
+        trigger = _find_scored_trigger(prompt_lower, top_cap)
+        return top_cap, trigger, False
+
+    # Phase 4: Workflow triggers (last resort).
     for triggers in WORKFLOW_TRIGGERS.values():
         for trigger in triggers:
             if trigger_matches(prompt_lower, trigger):

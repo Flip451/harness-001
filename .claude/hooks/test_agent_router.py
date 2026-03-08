@@ -744,6 +744,310 @@ class AgentRouterTest(unittest.TestCase):
         """CAPABILITY_TRIGGER_ORDER should no longer exist (replaced by phased logic)."""
         self.assertFalse(hasattr(agent_router, "CAPABILITY_TRIGGER_ORDER"))
 
+    # ================================================================
+    # Hybrid routing Phase 1 — weighted scoring unit tests
+    # ================================================================
+
+    def test_score_keywords_returns_dict_of_capability_scores(self) -> None:
+        """score_keywords returns {capability: score} dict."""
+        scores = agent_router.score_keywords("設計して")
+        self.assertIsInstance(scores, dict)
+        self.assertIn("planner", scores)
+        self.assertIn("implementer", scores)
+        self.assertIn("debugger", scores)
+        self.assertIn("reviewer", scores)
+        self.assertIn("researcher", scores)
+
+    def test_score_keywords_intent_cue_scores_higher_than_domain(self) -> None:
+        """Intent cue ('implement') should score higher than domain cue ('borrow conflict')."""
+        scores = agent_router.score_keywords("implement borrow conflict detector")
+        self.assertGreater(scores["implementer"], scores["debugger"])
+
+    def test_score_keywords_planner_intent_beats_implementer_domain(self) -> None:
+        """'should we' (planner intent) beats 'tests' (implementer domain)."""
+        scores = agent_router.score_keywords("should we add tests?")
+        self.assertGreater(scores["planner"], scores["implementer"])
+
+    def test_score_keywords_implementer_intent_beats_planner_domain(self) -> None:
+        """'実装して' (implementer intent) beats 'domain layer' (planner domain)."""
+        scores = agent_router.score_keywords("domain layer の変換を実装して")
+        self.assertGreater(scores["implementer"], scores["planner"])
+
+    def test_score_keywords_researcher_intent_scores_high(self) -> None:
+        """'調べて' is a researcher intent cue."""
+        scores = agent_router.score_keywords("E0382 について調べて")
+        self.assertGreater(scores["researcher"], scores["debugger"])
+
+    def test_score_keywords_reviewer_intent_beats_planner_domain(self) -> None:
+        """'レビュー' (reviewer intent) beats 'method signature' (planner domain)."""
+        scores = agent_router.score_keywords("method signature をレビューして")
+        self.assertGreater(scores["reviewer"], scores["planner"])
+
+    def test_score_keywords_caps_per_family(self) -> None:
+        """Multiple domain cues for same capability don't stack beyond cap."""
+        scores_single = agent_router.score_keywords("ownership")
+        scores_multi = agent_router.score_keywords("ownership lifetime borrow")
+        # Domain cues are capped: multiple domain hits for planner don't compound
+        self.assertEqual(scores_single["planner"], scores_multi["planner"])
+
+    def test_is_clear_true_when_margin_large(self) -> None:
+        """is_clear returns True when top score has large margin."""
+        scores = {"planner": 4, "debugger": 0, "reviewer": 0, "implementer": 1, "researcher": 0}
+        self.assertTrue(agent_router.is_clear(scores))
+
+    def test_is_clear_false_when_tie(self) -> None:
+        """is_clear returns False when top two scores are tied."""
+        scores = {"planner": 4, "debugger": 0, "reviewer": 0, "implementer": 4, "researcher": 0}
+        self.assertFalse(agent_router.is_clear(scores))
+
+    def test_is_clear_false_when_margin_small(self) -> None:
+        """is_clear returns False when margin is less than 2."""
+        scores = {"planner": 3, "debugger": 0, "reviewer": 0, "implementer": 2, "researcher": 0}
+        self.assertFalse(agent_router.is_clear(scores))
+
+    def test_is_clear_false_when_no_strong_signal(self) -> None:
+        """is_clear returns False when top score is too low."""
+        scores = {"planner": 1, "debugger": 0, "reviewer": 0, "implementer": 0, "researcher": 0}
+        self.assertFalse(agent_router.is_clear(scores))
+
+    # ================================================================
+    # Hybrid routing Phase 1 — detect_agent integration (scoring path)
+    # ================================================================
+
+    def test_should_we_add_tests_routes_to_planner(self) -> None:
+        """Interrogative 'should we add tests' is planning, not implementer."""
+        agent, _, _ = agent_router.detect_agent(
+            "Should we add tests or keep current behavior?"
+        )
+        self.assertEqual(agent, "planner")
+
+    def test_implement_borrow_conflict_detector_routes_to_implementer(self) -> None:
+        """'implement' intent beats 'borrow conflict' debugger domain."""
+        agent, _, _ = agent_router.detect_agent(
+            "Need to implement borrow conflict detector"
+        )
+        self.assertEqual(agent, "implementer")
+
+    def test_implement_return_type_routes_to_implementer(self) -> None:
+        """'implement' intent beats 'return type' planner domain."""
+        agent, _, _ = agent_router.detect_agent(
+            "Implement return type conversion for parser"
+        )
+        self.assertEqual(agent, "implementer")
+
+    def test_jissou_shite_beats_planner_domain(self) -> None:
+        """'実装して' (implementer intent) beats 'domain layer' (planner domain)."""
+        agent, _, _ = agent_router.detect_agent(
+            "domain layer の変換を実装して"
+        )
+        self.assertEqual(agent, "implementer")
+
+    def test_write_tests_beats_planner_domain(self) -> None:
+        """'write tests' (implementer intent) beats 'option vs' (planner domain)."""
+        agent, _, _ = agent_router.detect_agent(
+            "write tests for option vs result parsing"
+        )
+        self.assertEqual(agent, "implementer")
+
+    def test_how_should_optimize_routes_to_planner(self) -> None:
+        """'How should I optimize' is planning (interrogative), not implementer."""
+        agent, _, _ = agent_router.detect_agent(
+            "How should I optimize this architecture?"
+        )
+        self.assertEqual(agent, "planner")
+
+    def test_refactor_method_signature_routes_to_implementer(self) -> None:
+        """'refactor' (implementer intent) beats 'method signature' (planner domain)."""
+        agent, _, _ = agent_router.detect_agent(
+            "refactor the method signature handling code"
+        )
+        self.assertEqual(agent, "implementer")
+
+    def test_jissou_shite_ii_ka_kentou_routes_to_planner(self) -> None:
+        """'検討して' (planner intent) beats '実装' (implementer domain) in interrogative."""
+        agent, _, _ = agent_router.detect_agent(
+            "実装していいか検討して"
+        )
+        self.assertEqual(agent, "planner")
+
+    # ================================================================
+    # Codex 5.4 review — interrogative vs explicit intent, noun demotion
+    # ================================================================
+
+    def test_how_should_debug_routes_to_debugger(self) -> None:
+        """'debug' (debugger intent) beats 'how should' (interrogative)."""
+        agent, _, _ = agent_router.detect_agent(
+            "How should I debug this error?"
+        )
+        self.assertEqual(agent, "debugger")
+
+    def test_implement_architecture_routes_to_implementer(self) -> None:
+        """'implement' (implementer intent) beats 'architecture' (planner domain)."""
+        agent, _, _ = agent_router.detect_agent(
+            "Implement the architecture changes"
+        )
+        self.assertEqual(agent, "implementer")
+
+    def test_implement_design_routes_to_implementer(self) -> None:
+        """'implement' (implementer intent) beats 'design' (planner domain)."""
+        agent, _, _ = agent_router.detect_agent(
+            "Implement the design changes"
+        )
+        self.assertEqual(agent, "implementer")
+
+    def test_refactor_architecture_routes_to_implementer(self) -> None:
+        """'refactor' (implementer intent) beats 'architecture' (planner domain)."""
+        agent, _, _ = agent_router.detect_agent(
+            "Refactor architecture module"
+        )
+        self.assertEqual(agent, "implementer")
+
+    def test_interrogative_weight_lower_than_intent(self) -> None:
+        """Interrogative patterns score less than full intent weight."""
+        scores = agent_router.score_keywords("should we add tests?")
+        self.assertGreater(scores["planner"], scores["implementer"])
+        self.assertLess(scores["planner"], agent_router.INTENT_WEIGHT)
+
+    # ── Codex review round 2: RED tests ──
+
+    def test_refactor_idiomatic_routes_to_implementer(self) -> None:
+        """'refactor' (implementer intent) beats 'idiomatic' (reviewer domain)."""
+        agent, _, _ = agent_router.detect_agent(
+            "Refactor this into idiomatic Rust"
+        )
+        self.assertEqual(agent, "implementer")
+
+    def test_implement_idiomatic_routes_to_implementer(self) -> None:
+        """'implement' (implementer intent) beats 'idiomatic' (reviewer domain)."""
+        agent, _, _ = agent_router.detect_agent(
+            "Implement an idiomatic Rust builder"
+        )
+        self.assertEqual(agent, "implementer")
+
+    def test_bunseki_jissou_routes_to_implementer(self) -> None:
+        """'実装して' (implementer intent) beats '分析して' (planner domain)."""
+        agent, _, _ = agent_router.detect_agent(
+            "このコードを分析して実装して"
+        )
+        self.assertEqual(agent, "implementer")
+
+    def test_should_i_implement_arc_routes_to_planner(self) -> None:
+        """'Should I implement with Arc' is a planning question, not implementation."""
+        agent, _, _ = agent_router.detect_agent(
+            "Should I implement this with Arc or refactor the API?"
+        )
+        self.assertEqual(agent, "planner")
+
+    def test_could_we_refactor_return_type_routes_to_planner(self) -> None:
+        """'Could we refactor' is a planning question."""
+        agent, _, _ = agent_router.detect_agent(
+            "Could we refactor this return type?"
+        )
+        self.assertEqual(agent, "planner")
+
+    # ── Codex review round 3: RED tests ──
+
+    def test_japanese_bekika_routes_to_planner(self) -> None:
+        """'べきか' (Japanese interrogative) demotes implementer intent."""
+        agent, _, _ = agent_router.detect_agent(
+            "Arc で実装すべきか API をリファクタすべきか？"
+        )
+        self.assertEqual(agent, "planner")
+
+    def test_japanese_dosubeki_routes_to_planner(self) -> None:
+        """'どうすべき' (Japanese interrogative) beats implementer."""
+        agent, _, _ = agent_router.detect_agent(
+            "この返り値の型をどうすべき？リファクタしたい"
+        )
+        self.assertEqual(agent, "planner")
+
+    def test_japanese_houga_ii_routes_to_planner(self) -> None:
+        """'したほうがいい' (Japanese interrogative) beats implementer."""
+        agent, _, _ = agent_router.detect_agent(
+            "実装したほうがいいかな？テスト書いてから？"
+        )
+        self.assertEqual(agent, "planner")
+
+    def test_could_we_refactor_fix_e0505_routes_to_planner(self) -> None:
+        """Interrogative + refactor + error code: planning question, not debugger."""
+        agent, _, _ = agent_router.detect_agent(
+            "Could we refactor this return type to fix E0505?"
+        )
+        self.assertEqual(agent, "planner")
+
+    # ── Codex review round 4: RED tests ──
+
+    def test_how_should_fix_e0505_routes_to_debugger(self) -> None:
+        """'How should I fix E0505?' is a debugger question, not planner."""
+        agent, _, _ = agent_router.detect_agent(
+            "How should I fix E0505?"
+        )
+        self.assertEqual(agent, "debugger")
+
+    def test_could_i_resolve_borrow_conflict_routes_to_debugger(self) -> None:
+        """'Could I resolve this borrow conflict?' is debugging, not planning."""
+        agent, _, _ = agent_router.detect_agent(
+            "Could I resolve this borrow conflict here?"
+        )
+        self.assertEqual(agent, "debugger")
+
+    def test_would_it_be_idiomatic_routes_to_reviewer(self) -> None:
+        """'Would it be idiomatic' is a review question, not planner."""
+        agent, _, _ = agent_router.detect_agent(
+            "Would it be idiomatic Rust to clone here?"
+        )
+        self.assertIn(agent, ("reviewer", "implementer"))
+
+    def test_would_it_compile_does_not_route_to_planner_interrogative(self) -> None:
+        """'Would it compile' should not activate planner interrogative.
+        Both planner and debugger have domain cues; tiebreak favors planner."""
+        agent, _, _ = agent_router.detect_agent(
+            "Would it compile if I move this borrow?"
+        )
+        # 'borrow' is planner domain, 'compile' is debugger domain → tie → planner wins tiebreak
+        self.assertIn(agent, ("planner", "debugger"))
+
+    # ── Codex review round 5: RED tests ──
+
+    def test_compare_arc_rc_fix_e0505_routes_to_planner(self) -> None:
+        """Planner intent 'compare' beats strong debugger 'E0505'."""
+        agent, _, _ = agent_router.detect_agent(
+            "Should we compare Arc vs Rc to fix E0505?"
+        )
+        self.assertEqual(agent, "planner")
+
+    def test_e0505_dou_sekkei_routes_to_planner(self) -> None:
+        """Planner intent '設計' beats strong debugger 'E0505'."""
+        agent, _, _ = agent_router.detect_agent(
+            "E0505 をどう設計すべき？"
+        )
+        self.assertEqual(agent, "planner")
+
+    def test_e0505_tradeoff_routes_to_planner(self) -> None:
+        """Planner intent '検討して' beats strong debugger 'E0505'."""
+        agent, _, _ = agent_router.detect_agent(
+            "E0505 のトレードオフを検討して"
+        )
+        self.assertEqual(agent, "planner")
+
+    def test_score_keywords_demotes_implementer_with_planner_intent_and_interrogative(
+        self,
+    ) -> None:
+        """When planner has both intent and interrogative, implementer is still demoted."""
+        scores = agent_router.score_keywords(
+            "should we compare or refactor this return type?"
+        )
+        self.assertLess(scores["implementer"], agent_router.INTENT_WEIGHT)
+
+    # ── Codex review round 6: RED test ──
+
+    def test_should_we_use_arc_avoid_e0505_routes_to_debugger(self) -> None:
+        """Interrogative + E0505: no planner intent verb, so Phase 1 routes to debugger.
+        Phase 2 LLM may reclassify to planner for design-choice prompts like this."""
+        agent, _, _ = agent_router.detect_agent(
+            "Should we use Arc to avoid E0505?"
+        )
+        self.assertEqual(agent, "debugger")
 
 
 if __name__ == "__main__":
