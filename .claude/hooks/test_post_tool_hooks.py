@@ -1,3 +1,4 @@
+import builtins
 import io
 import json
 import os
@@ -644,7 +645,48 @@ class PostToolHooksTest(unittest.TestCase):
             ["rustfmt", "/workspace/libs/domain/src/lib.rs"],
             workdir=r"C:\repo\libs\domain",
             project_dir=r"C:\repo",
+            timeout=lint_on_save._RUSTFMT_TIMEOUT,
         )
+        run_in_daemon.assert_any_call(
+            ["cargo", "clippy", "--all-targets", "--", "-D", "warnings"],
+            workdir=r"C:\repo\libs\domain",
+            project_dir=r"C:\repo",
+            timeout=lint_on_save._CLIPPY_TIMEOUT,
+        )
+
+    def test_lint_on_save_skips_when_lock_held(self) -> None:
+        """When the file lock is already held, main() should exit(0) without running lint."""
+        data = {"tool_name": "Edit", "tool_input": {"file_path": "/repo/src/lib.rs"}}
+
+        with mock.patch.dict(lint_on_save.os.environ, {}, clear=True):
+            with mock.patch.object(lint_on_save, "load_stdin_json", return_value=data):
+                with mock.patch.object(lint_on_save, "project_dir", return_value="/repo"):
+                    with mock.patch.object(lint_on_save, "is_daemon_running", return_value=True):
+                        with mock.patch.object(lint_on_save, "run_in_daemon") as run_in_daemon:
+                            # Simulate lock already held by raising BlockingIOError
+                            real_open = builtins.open
+                            def fake_open(path, *a, **kw):
+                                if "claude-lint-on-save" in str(path):
+                                    raise OSError("lock held")
+                                return real_open(path, *a, **kw)
+                            with mock.patch("builtins.open", side_effect=fake_open):
+                                with self.assertRaises(SystemExit) as exc:
+                                    lint_on_save.main()
+
+        self.assertEqual(exc.exception.code, 0)
+        run_in_daemon.assert_not_called()
+
+    def test_lint_on_save_lock_file_is_project_scoped(self) -> None:
+        path_a = lint_on_save._lock_file_for_project("/project-a")
+        path_b = lint_on_save._lock_file_for_project("/project-b")
+        self.assertNotEqual(path_a, path_b)
+        self.assertIn("claude-lint-on-save", path_a)
+
+    def test_lint_on_save_lock_file_normalizes_paths(self) -> None:
+        base = lint_on_save._lock_file_for_project("/repo")
+        self.assertEqual(base, lint_on_save._lock_file_for_project("/repo/"))
+        self.assertEqual(base, lint_on_save._lock_file_for_project("/repo/."))
+        self.assertEqual(base, lint_on_save._lock_file_for_project("/repo/../repo"))
 
     def test_lint_on_save_skips_files_outside_project_root(self) -> None:
         data = {"tool_name": "Edit", "tool_input": {"file_path": "/tmp/outside.rs"}}

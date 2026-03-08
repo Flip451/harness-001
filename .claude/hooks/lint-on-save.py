@@ -12,12 +12,30 @@ from pathlib import Path, PurePosixPath, PureWindowsPath
 
 from _shared import load_stdin_json, print_hook_error, project_dir, tool_input
 
+try:
+    import fcntl
+except ImportError:
+    fcntl = None  # type: ignore[assignment]
+
+import hashlib
+
 MAX_PATH_LENGTH = 4096
 TOOLS_DAEMON_SERVICE = "tools-daemon"
 CONTAINER_WORKSPACE = "/workspace"
 LINT_ON_SAVE_PREFIX = "[lint-on-save]"
 LINT_ON_SAVE_SUFFIX = "Run `cargo make clippy` for full details."
 WINDOWS_ABSOLUTE_PATH = re.compile(r"^[A-Za-z]:[\\/]|^\\\\")
+# Total budget must fit within the hook timeout (30s) with margin.
+_DAEMON_CHECK_TIMEOUT = 5
+_RUSTFMT_TIMEOUT = 8
+_CLIPPY_TIMEOUT = 12
+_LOCK_DIR = "/tmp"
+
+
+def _lock_file_for_project(project_dir_path: str) -> str:
+    normalized = os.path.normpath(project_dir_path)
+    digest = hashlib.sha256(normalized.encode()).hexdigest()[:12]
+    return f"{_LOCK_DIR}/claude-lint-on-save-{digest}.lock"
 
 
 def validate_path(file_path: str) -> bool:
@@ -90,14 +108,16 @@ def is_daemon_running(project_dir: str) -> bool:
             cwd=project_dir,
             capture_output=True,
             text=True,
-            timeout=10,
+            timeout=_DAEMON_CHECK_TIMEOUT,
         )
         return result.returncode == 0 and bool(result.stdout.strip())
     except (FileNotFoundError, subprocess.TimeoutExpired, OSError):
         return False
 
 
-def run_in_daemon(cmd: list[str], workdir: str, project_dir: str) -> tuple[int, str, str]:
+def run_in_daemon(
+    cmd: list[str], workdir: str, project_dir: str, timeout: int = _CLIPPY_TIMEOUT,
+) -> tuple[int, str, str]:
     container_workdir = host_to_container_path(workdir, project_dir)
     full_cmd = [
         "docker", "compose", "exec", "-T",
@@ -111,7 +131,7 @@ def run_in_daemon(cmd: list[str], workdir: str, project_dir: str) -> tuple[int, 
             cwd=project_dir,
             capture_output=True,
             text=True,
-            timeout=60,
+            timeout=timeout,
         )
         return result.returncode, result.stdout, result.stderr
     except subprocess.TimeoutExpired:
@@ -154,30 +174,50 @@ def main() -> None:
         if not is_daemon_running(current_project_dir):
             sys.exit(0)
 
-        resolved_file_path = str(resolve_project_path(file_path, current_project_dir))
-        crate_dir = find_cargo_manifest(resolved_file_path) or current_project_dir
-        rel_path = relative_project_path(file_path, current_project_dir)
-        container_file_path = host_to_container_path(file_path, current_project_dir)
-        issues: list[str] = []
+        # Acquire exclusive lock to prevent multiple lint-on-save racing on Cargo lock.
+        # Non-blocking: if another instance holds the lock, skip this run.
+        # On platforms without fcntl (Windows), skip locking entirely.
+        lock_fd = None
+        if fcntl is not None:
+            try:
+                lock_fd = open(_lock_file_for_project(current_project_dir), "w")
+                fcntl.flock(lock_fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except (OSError, IOError):
+                if lock_fd:
+                    lock_fd.close()
+                sys.exit(0)
 
-        ret, stdout, stderr = run_in_daemon(
-            ["rustfmt", container_file_path],
-            workdir=crate_dir,
-            project_dir=current_project_dir,
-        )
-        if ret != 0:
-            issues.append(f"rustfmt failed: {(stderr or stdout or 'unknown error')[:1500]}")
+        try:
+            resolved_file_path = str(resolve_project_path(file_path, current_project_dir))
+            crate_dir = find_cargo_manifest(resolved_file_path) or current_project_dir
+            rel_path = relative_project_path(file_path, current_project_dir)
+            container_file_path = host_to_container_path(file_path, current_project_dir)
+            issues: list[str] = []
 
-        ret, stdout, stderr = run_in_daemon(
-            ["cargo", "clippy", "--all-targets", "--", "-D", "warnings"],
-            workdir=crate_dir,
-            project_dir=current_project_dir,
-        )
-        if ret != 0:
-            issues.append(f"clippy: {(stderr or stdout or 'unknown error')[:1500]}")
+            ret, stdout, stderr = run_in_daemon(
+                ["rustfmt", container_file_path],
+                workdir=crate_dir,
+                project_dir=current_project_dir,
+                timeout=_RUSTFMT_TIMEOUT,
+            )
+            if ret != 0:
+                issues.append(f"rustfmt failed: {(stderr or stdout or 'unknown error')[:1500]}")
 
-        if issues:
-            print(build_hook_output(build_lint_message(rel_path, issues)))
+            ret, stdout, stderr = run_in_daemon(
+                ["cargo", "clippy", "--all-targets", "--", "-D", "warnings"],
+                workdir=crate_dir,
+                project_dir=current_project_dir,
+                timeout=_CLIPPY_TIMEOUT,
+            )
+            if ret != 0:
+                issues.append(f"clippy: {(stderr or stdout or 'unknown error')[:1500]}")
+
+            if issues:
+                print(build_hook_output(build_lint_message(rel_path, issues)))
+        finally:
+            if lock_fd is not None and fcntl is not None:
+                fcntl.flock(lock_fd, fcntl.LOCK_UN)
+                lock_fd.close()
 
         sys.exit(0)
 

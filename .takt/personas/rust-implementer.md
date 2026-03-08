@@ -71,6 +71,10 @@ container startup overhead on every iteration.
   (metadata.json is SSoT; plan.md is auto-generated — do NOT edit it directly)
 - If a real git commit exists later, pass `commit_hash=` to `transition_task()`
 - Run `cargo make test-exec` to confirm no regressions
+- After tests pass, update `verification.md` in the track directory:
+  - Record which manual verification steps were performed and their results
+  - Note any open issues or areas requiring further review
+  - Set `verified_at` to the current date
 
 ## Rust Rules (Strict)
 

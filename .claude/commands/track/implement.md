@@ -19,6 +19,10 @@ Execution:
 - Do not modify dependencies or rewrite `Cargo.lock` from multiple workers at once. Serialize `cargo add`, `cargo update`, and any `Cargo.lock`-changing step through a single worker, then resume parallel work.
 - Parallel workers should prefer `cargo make test-one-exec {test_name}` for single-test validation. Reserve full-suite commands (`test-exec`, `check-exec`) for integration phases or a single worker to avoid `target/` build lock contention.
 - Before reporting completion, require `cargo make ci` equivalent validation.
+- After CI passes, update `verification.md` in the current track directory:
+  - Record which manual verification steps were performed and their results.
+  - Note any open issues or areas requiring further review.
+  - Set `verified_at` to the current date.
 - Use `transition_task()` to mark completed tasks as `done` (with `commit_hash` when available), then regenerate `plan.md`. If work remains blocked, keep tasks in `in_progress` and report why.
 
 Behavior:
