@@ -20,6 +20,27 @@ Skill for using Codex CLI as a specialist provider.
 
 Check `.claude/agent-profiles.json` first. Use this skill only when the target capability is assigned to Codex.
 
+## Configuration
+
+Before invoking Codex, read `.claude/agent-profiles.json` to resolve the model:
+
+```
+providers.codex.default_model  →  {model}  (e.g. "gpt-5.3-codex")
+```
+
+All templates below use `{model}` as a placeholder. Replace it with the actual value from `agent-profiles.json`.
+
+### Reasoning Effort
+
+Append `--config model_reasoning_effort="{effort}"` to control reasoning depth:
+
+```bash
+timeout 180 codex exec --model {model} --config model_reasoning_effort="high" \
+  --sandbox read-only --full-auto "{task}" 2>&1
+```
+
+Values: `low`, `medium`, `high`. Default varies by model. Use `high` for complex design/review tasks.
+
 ## When to Use
 
 - Rust trait/architecture design
@@ -34,7 +55,7 @@ Check `.claude/agent-profiles.json` first. Use this skill only when the target c
 ### Architecture Design
 
 ```bash
-codex exec --model gpt-5.3-codex --sandbox read-only --full-auto "
+timeout 180 codex exec --model {model} --sandbox read-only --full-auto "
 Design Rust architecture for: {feature description}
 
 Current context:
@@ -48,13 +69,13 @@ Provide:
 3. Ownership model (Arc<dyn Trait>, owned types)
 4. Error type hierarchy
 5. Module layout
-" 2>/dev/null
+" 2>&1
 ```
 
 ### Ownership/Lifetime Design
 
 ```bash
-codex exec --model gpt-5.3-codex --sandbox read-only --full-auto "
+timeout 180 codex exec --model {model} --sandbox read-only --full-auto "
 Design the ownership model for:
 
 {struct or function description}
@@ -66,13 +87,13 @@ Provide:
 2. Lifetime annotations if needed
 3. Alternative designs with trade-offs
 4. Potential pitfalls
-" 2>/dev/null
+" 2>&1
 ```
 
 ### Compiler Error Diagnosis
 
 ```bash
-codex exec --model gpt-5.3-codex --sandbox read-only --full-auto "
+timeout 180 codex exec --model {model} --sandbox read-only --full-auto "
 Diagnose this Rust compiler error:
 
 Error code: {E0XXX}
@@ -84,13 +105,13 @@ Relevant code:
 
 Analyze root cause (ownership/borrow/lifetime/trait bounds)
 and suggest a fix that preserves the intended semantics.
-" 2>/dev/null
+" 2>&1
 ```
 
 ### Implementation Planning
 
 ```bash
-codex exec --model gpt-5.3-codex --sandbox read-only --full-auto "
+timeout 180 codex exec --model {model} --sandbox read-only --full-auto "
 Create a TDD implementation plan for: {feature}
 
 Requirements: {list of requirements}
@@ -100,34 +121,33 @@ Output:
 1. Step-by-step plan (domain types → traits → tests → impl → integration)
 2. Key design decisions with rationale
 3. Potential challenges and mitigations
-" 2>/dev/null
+" 2>&1
 ```
 
-### Code Review
+### Code Review (Hybrid Prompt Pattern)
 
-Git diff can be large and contain special characters — use the file-based briefing pattern
-(see below) to avoid shell escaping issues.
+Embed design intent and change summary directly in the prompt; let Codex read files for details.
+This avoids Codex spending time searching the codebase while keeping the prompt concise.
+Use `timeout 180` to prevent indefinite hangs (Codex file exploration can exceed 120s).
 
 ```bash
-# 1. Write diff to briefing file
-git diff HEAD > tmp/codex-briefing.md
+timeout 180 codex exec --model {model} --sandbox read-only --full-auto "
+Review {feature name}. Report ONLY bugs or logic errors. Be concise.
 
-# 2. Run Codex with file reference
-codex exec --model gpt-5.3-codex --sandbox read-only --full-auto "
-Read tmp/codex-briefing.md and review this Rust implementation.
+## Design
+{2-5 bullet points explaining the design intent and invariants}
 
-Check for:
-1. Ownership/lifetime correctness
-2. Idiomatic Rust patterns
-3. Error handling completeness
-4. Missing test cases
-5. Performance issues (unnecessary clones, allocations)
-6. Security concerns (unwrap, panic, unsafe)
-" 2>/dev/null
+## Changed files
+{list of changed file paths}
 
-# 3. Delete briefing file
-rm tmp/codex-briefing.md
+## Key code (optional — include only if ~1KB or less)
+{short code snippet of the core logic change}
+
+Check for: logic errors, doc-code inconsistencies, edge cases, security issues.
+" 2>&1
 ```
+
+For larger diffs, use the file-based briefing pattern (see below) instead of inlining.
 
 ## File-Based Briefing Pattern
 
@@ -152,8 +172,8 @@ Prefer writing content to a file over inline embedding when:
 2. **Run Codex with a file reference**
 
    ```bash
-   codex exec --model gpt-5.3-codex --sandbox read-only --full-auto \
-     "Read tmp/codex-briefing.md and perform the task described there." 2>/dev/null
+   timeout 180 codex exec --model {model} --sandbox read-only --full-auto \
+     "Read tmp/codex-briefing.md and perform the task described there." 2>&1
    ```
 
 3. **Delete the briefing file** (Claude Code uses Bash tool)
@@ -213,25 +233,50 @@ Codex will return structured output. Extract and relay to user in Japanese:
 
 For review-fix-review cycles ("修正→レビュー→修正→…→指摘なし"):
 
-1. **Write review prompt** to `tmp/codex-review-prompt.md` with: files to review, design rules, changes since last review, review checklist, output format
-2. **Run Codex** with file reference: `codex exec -m gpt-5.4 --sandbox read-only --full-auto "Read tmp/codex-review-prompt.md for instructions. Then read {files}. Follow the review checklist and output format in the prompt file."`
-3. **Add RED tests** for each finding (TDD)
-4. **Implement GREEN fixes**
-5. **Update review prompt** with "Changes Since Last Review" and repeat from step 2
-6. Stop when Codex returns "LGTM"
+1. **First round**: Use the hybrid prompt pattern — embed design intent and change summary, list changed files, let Codex read them
+2. **Fix findings**: Add tests for each bug, implement fixes
+3. **Subsequent rounds**: State what was fixed, ask Codex to verify the fix and check for remaining issues
+4. Stop when Codex reports no bugs
+
+### Round 1 template (hybrid prompt)
+
+```bash
+timeout 180 codex exec --model {model} --sandbox read-only --full-auto "
+Review {feature}. Report ONLY bugs or logic errors.
+
+## Design
+{design invariants}
+
+## Changed files
+{file list}
+
+Check for: {checklist}
+" 2>&1
+```
+
+### Round N template (fix verification)
+
+```bash
+timeout 180 codex exec --model {model} --sandbox read-only --full-auto "
+Previous review found: {finding summary}. Fixed by {fix description}. Test added.
+Verify the fix in {file}:{line range}. Any remaining bugs?
+" 2>&1
+```
 
 ### Tips
 
+- Always use `timeout 180` — Codex file exploration can exceed 120s
+- Prefer `2>&1` over `2>/dev/null` to capture diagnostics
 - Instruct Codex "do not run Python code" if you want text-only analysis (faster)
 - Codex may run code in `read-only` sandbox to verify edge cases — this is fine and often produces better findings
-- Each round's review prompt should reference only the delta, not the full history
-- Keep review prompts under ~2KB; for larger context, tell Codex to read files directly
+- Each round's prompt should reference only the delta, not the full history
+- Keep inline prompts under ~1KB; for larger context, use the file-based briefing pattern
 
 ## Execution Tips
 
-- **Model flag**: use `-m gpt-5.4` (not `--model gpt-5.4-codex`)
+- **Model flag**: read `providers.codex.default_model` from `.claude/agent-profiles.json` and pass as `--model {model}`
 - **Foreground preferred**: `2>&1` captures both stdout and stderr reliably; `2>/dev/null` may hide useful diagnostics
-- **Long prompts**: always use the file-based briefing pattern — inline prompts over ~1KB risk shell escaping issues or timeouts
+- **Long prompts**: always use the file-based briefing pattern — inline prompts over ~1KB risk shell escaping issues
 - **Short prompts**: inline is fine for 1–2 paragraph queries
 
 ## Notes
