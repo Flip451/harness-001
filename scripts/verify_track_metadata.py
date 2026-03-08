@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Verify each track has required metadata.json keys.
+Verify each track has required metadata.json with v2 schema.
 """
 
 from __future__ import annotations
@@ -9,8 +9,7 @@ import json
 import sys
 from pathlib import Path
 
-REQUIRED_FIELDS = ["id", "title", "status", "created_at", "updated_at"]
-ALLOWED_STATUSES = {"planned", "in_progress", "done", "blocked", "cancelled"}
+from track_schema import validate_metadata_v2
 
 
 def project_root() -> Path:
@@ -21,44 +20,26 @@ def validate_metadata(metadata_file: Path) -> list[str]:
     """Return a list of result lines for one metadata.json file.
 
     Lines prefixed with ``[ERROR]`` indicate failures; ``[OK]`` indicates success.
-    Mirrors the early-exit behaviour of the original shell script so that the
-    first failing check stops further validation for that file.
+    All tracks must use schema_version 2.
     """
-    track_dir_name = metadata_file.parent.name
-
     try:
         with open(metadata_file, encoding="utf-8") as handle:
             data = json.load(handle)
-    except json.JSONDecodeError:
-        return [f"  [ERROR] Invalid JSON: {metadata_file}"]
+    except (json.JSONDecodeError, OSError, UnicodeDecodeError) as exc:
+        return [f"  [ERROR] Cannot read metadata.json ({type(exc).__name__}): {metadata_file}"]
 
-    missing = [key for key in REQUIRED_FIELDS if key not in data]
-    if missing:
-        return [f"  [ERROR] Missing key '{key}' in {metadata_file}" for key in missing]
+    if not isinstance(data, dict):
+        return [f"  [ERROR] metadata.json root must be an object: {metadata_file}"]
 
-    invalid_strings = [
-        key for key in REQUIRED_FIELDS
-        if not isinstance(data.get(key), str) or not data[key].strip()
-    ]
-    if invalid_strings:
-        return [
-            f"  [ERROR] Key '{key}' must be a non-empty string in {metadata_file}"
-            for key in invalid_strings
-        ]
+    sv = data.get("schema_version")
+    if sv != 2:
+        return [f"  [ERROR] schema_version must be 2 (got {sv!r}) in {metadata_file}"]
 
-    errors: list[str] = []
-    if data["status"] not in ALLOWED_STATUSES:
-        errors.append(f"  [ERROR] Invalid status '{data['status']}' in {metadata_file}")
-    if data["id"] != track_dir_name:
-        errors.append(
-            f"  [ERROR] metadata id '{data['id']}' does not match directory "
-            f"'{track_dir_name}' in {metadata_file}"
-        )
-
-    if errors:
-        return errors
-
-    return [f"  [OK] {key} present" for key in REQUIRED_FIELDS]
+    track_dir_name = metadata_file.parent.name
+    schema_errors = validate_metadata_v2(data, track_dir_name=track_dir_name)
+    if schema_errors:
+        return [f"  [ERROR] {e}" for e in schema_errors]
+    return ["  [OK] v2 schema validation passed"]
 
 
 def main(argv: list[str] | None = None) -> int:

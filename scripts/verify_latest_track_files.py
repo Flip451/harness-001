@@ -11,12 +11,8 @@ import sys
 from datetime import datetime, time, timezone
 from pathlib import Path
 
-try:
-    import verify_plan_progress
-except ModuleNotFoundError:  # pragma: no cover - used when imported as scripts.verify_latest_track_files
-    from scripts import verify_plan_progress
-
 PLACEHOLDER_LINE_RE = re.compile(r"TODO:|TEMPLATE STUB", re.IGNORECASE)
+TASK_LINE_RE = re.compile(r"^\s*(?:[-*]|\d+\.)\s+\[(?:[^\]])\]\s+.+")
 LIST_MARKER_RE = re.compile(r"^\s*(?:[-*]|\d+\.)\s+")
 VERIFICATION_SCAFFOLD_LINES = {
     "scope verified",
@@ -137,7 +133,7 @@ def meaningful_non_heading_lines(text: str) -> list[str]:
 
 
 def has_task_items(text: str) -> bool:
-    return any(verify_plan_progress.TASK_LINE_RE.match(line) for line in text.splitlines())
+    return any(TASK_LINE_RE.match(line) for line in text.splitlines())
 
 
 def normalize_scaffold_line(line: str) -> str:
@@ -182,10 +178,7 @@ def validate_plan_file(path: Path, root: Path | None = None) -> list[str]:
     if placeholders:
         errors.append(f"[ERROR] Latest track plan.md still contains placeholders: {display_path(path, root)}")
         errors.extend(f"  {line_number}:{line}" for line_number, line in placeholders)
-    invalid_lines, _ = verify_plan_progress.parse_task_lines(text)
-    if invalid_lines:
-        errors.append(f"[ERROR] Latest track plan.md contains invalid task states: {display_path(path, root)}")
-        errors.extend(f"  {line_number}:{line}" for line_number, line in invalid_lines)
+    # Task state validation is handled by verify_plan_progress (metadata.json SSoT sync)
     if not has_task_items(text):
         errors.append(f"[ERROR] Latest track plan.md does not contain any task items: {display_path(path, root)}")
     return errors

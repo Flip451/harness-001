@@ -32,7 +32,7 @@ Specialist capability の実体は `.claude/agent-profiles.json` で決まる。
 8. **品質ゲート**: `cargo make ci` を通す
 9. **コミット**: `/track:commit <message>` を使う
 
-`plan.md` の状態記法（`[ ]`, `[~]`, `[x]`, `[x] <hash>`）や takt 実行との対応は
+`metadata.json` SSoT のタスク状態遷移や takt 実行との対応は
 `TAKT_TRACK_TRACEABILITY.md` を参照する。
 
 `track/registry.md` の更新タイミングも `TAKT_TRACK_TRACEABILITY.md` に従う。
@@ -116,14 +116,23 @@ Specialist capability の実体は `.claude/agent-profiles.json` で決まる。
 /conventions:add <name>       # Project Conventions に規約文書を追加
 ```
 
-## plan.md Task States
+## plan.md と metadata.json SSoT
 
-| 記号 | 意味 |
-| ---- | ---- |
-| `[ ]` | 未着手 |
-| `[~]` | 進行中（並列実装では複数可） |
-| `[x]` | 実装完了 |
-| `[x] abc1234` | 完了（コミットハッシュ付き） |
+`metadata.json`（`schema_version: 2`）がタスク状態の唯一の真実の源泉（SSoT）。
+`plan.md` は `scripts/track_markdown.py` の `render_plan()` で `metadata.json` から生成される **読み取り専用ビュー** であり、直接編集してはならない。
+
+状態遷移は `scripts/track_state_machine.py` の API を経由する：
+- `transition_task()`: タスクの状態遷移（todo → in_progress → done）
+- `add_task()`: 新タスクの追加
+- `set_track_override()`: トラック全体のブロック/キャンセル
+
+CI（`verify-plan-progress`）は `plan.md` と `metadata.json` からのレンダリング結果が一致することを検証する。
+
+### 関連ファイル
+
+- `scripts/track_schema.py`: データモデル・バリデーション
+- `scripts/track_state_machine.py`: 状態遷移 API
+- `scripts/track_markdown.py`: plan.md レンダラー
 
 詳細な更新タイミングと commit 前チェックは `TAKT_TRACK_TRACEABILITY.md` を参照する。
 

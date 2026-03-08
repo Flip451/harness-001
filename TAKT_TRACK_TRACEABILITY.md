@@ -5,7 +5,9 @@
 ## 1. 役割分担（固定）
 
 - `track`:
-  - 仕様 (`spec.md`)・計画 (`plan.md`)・進捗状態の真実の源泉
+  - 仕様 (`spec.md`)・進捗状態の真実の源泉
+  - **`metadata.json` が SSoT（Single Source of Truth）**: タスク状態・トラックステータスは `metadata.json` で管理する
+  - `plan.md` は `metadata.json` から `render_plan()` で生成される **読み取り専用ビュー**（直接編集禁止）
 - `takt`:
   - 実行手順のガードレール（piece/movement による進行制御）
 - `Makefile/CI`:
@@ -13,15 +15,17 @@
 
 ## 2. 対応付けルール
 
-1. takt で実装を開始したら、対象トラック `plan.md` の着手タスクを `[ ] -> [~]` に更新する
-2. `--skip-git` 付きの takt 実行で完了したタスクは `[~] -> [x]` に更新する
-3. `/track:commit <message>` または `cargo make commit` 実行後、対応する完了タスクに実際の短縮コミットハッシュを追記してよい
-4. takt 実行中に仕様変更が必要になった場合、`spec.md` と `plan.md` を同ターンで更新する
-5. `commit` 前に最新トラックの `spec.md` / `plan.md` / `verification.md` が `metadata.json.updated_at` 基準で選ばれ、placeholder なしで埋まっていることを確認する
-6. PR 前に `plan.md` の状態記法整合（`[ ]`, `[~]`, `[x]`, `[X]`, `[x] <7hex>`）を確認する
-7. ユーザー向けのコミットは `/track:commit <message>` を使う（直接 `git commit` は禁止）。terminal 直実行時のみ低レベル代替として `cargo make commit` を使ってよい
+`metadata.json` がタスク状態の SSoT。状態遷移は `scripts/track_state_machine.py` の API（`transition_task()`, `add_task()`, `set_track_override()`）を経由する。
 
-`[x]` / `[X]` は実装完了、`[x] <7hex>` はコミット紐付け済みの完了を表す。並列実装時は `[~]` が複数存在してよい。
+1. takt で実装を開始したら、`transition_task(track_dir, task_id, "in_progress")` で状態を更新する
+2. 完了したタスクは `transition_task(track_dir, task_id, "done", commit_hash=hash)` で更新する
+3. `plan.md` は `render_plan()` で再生成する（直接編集しない）
+4. takt 実行中に仕様変更が必要になった場合、`spec.md` と `metadata.json` を同ターンで更新し、`plan.md` を再生成する
+5. `commit` 前に `verify-plan-progress` が `plan.md` と `metadata.json` の同期を検証する
+6. トラック全体のステータスはタスク状態から自動導出される（`effective_track_status()`）
+7. ブロック・キャンセルには `set_track_override()` を使う
+8. `commit` 前に最新トラックの `spec.md` / `plan.md` / `verification.md` が `metadata.json.updated_at` 基準で選ばれ、placeholder なしで埋まっていることを確認する
+9. ユーザー向けのコミットは `/track:commit <message>` を使う（直接 `git commit` は禁止）。terminal 直実行時のみ低レベル代替として `cargo make commit` を使ってよい
 
 この文書は state transition と検証ルールだけを扱う。
 日常の作業手順と品質ゲートの全体像は `track/workflow.md` を参照する。
@@ -37,8 +41,8 @@
   - `hooks-selftest-local` — Claude hook 回帰テスト
   - `check-layers-local` — 層依存ルール検証（推移依存を含む）
   - `verify-arch-docs-local` — アーキテクチャ文書整合検証
-  - `verify-plan-progress-local` — plan.md 記法・状態検証
-  - `verify-track-metadata-local` — metadata.json 必須項目検証
+  - `verify-plan-progress-local` — plan.md と metadata.json の同期検証
+  - `verify-track-metadata-local` — metadata.json スキーマ・タスクグラフ・ステータス整合検証
   - `verify-tech-stack-local` — tech-stack.md の blocking `TODO:` 検証
   - `verify-orchestra-local` — hooks・権限・agent定義検証
   - `verify-latest-track-local` — 最新トラックの spec.md / plan.md / verification.md 完成度確認
@@ -54,13 +58,14 @@
 
 ## 4. Interactive Implementation Contract
 
-`/track:implement` でも、`/track:full-cycle` と同じ `plan.md` 状態遷移を維持する。
+`/track:implement` でも、`/track:full-cycle` と同じ状態遷移を維持する。
 
-1. 実装開始時に対象タスクを `[ ] -> [~]` に更新する
-2. 実装完了時に対象タスクを `[~] -> [x]` に更新する
-3. ブロック時は `[~]` を維持し、理由を明記する
-4. 完了報告には更新した `plan.md` 項目を含める
-5. 完了扱いにする前に `cargo make ci` 相当の品質ゲートを通す
+1. 実装開始時に `transition_task(track_dir, task_id, "in_progress")` で状態を更新する
+2. 実装完了時に `transition_task(track_dir, task_id, "done", commit_hash=hash)` で更新する
+3. ブロック時は `in_progress` を維持し、理由を明記する
+4. 完了報告には更新した `metadata.json` のタスク項目を含める
+5. `plan.md` は `render_plan()` で再生成する
+6. 完了扱いにする前に `cargo make ci` 相当の品質ゲートを通す
 
 ## 5. `track/registry.md` Update Rules
 

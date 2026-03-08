@@ -22,7 +22,7 @@ Specialist capabilities may switch as models evolve, but the public `/track:*` i
 
 用語:
 
-- `track`: `spec.md` / `plan.md` / `verification.md` / 進捗を管理する文脈管理レイヤー
+- `track`: `metadata.json`（SSoT） / `spec.md` / `plan.md`（読み取り専用ビュー） / `verification.md` / 進捗を管理する文脈管理レイヤー
 - `takt`: 実装やレビューを進める実行ワークフロー
 
 ## 2. Source Of Truth
@@ -33,8 +33,9 @@ Read these first before planning or implementation:
 - `track/workflow.md`
 - `track/registry.md`
 - `project-docs/conventions/README.md`
+- `track/items/<id>/metadata.json` (SSoT for task state)
 - `track/items/<id>/spec.md`
-- `track/items/<id>/plan.md`
+- `track/items/<id>/plan.md` (read-only view rendered from metadata.json)
 - `track/items/<id>/verification.md`
 - `TAKT_TRACK_TRACEABILITY.md`
 - `.claude/docs/DESIGN.md`
@@ -151,6 +152,7 @@ Always consider:
 - enforcement:
   - `Makefile.toml`
   - `scripts/verify_*.sh`
+  - `scripts/track_schema.py` / `track_state_machine.py` / `track_markdown.py`
   - `.claude/settings.json`
   - `.claude/hooks/`
   - `scripts/external_guides.py`
@@ -188,9 +190,9 @@ track/
 ├── registry.md             # track registry
 └── items/<id>/
     ├── spec.md             # what to build
-    ├── plan.md             # how to build
+    ├── plan.md             # read-only view (rendered from metadata.json)
     ├── verification.md     # manual verification record
-    └── metadata.json       # track metadata
+    └── metadata.json       # SSoT: task state, plan structure, track status
 ```
 
 ## 8. Guardrails

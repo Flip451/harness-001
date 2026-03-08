@@ -147,6 +147,16 @@ def validate_metadata_v2(data: dict, *, track_dir_name: str) -> list[str]:
     if errors:
         return errors  # short-circuit on missing structure
 
+    # Top-level field type and non-empty checks
+    for str_field in ("id", "title", "status", "created_at", "updated_at"):
+        val = data[str_field]
+        if not isinstance(val, str):
+            errors.append(f"'{str_field}' must be a string, got {type(val).__name__}")
+        elif not val.strip():
+            errors.append(f"'{str_field}' must not be empty")
+    if errors:
+        return errors  # short-circuit on type/empty mismatches
+
     # id-directory match
     if data["id"] != track_dir_name:
         errors.append(
@@ -156,6 +166,10 @@ def validate_metadata_v2(data: dict, *, track_dir_name: str) -> list[str]:
     # schema_version
     if data.get("schema_version") != 2:
         errors.append(f"Expected schema_version=2, got {data.get('schema_version')}")
+
+    # status value check
+    if data["status"] not in VALID_TRACK_STATUSES:
+        errors.append(f"Invalid track status '{data['status']}'")
 
     # Task validation
     raw_tasks = data.get("tasks")
@@ -171,7 +185,14 @@ def validate_metadata_v2(data: dict, *, track_dir_name: str) -> list[str]:
         if not isinstance(tid, str):
             errors.append(f"Task has non-string id: {tid!r}")
             tid = repr(tid)
+        elif not tid.strip():
+            errors.append("Task has empty id")
         task_ids.append(tid)
+
+        # Non-empty description
+        tdesc = task.get("description", "")
+        if isinstance(tdesc, str) and not tdesc.strip():
+            errors.append(f"Task '{tid}' has empty description")
 
         # Valid task status
         ts = task.get("status")
@@ -214,6 +235,12 @@ def validate_metadata_v2(data: dict, *, track_dir_name: str) -> list[str]:
         if not isinstance(section, dict):
             errors.append(f"Section entry is not a dict: {section!r}")
             continue
+        sid = section.get("id", "")
+        if isinstance(sid, str) and not sid.strip():
+            errors.append("Section has empty id")
+        stitle = section.get("title", "")
+        if isinstance(stitle, str) and not stitle.strip():
+            errors.append(f"Section '{sid}' has empty title")
         for ref_id in (_as_list(section.get("task_ids"))):
             if not isinstance(ref_id, str):
                 errors.append(f"Section '{section.get('id', '?')}' has non-string task_id: {ref_id!r}")

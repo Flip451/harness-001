@@ -323,6 +323,82 @@ class TestValidateMetadataV2(unittest.TestCase):
         self.assertTrue(len(errors) > 0)
 
 
+    def test_rejects_non_string_title(self) -> None:
+        data = _make_valid_v2()
+        data["title"] = []
+        errors = validate_metadata_v2(data, track_dir_name="demo")
+        self.assertTrue(any("'title' must be a string" in e for e in errors))
+
+    def test_rejects_non_string_created_at(self) -> None:
+        data = _make_valid_v2()
+        data["created_at"] = 123
+        errors = validate_metadata_v2(data, track_dir_name="demo")
+        self.assertTrue(any("'created_at' must be a string" in e for e in errors))
+
+    def test_rejects_non_string_updated_at(self) -> None:
+        data = _make_valid_v2()
+        data["updated_at"] = {}
+        errors = validate_metadata_v2(data, track_dir_name="demo")
+        self.assertTrue(any("'updated_at' must be a string" in e for e in errors))
+
+    def test_rejects_non_string_status(self) -> None:
+        data = _make_valid_v2()
+        data["status"] = 42
+        errors = validate_metadata_v2(data, track_dir_name="demo")
+        self.assertTrue(any("'status' must be a string" in e for e in errors))
+
+    def test_rejects_invalid_track_status_value(self) -> None:
+        data = _make_valid_v2()
+        data["status"] = "unknown_status"
+        errors = validate_metadata_v2(data, track_dir_name="demo")
+        self.assertTrue(any("Invalid track status" in e for e in errors))
+
+    def test_rejects_empty_title(self) -> None:
+        data = _make_valid_v2()
+        data["title"] = ""
+        errors = validate_metadata_v2(data, track_dir_name="demo")
+        self.assertTrue(any("'title' must not be empty" in e for e in errors))
+
+    def test_rejects_empty_updated_at(self) -> None:
+        data = _make_valid_v2()
+        data["updated_at"] = "  "
+        errors = validate_metadata_v2(data, track_dir_name="demo")
+        self.assertTrue(any("'updated_at' must not be empty" in e for e in errors))
+
+
+    def test_rejects_empty_task_id(self) -> None:
+        data = _make_valid_v2(
+            tasks=[_make_task("", description="task")],
+            sections=[_make_section(task_ids=[""])],
+        )
+        errors = validate_metadata_v2(data, track_dir_name="demo")
+        self.assertTrue(any("empty id" in e.lower() for e in errors))
+
+    def test_rejects_empty_task_description(self) -> None:
+        data = _make_valid_v2(
+            tasks=[_make_task("T001", description="")],
+            sections=[_make_section(task_ids=["T001"])],
+        )
+        errors = validate_metadata_v2(data, track_dir_name="demo")
+        self.assertTrue(any("empty description" in e.lower() for e in errors))
+
+    def test_rejects_empty_section_id(self) -> None:
+        data = _make_valid_v2(
+            tasks=[_make_task("T001")],
+            sections=[{"id": "", "title": "Section", "description": [], "task_ids": ["T001"]}],
+        )
+        errors = validate_metadata_v2(data, track_dir_name="demo")
+        self.assertTrue(any("section has empty id" in e.lower() for e in errors))
+
+    def test_rejects_empty_section_title(self) -> None:
+        data = _make_valid_v2(
+            tasks=[_make_task("T001")],
+            sections=[{"id": "s1", "title": "", "description": [], "task_ids": ["T001"]}],
+        )
+        errors = validate_metadata_v2(data, track_dir_name="demo")
+        self.assertTrue(any("empty title" in e.lower() for e in errors))
+
+
 class TestCommitHashRegex(unittest.TestCase):
     def test_valid_7_char_hash(self) -> None:
         self.assertIsNotNone(COMMIT_HASH_RE.match("abc1234"))

@@ -319,67 +319,23 @@ class VerifyScriptsTest(unittest.TestCase):
             encoding="utf-8",
         )
 
-    def test_verify_plan_progress_allows_zero_in_progress_tasks(self) -> None:
+    def test_verify_plan_progress_rejects_missing_schema_version(self) -> None:
+        """Track without schema_version should be rejected (v2-only)."""
         def setup(root: Path) -> None:
             track_dir = root / "track" / "items" / "demo"
             track_dir.mkdir(parents=True, exist_ok=True)
+            (track_dir / "metadata.json").write_text(
+                json.dumps({"id": "demo", "title": "Demo", "status": "planned",
+                    "created_at": "2026-03-02", "updated_at": "2026-03-02"}) + "\n",
+                encoding="utf-8",
+            )
             (track_dir / "spec.md").write_text("# spec\n", encoding="utf-8")
-            (track_dir / "plan.md").write_text("- [x] done\n- [ ] next\n", encoding="utf-8")
-
-        result = self.run_python_script("verify_plan_progress.py", setup)
-
-        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-        self.assertIn("In-progress task count is acceptable: 0", result.stdout)
-
-    def test_verify_plan_progress_rejects_invalid_task_state(self) -> None:
-        def setup(root: Path) -> None:
-            track_dir = root / "track" / "items" / "demo"
-            track_dir.mkdir(parents=True, exist_ok=True)
-            (track_dir / "spec.md").write_text("# spec\n", encoding="utf-8")
-            (track_dir / "plan.md").write_text("- [/] invalid state\n", encoding="utf-8")
+            (track_dir / "plan.md").write_text("- [x] done\n", encoding="utf-8")
 
         result = self.run_python_script("verify_plan_progress.py", setup)
 
         self.assertEqual(result.returncode, 1)
-        self.assertIn("Invalid task state format", result.stdout)
-        self.assertIn("- [/] invalid state", result.stdout)
-
-    def test_verify_plan_progress_rejects_invalid_numbered_task_state(self) -> None:
-        def setup(root: Path) -> None:
-            track_dir = root / "track" / "items" / "demo"
-            track_dir.mkdir(parents=True, exist_ok=True)
-            (track_dir / "spec.md").write_text("# spec\n", encoding="utf-8")
-            (track_dir / "plan.md").write_text("1. [/] invalid state\n", encoding="utf-8")
-
-        result = self.run_python_script("verify_plan_progress.py", setup)
-
-        self.assertEqual(result.returncode, 1)
-        self.assertIn("Invalid task state format", result.stdout)
-        self.assertIn("1. [/] invalid state", result.stdout)
-
-    def test_verify_plan_progress_allows_multiple_numbered_in_progress_tasks(self) -> None:
-        def setup(root: Path) -> None:
-            track_dir = root / "track" / "items" / "demo"
-            track_dir.mkdir(parents=True, exist_ok=True)
-            (track_dir / "spec.md").write_text("# spec\n", encoding="utf-8")
-            (track_dir / "plan.md").write_text("1. [~] first\n2. [~] second\n", encoding="utf-8")
-
-        result = self.run_python_script("verify_plan_progress.py", setup)
-
-        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-        self.assertIn("In-progress task count is acceptable: 2", result.stdout)
-
-    def test_verify_plan_progress_accepts_uppercase_done_marker(self) -> None:
-        def setup(root: Path) -> None:
-            track_dir = root / "track" / "items" / "demo"
-            track_dir.mkdir(parents=True, exist_ok=True)
-            (track_dir / "spec.md").write_text("# spec\n", encoding="utf-8")
-            (track_dir / "plan.md").write_text("1. [X] done\n2. [ ] next\n", encoding="utf-8")
-
-        result = self.run_python_script("verify_plan_progress.py", setup)
-
-        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-        self.assertIn("Task state format is valid.", result.stdout)
+        self.assertIn("schema_version must be 2", result.stdout)
 
     def test_verify_track_metadata_rejects_invalid_json(self) -> None:
         def setup(root: Path) -> None:
@@ -393,102 +349,231 @@ class VerifyScriptsTest(unittest.TestCase):
         result = self.run_python_script("verify_track_metadata.py", setup)
 
         self.assertEqual(result.returncode, 1)
-        self.assertIn("Invalid JSON", result.stdout)
+        self.assertIn("Cannot read metadata.json", result.stdout)
 
-    def test_verify_track_metadata_accepts_valid_json(self) -> None:
+    def test_verify_track_metadata_rejects_non_utf8_json(self) -> None:
+        """Non-UTF8 metadata.json should produce a read error."""
+        def setup(root: Path) -> None:
+            track_dir = root / "track" / "items" / "demo"
+            track_dir.mkdir(parents=True, exist_ok=True)
+            (track_dir / "metadata.json").write_bytes(b"\x80\x81\x82")
+
+        result = self.run_python_script("verify_track_metadata.py", setup)
+
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("Cannot read metadata.json", result.stdout)
+
+    def test_verify_track_metadata_rejects_missing_schema_version(self) -> None:
+        """v1 metadata (no schema_version) should be rejected — v2 only."""
         def setup(root: Path) -> None:
             track_dir = root / "track" / "items" / "demo"
             track_dir.mkdir(parents=True, exist_ok=True)
             (track_dir / "metadata.json").write_text(
-                json.dumps(
-                    {
-                        "id": "demo",
-                        "title": "Demo",
-                        "status": "planned",
-                        "created_at": "2026-03-02",
-                        "updated_at": "2026-03-02",
-                    }
-                )
-                + "\n",
+                json.dumps({
+                    "id": "demo",
+                    "title": "Demo",
+                    "status": "planned",
+                    "created_at": "2026-03-02",
+                    "updated_at": "2026-03-02",
+                }) + "\n",
+                encoding="utf-8",
+            )
+
+        result = self.run_python_script("verify_track_metadata.py", setup)
+
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("schema_version must be 2", result.stdout)
+
+    # -- Phase 5: v2 metadata.json SSoT integration tests --
+
+    def test_verify_track_metadata_v2_full_validation(self) -> None:
+        def setup(root: Path) -> None:
+            track_dir = root / "track" / "items" / "demo"
+            track_dir.mkdir(parents=True, exist_ok=True)
+            (track_dir / "metadata.json").write_text(
+                json.dumps({
+                    "schema_version": 2,
+                    "id": "demo",
+                    "title": "Demo Track",
+                    "status": "planned",
+                    "created_at": "2026-03-08T00:00:00Z",
+                    "updated_at": "2026-03-08T12:00:00Z",
+                    "status_override": None,
+                    "tasks": [{"id": "T001", "description": "task", "status": "todo", "commit_hash": None}],
+                    "plan": {"summary": [], "sections": [{"id": "s1", "title": "Section", "description": [], "task_ids": ["T001"]}]},
+                }) + "\n",
                 encoding="utf-8",
             )
 
         result = self.run_python_script("verify_track_metadata.py", setup)
 
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-        self.assertIn("verify_track_metadata PASSED", result.stdout)
+        self.assertIn("v2 schema validation passed", result.stdout)
 
-    def test_verify_track_metadata_rejects_non_string_and_invalid_status_values(self) -> None:
+    def test_verify_track_metadata_v2_rejects_status_drift(self) -> None:
         def setup(root: Path) -> None:
             track_dir = root / "track" / "items" / "demo"
             track_dir.mkdir(parents=True, exist_ok=True)
             (track_dir / "metadata.json").write_text(
-                json.dumps(
-                    {
-                        "id": None,
-                        "title": "",
-                        "status": "todo",
-                        "created_at": 1,
-                        "updated_at": [],
-                    }
-                )
-                + "\n",
+                json.dumps({
+                    "schema_version": 2,
+                    "id": "demo",
+                    "title": "Demo Track",
+                    "status": "done",
+                    "created_at": "2026-03-08T00:00:00Z",
+                    "updated_at": "2026-03-08T12:00:00Z",
+                    "status_override": None,
+                    "tasks": [{"id": "T001", "description": "task", "status": "todo", "commit_hash": None}],
+                    "plan": {"summary": [], "sections": [{"id": "s1", "title": "Section", "description": [], "task_ids": ["T001"]}]},
+                }) + "\n",
                 encoding="utf-8",
             )
 
         result = self.run_python_script("verify_track_metadata.py", setup)
 
         self.assertEqual(result.returncode, 1)
-        self.assertIn("Key 'id' must be a non-empty string", result.stdout)
-        self.assertIn("Key 'title' must be a non-empty string", result.stdout)
-        self.assertIn("Key 'created_at' must be a non-empty string", result.stdout)
-        self.assertIn("Key 'updated_at' must be a non-empty string", result.stdout)
+        self.assertIn("Status drift", result.stdout)
 
-    def test_verify_track_metadata_rejects_directory_id_mismatch(self) -> None:
+    def test_verify_plan_progress_v2_plan_in_sync(self) -> None:
+        """v2 track with plan.md matching metadata.json should pass."""
+        def setup(root: Path) -> None:
+            import sys
+            sys.path.insert(0, str(PROJECT_ROOT / "scripts"))
+            from track_schema import parse_metadata_v2
+            from track_markdown import render_plan
+
+            track_dir = root / "track" / "items" / "demo"
+            track_dir.mkdir(parents=True, exist_ok=True)
+            data = {
+                "schema_version": 2,
+                "id": "demo",
+                "title": "Demo Track",
+                "status": "planned",
+                "created_at": "2026-03-08T00:00:00Z",
+                "updated_at": "2026-03-08T12:00:00Z",
+                "status_override": None,
+                "tasks": [{"id": "T001", "description": "task", "status": "todo", "commit_hash": None}],
+                "plan": {"summary": [], "sections": [{"id": "s1", "title": "Section", "description": [], "task_ids": ["T001"]}]},
+            }
+            (track_dir / "metadata.json").write_text(json.dumps(data) + "\n", encoding="utf-8")
+            (track_dir / "spec.md").write_text("# spec\n", encoding="utf-8")
+            meta = parse_metadata_v2(data)
+            (track_dir / "plan.md").write_text(render_plan(meta), encoding="utf-8")
+
+        result = self.run_python_script("verify_plan_progress.py", setup)
+
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn("plan.md is in sync with metadata.json", result.stdout)
+
+    def test_verify_plan_progress_v2_plan_out_of_sync(self) -> None:
+        """v2 track with stale plan.md should fail."""
+        def setup(root: Path) -> None:
+            track_dir = root / "track" / "items" / "demo"
+            track_dir.mkdir(parents=True, exist_ok=True)
+            data = {
+                "schema_version": 2,
+                "id": "demo",
+                "title": "Demo Track",
+                "status": "planned",
+                "created_at": "2026-03-08T00:00:00Z",
+                "updated_at": "2026-03-08T12:00:00Z",
+                "status_override": None,
+                "tasks": [{"id": "T001", "description": "task", "status": "todo", "commit_hash": None}],
+                "plan": {"summary": [], "sections": [{"id": "s1", "title": "Section", "description": [], "task_ids": ["T001"]}]},
+            }
+            (track_dir / "metadata.json").write_text(json.dumps(data) + "\n", encoding="utf-8")
+            (track_dir / "spec.md").write_text("# spec\n", encoding="utf-8")
+            (track_dir / "plan.md").write_text("# stale plan content\n", encoding="utf-8")
+
+        result = self.run_python_script("verify_plan_progress.py", setup)
+
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("plan.md is out of sync with metadata.json", result.stdout)
+
+    def test_verify_track_metadata_rejects_unsupported_schema_version(self) -> None:
+        """schema_version other than 2 should be rejected."""
         def setup(root: Path) -> None:
             track_dir = root / "track" / "items" / "demo"
             track_dir.mkdir(parents=True, exist_ok=True)
             (track_dir / "metadata.json").write_text(
-                json.dumps(
-                    {
-                        "id": "other",
-                        "title": "Demo",
-                        "status": "planned",
-                        "created_at": "2026-03-02",
-                        "updated_at": "2026-03-02",
-                    }
-                )
-                + "\n",
+                json.dumps({"schema_version": 3, "id": "demo"}) + "\n",
                 encoding="utf-8",
             )
 
         result = self.run_python_script("verify_track_metadata.py", setup)
 
         self.assertEqual(result.returncode, 1)
-        self.assertIn("metadata id 'other' does not match directory 'demo'", result.stdout)
+        self.assertIn("schema_version must be 2", result.stdout)
 
-    def test_verify_track_metadata_rejects_unknown_status(self) -> None:
+    def test_verify_track_metadata_rejects_non_dict_json(self) -> None:
+        """metadata.json with array root should be rejected."""
         def setup(root: Path) -> None:
             track_dir = root / "track" / "items" / "demo"
             track_dir.mkdir(parents=True, exist_ok=True)
-            (track_dir / "metadata.json").write_text(
-                json.dumps(
-                    {
-                        "id": "demo",
-                        "title": "Demo",
-                        "status": "todo",
-                        "created_at": "2026-03-02",
-                        "updated_at": "2026-03-02",
-                    }
-                )
-                + "\n",
-                encoding="utf-8",
-            )
+            (track_dir / "metadata.json").write_text("[1,2,3]\n", encoding="utf-8")
 
         result = self.run_python_script("verify_track_metadata.py", setup)
 
         self.assertEqual(result.returncode, 1)
-        self.assertIn("Invalid status 'todo'", result.stdout)
+        self.assertIn("root must be an object", result.stdout)
+
+    def test_verify_plan_progress_rejects_unsupported_schema_version(self) -> None:
+        """schema_version=3 should produce an error, not fall through to v1."""
+        def setup(root: Path) -> None:
+            track_dir = root / "track" / "items" / "demo"
+            track_dir.mkdir(parents=True, exist_ok=True)
+            (track_dir / "metadata.json").write_text(
+                json.dumps({"schema_version": 3, "id": "demo"}) + "\n",
+                encoding="utf-8",
+            )
+            (track_dir / "spec.md").write_text("# spec\n", encoding="utf-8")
+            (track_dir / "plan.md").write_text("- [x] done\n", encoding="utf-8")
+
+        result = self.run_python_script("verify_plan_progress.py", setup)
+
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("schema_version must be 2", result.stdout)
+
+    def test_verify_plan_progress_rejects_non_dict_json(self) -> None:
+        """metadata.json with array root should produce an error."""
+        def setup(root: Path) -> None:
+            track_dir = root / "track" / "items" / "demo"
+            track_dir.mkdir(parents=True, exist_ok=True)
+            (track_dir / "metadata.json").write_text("[1]\n", encoding="utf-8")
+            (track_dir / "spec.md").write_text("# spec\n", encoding="utf-8")
+            (track_dir / "plan.md").write_text("- [x] done\n", encoding="utf-8")
+
+        result = self.run_python_script("verify_plan_progress.py", setup)
+
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("root must be an object", result.stdout)
+
+    def test_verify_plan_progress_rejects_corrupt_json(self) -> None:
+        """Corrupt metadata.json should produce an error, not fall through to v1."""
+        def setup(root: Path) -> None:
+            track_dir = root / "track" / "items" / "demo"
+            track_dir.mkdir(parents=True, exist_ok=True)
+            (track_dir / "metadata.json").write_text("{invalid json\n", encoding="utf-8")
+            (track_dir / "spec.md").write_text("# spec\n", encoding="utf-8")
+            (track_dir / "plan.md").write_text("- [x] done\n", encoding="utf-8")
+
+        result = self.run_python_script("verify_plan_progress.py", setup)
+
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("Cannot read metadata.json", result.stdout)
+
+    def test_verify_plan_progress_rejects_non_utf8_metadata(self) -> None:
+        """Non-UTF8 metadata.json should produce a read error in plan progress."""
+        def setup(root: Path) -> None:
+            track_dir = root / "track" / "items" / "demo"
+            track_dir.mkdir(parents=True, exist_ok=True)
+            (track_dir / "metadata.json").write_bytes(b"\x80\x81\x82")
+            (track_dir / "plan.md").write_text("- [x] done\n", encoding="utf-8")
+
+        result = self.run_python_script("verify_plan_progress.py", setup)
+
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("Cannot read metadata.json", result.stdout)
 
     def test_verify_latest_track_checks_newest_directory(self) -> None:
         def setup(root: Path) -> None:
@@ -1455,14 +1540,18 @@ class VerifyScriptsTest(unittest.TestCase):
         self.assertIn("cargo make note-pending", commit_doc)
 
         new_doc = (PROJECT_ROOT / ".claude" / "commands" / "track" / "new.md").read_text(encoding="utf-8")
-        self.assertIn("metadata.json.id", new_doc)
-        self.assertIn("directory name", new_doc)
+        self.assertIn("schema_version", new_doc)
+        self.assertIn("match the created track directory name", new_doc)
+        self.assertIn("render_plan()", new_doc)
+        self.assertIn("read-only view", new_doc)
 
         implement_doc = (PROJECT_ROOT / ".claude" / "commands" / "track" / "implement.md").read_text(
             encoding="utf-8"
         )
         self.assertIn("cargo make tools-up", implement_doc)
         self.assertIn("Cargo.lock", implement_doc)
+        self.assertIn("transition_task()", implement_doc)
+        self.assertIn("metadata.json", implement_doc)
 
         conventions_doc = (PROJECT_ROOT / ".claude" / "commands" / "conventions" / "add.md").read_text(
             encoding="utf-8"

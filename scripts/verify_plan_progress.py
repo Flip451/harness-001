@@ -1,42 +1,23 @@
 #!/usr/bin/env python3
 """
-Verify track plan task state formatting.
+Verify track plan.md is in sync with metadata.json (SSoT).
+
+All tracks must use schema_version 2. plan.md is a read-only view
+rendered from metadata.json via render_plan().
 """
 
 from __future__ import annotations
 
-import os
-import re
+import json
 import sys
-from dataclasses import dataclass
 from pathlib import Path
 
-TASK_LINE_RE = re.compile(r"^\s*(?:[-*]|\d+\.)\s+\[(?P<state>[^\]])\]\s+(?P<body>.+)$")
-DONE_STATES = {"x", "X"}
-IN_PROGRESS_STATE = "~"
-TODO_STATE = " "
-
-
-@dataclass(frozen=True)
-class PlanValidationConfig:
-    max_in_progress: int | None
+from track_schema import parse_metadata_v2, validate_metadata_v2
+from track_markdown import render_plan
 
 
 def project_root() -> Path:
     return Path(__file__).resolve().parent.parent
-
-
-def load_config() -> PlanValidationConfig:
-    raw_max = os.environ.get("TRACK_PLAN_MAX_IN_PROGRESS", "").strip()
-    if not raw_max:
-        return PlanValidationConfig(max_in_progress=None)
-    try:
-        value = int(raw_max)
-    except ValueError as err:
-        raise ValueError("TRACK_PLAN_MAX_IN_PROGRESS must be an integer") from err
-    if value < 0:
-        raise ValueError("TRACK_PLAN_MAX_IN_PROGRESS must be >= 0")
-    return PlanValidationConfig(max_in_progress=value)
 
 
 def track_dirs(root: Path | None = None) -> list[Path]:
@@ -47,59 +28,56 @@ def track_dirs(root: Path | None = None) -> list[Path]:
     return sorted(path for path in track_root.iterdir() if path.is_dir())
 
 
-def parse_task_lines(plan_text: str) -> tuple[list[tuple[int, str]], int]:
-    invalid_lines: list[tuple[int, str]] = []
-    in_progress_count = 0
-    for line_number, line in enumerate(plan_text.splitlines(), start=1):
-        match = TASK_LINE_RE.match(line)
-        if match is None:
-            continue
-        state = match.group("state")
-        if state == IN_PROGRESS_STATE:
-            in_progress_count += 1
-            continue
-        if state == TODO_STATE or state in DONE_STATES:
-            continue
-        invalid_lines.append((line_number, line))
-    return invalid_lines, in_progress_count
+def validate_track(dir_path: Path) -> list[str]:
+    """Validate a single track directory.
 
-
-def validate_track(dir_path: Path, config: PlanValidationConfig) -> list[str]:
-    errors: list[str] = []
-    spec_file = dir_path / "spec.md"
+    Checks that metadata.json exists, is valid v2 schema, and that
+    plan.md matches the rendered output from metadata.json.
+    """
+    metadata_file = dir_path / "metadata.json"
     plan_file = dir_path / "plan.md"
 
-    if not spec_file.is_file():
-        errors.append(f"  [ERROR] Missing spec: {spec_file.as_posix()}")
+    if not metadata_file.is_file():
+        return [f"  [ERROR] Missing metadata.json: {metadata_file.as_posix()}"]
+
+    try:
+        data = json.loads(metadata_file.read_text(encoding="utf-8"))
+    except (json.JSONDecodeError, OSError, UnicodeDecodeError) as exc:
+        return [f"  [ERROR] Cannot read metadata.json ({type(exc).__name__}): {metadata_file.as_posix()}"]
+
+    if not isinstance(data, dict):
+        return [f"  [ERROR] metadata.json root must be an object: {metadata_file.as_posix()}"]
+
+    sv = data.get("schema_version")
+    if sv != 2:
+        return [f"  [ERROR] schema_version must be 2 (got {sv!r}) in {metadata_file.as_posix()}"]
+
+    # Full v2 schema validation
+    track_dir_name = dir_path.name
+    schema_errors = validate_metadata_v2(data, track_dir_name=track_dir_name)
+    if schema_errors:
+        return [f"  [ERROR] {e}" for e in schema_errors]
+
     if not plan_file.is_file():
-        errors.append(f"  [ERROR] Missing plan: {plan_file.as_posix()}")
-        return errors
+        return [f"  [ERROR] Missing plan: {plan_file.as_posix()}"]
 
-    invalid_lines, in_progress_count = parse_task_lines(plan_file.read_text(encoding="utf-8"))
-    if invalid_lines:
-        errors.append(f"  [ERROR] Invalid task state format in {plan_file.as_posix()}:")
-        errors.extend(f"    {line_number}:{line}" for line_number, line in invalid_lines)
-    else:
-        errors.append("  [OK] Task state format is valid.")
+    meta = parse_metadata_v2(data)
+    expected = render_plan(meta)
+    try:
+        actual = plan_file.read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError) as exc:
+        return [f"  [ERROR] Cannot read plan.md ({type(exc).__name__}): {plan_file.as_posix()}"]
 
-    if config.max_in_progress is not None and in_progress_count > config.max_in_progress:
-        errors.append(
-            f"  [ERROR] Too many in-progress tasks ([~]) found: {in_progress_count} "
-            f"(max {config.max_in_progress})"
-        )
-    else:
-        errors.append(f"  [OK] In-progress task count is acceptable: {in_progress_count}")
-    return errors
+    if actual != expected:
+        return [
+            f"  [ERROR] plan.md is out of sync with metadata.json (SSoT) in {dir_path.name}"
+        ]
+    return ["  [OK] plan.md is in sync with metadata.json (SSoT)"]
 
 
 def main(argv: list[str] | None = None) -> int:
     _ = argv
     print("--- Verify plan progress consistency ---")
-    try:
-        config = load_config()
-    except ValueError as err:
-        print(f"[ERROR] {err}")
-        return 1
 
     dirs = track_dirs()
     if not dirs:
@@ -109,7 +87,7 @@ def main(argv: list[str] | None = None) -> int:
     failed = False
     for dir_path in dirs:
         print(f"Checking track: {dir_path.as_posix()}")
-        for line in validate_track(dir_path, config):
+        for line in validate_track(dir_path):
             print(line)
             if "[ERROR]" in line:
                 failed = True
