@@ -117,13 +117,20 @@ def count_changed_lines(old_content: str, new_content: str) -> int:
     return changes
 
 
-def measure_change_lines(tool_name: str, tool_input_data: dict) -> int:
+def measure_change_lines(tool_name: str, tool_input_data: dict, state: dict | None = None) -> int:
     if tool_name == "Edit":
         old_content = tool_input_text(tool_input_data, "old_string")
         new_content = tool_input_text(tool_input_data, "new_string")
         if old_content or new_content:
             return count_changed_lines(old_content, new_content)
     content = tool_input_text(tool_input_data, "content", "new_string")
+    if tool_name == "Write" and state is not None:
+        file_path = tool_input_data.get("file_path", "")
+        snapshots = state.setdefault("file_snapshots", {})
+        old_snapshot = snapshots.get(file_path, "")
+        new_meaningful = "\n".join(meaningful_lines(content))
+        snapshots[file_path] = new_meaningful
+        return count_changed_lines(old_snapshot, new_meaningful)
     return count_lines(content)
 
 
@@ -170,7 +177,7 @@ def main() -> None:
         state = load_state()
         if file_path not in state["files_changed"]:
             state["files_changed"].append(file_path)
-        state["total_changed_lines"] += measure_change_lines(tool_name, tool_input_data)
+        state["total_changed_lines"] += measure_change_lines(tool_name, tool_input_data, state)
         save_state(state)
 
         should_review, reason = should_suggest_review(state)

@@ -202,6 +202,55 @@ class PostToolHooksTest(unittest.TestCase):
 
         self.assertEqual(changed, 1)
 
+    def test_post_implementation_review_write_uses_diff_not_full_content(self) -> None:
+        state: dict = {"file_snapshots": {}}
+        content_v1 = "\n".join(f"let x_{i} = {i};" for i in range(50))
+        content_v2 = content_v1 + "\nlet added = 50;"
+
+        # First Write: all meaningful lines count as new
+        lines_v1 = post_implementation_review.measure_change_lines(
+            "Write", {"file_path": "libs/domain/src/lib.rs", "content": content_v1}, state,
+        )
+        self.assertEqual(lines_v1, 50)
+
+        # Second Write to same file: only the diff counts
+        lines_v2 = post_implementation_review.measure_change_lines(
+            "Write", {"file_path": "libs/domain/src/lib.rs", "content": content_v2}, state,
+        )
+        self.assertEqual(lines_v2, 1)
+
+    def test_post_implementation_review_write_without_state_falls_back_to_count(self) -> None:
+        content = "fn a() {}\nfn b() {}"
+        lines = post_implementation_review.measure_change_lines(
+            "Write", {"file_path": "libs/domain/src/lib.rs", "content": content},
+        )
+        self.assertEqual(lines, 2)
+
+    def test_post_implementation_review_write_edit_write_minor_overcount(self) -> None:
+        state: dict = {"file_snapshots": {}}
+        fp = "libs/domain/src/lib.rs"
+        content_v1 = "fn a() {}\nfn b() {}"
+
+        # Write v1: 2 new lines
+        lines = post_implementation_review.measure_change_lines(
+            "Write", {"file_path": fp, "content": content_v1}, state,
+        )
+        self.assertEqual(lines, 2)
+
+        # Edit: change b -> c (counted as 2: old removed + new added)
+        lines = post_implementation_review.measure_change_lines(
+            "Edit", {"file_path": fp, "old_string": "fn b() {}", "new_string": "fn c() {}"}, state,
+        )
+        self.assertEqual(lines, 2)
+
+        # Write v2 after edit: Edit diff re-counted from last Write snapshot,
+        # but this minor overcount is acceptable (vs original full-content bug)
+        content_v2 = "fn a() {}\nfn c() {}"
+        lines = post_implementation_review.measure_change_lines(
+            "Write", {"file_path": fp, "content": content_v2}, state,
+        )
+        self.assertEqual(lines, 2)  # re-counts the b->c edit diff
+
     def test_post_implementation_review_resets_state_for_new_session(self) -> None:
         with tempfile.TemporaryDirectory() as tmp_dir:
             state_file = Path(tmp_dir) / "post-implementation-review-state.json"
@@ -278,6 +327,41 @@ class PostToolHooksTest(unittest.TestCase):
             state = json.loads(state_file.read_text(encoding="utf-8"))
             self.assertEqual(state["files_changed"], ["libs/domain/src/lib.rs"])
             self.assertEqual(state["total_changed_lines"], 1)
+
+    def test_post_implementation_review_main_write_twice_counts_diff_not_double(self) -> None:
+        content_v1 = "\n".join(f"let x_{i} = {i};" for i in range(50))
+        content_v2 = content_v1 + "\nlet added = 50;"
+
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            state_file = Path(tmp_dir) / "post-implementation-review-state.json"
+            stdout = io.StringIO()
+
+            with mock.patch.object(post_implementation_review, "get_state_file", return_value=str(state_file)):
+                # First Write
+                data1 = {
+                    "tool_name": "Write",
+                    "tool_input": {"file_path": "libs/domain/src/lib.rs", "content": content_v1},
+                }
+                with mock.patch.object(post_implementation_review, "load_stdin_json", return_value=data1):
+                    with redirect_stdout(stdout):
+                        with self.assertRaises(SystemExit):
+                            post_implementation_review.main()
+
+                state = json.loads(state_file.read_text(encoding="utf-8"))
+                self.assertEqual(state["total_changed_lines"], 50)
+
+                # Second Write to same file — only 1 line added
+                data2 = {
+                    "tool_name": "Write",
+                    "tool_input": {"file_path": "libs/domain/src/lib.rs", "content": content_v2},
+                }
+                with mock.patch.object(post_implementation_review, "load_stdin_json", return_value=data2):
+                    with redirect_stdout(stdout):
+                        with self.assertRaises(SystemExit):
+                            post_implementation_review.main()
+
+                state = json.loads(state_file.read_text(encoding="utf-8"))
+                self.assertEqual(state["total_changed_lines"], 51)  # 50 + 1, not 50 + 51
 
     def test_post_test_analysis_message_can_switch_debugger_provider(self) -> None:
         def mutator(profiles: dict) -> None:
