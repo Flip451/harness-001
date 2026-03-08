@@ -73,12 +73,35 @@ def workspace_graph(metadata: dict) -> dict[str, set[str]]:
         node = node_by_id.get(package_id)
         if not isinstance(node, dict):
             continue
-        dependencies = node.get("dependencies", [])
-        if not isinstance(dependencies, list):
-            continue
-        for dependency_id in dependencies:
-            if dependency_id in name_by_id:
-                graph[package_name].add(name_by_id[dependency_id])
+        # Use "deps" with dep_kinds when available (cargo metadata v1),
+        # falling back to the flat "dependencies" list for compatibility.
+        deps = node.get("deps")
+        if isinstance(deps, list):
+            for dep_entry in deps:
+                if not isinstance(dep_entry, dict):
+                    continue
+                dep_pkg = dep_entry.get("pkg")
+                if not isinstance(dep_pkg, str) or dep_pkg not in name_by_id:
+                    continue
+                dep_kinds = dep_entry.get("dep_kinds")
+                if not isinstance(dep_kinds, list) or not dep_kinds:
+                    # Missing or empty dep_kinds: assume normal dependency (safe default).
+                    graph[package_name].add(name_by_id[dep_pkg])
+                    continue
+                # Include only normal dependencies (kind is null/None).
+                # Skip dev-dependencies and build-dependencies.
+                if any(
+                    isinstance(dk, dict) and dk.get("kind") is None
+                    for dk in dep_kinds
+                ):
+                    graph[package_name].add(name_by_id[dep_pkg])
+        else:
+            # Fallback: flat dependency list (no kind info available)
+            dependencies = node.get("dependencies", [])
+            if isinstance(dependencies, list):
+                for dependency_id in dependencies:
+                    if dependency_id in name_by_id:
+                        graph[package_name].add(name_by_id[dependency_id])
     return graph
 
 
