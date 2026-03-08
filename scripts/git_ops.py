@@ -15,10 +15,12 @@ TRANSIENT_AUTOMATION_FILES = (
     ".takt/pending-add-paths.txt",
     ".takt/pending-note.md",
     ".takt/pending-commit-message.txt",
-    ".takt/pending-handoff.md",
     "tmp/track-commit/add-paths.txt",
     "tmp/track-commit/commit-message.txt",
     "tmp/track-commit/note.md",
+)
+TRANSIENT_AUTOMATION_DIRS = (
+    ".takt/handoffs",
 )
 GLOB_MAGIC_CHARS = {"*", "?", "[", "]"}
 
@@ -47,6 +49,7 @@ def load_stage_paths(path: Path) -> tuple[int, list[str] | None]:
         return check, None
 
     transient_paths = {PurePosixPath(entry) for entry in TRANSIENT_AUTOMATION_FILES}
+    transient_dirs = {PurePosixPath(d) for d in TRANSIENT_AUTOMATION_DIRS}
     stage_paths: list[str] = []
     seen: set[str] = set()
 
@@ -83,6 +86,13 @@ def load_stage_paths(path: Path) -> tuple[int, list[str] | None]:
                 file=sys.stderr,
             )
             return 1, None
+        if any(entry_path == td or td in entry_path.parents or entry_path in td.parents for td in transient_dirs):
+            print(
+                "[ERROR] Stage path list cannot include transient automation directories or their contents: "
+                f"{entry}",
+                file=sys.stderr,
+            )
+            return 1, None
 
         seen.add(entry)
         stage_paths.append(entry)
@@ -97,6 +107,7 @@ def load_stage_paths(path: Path) -> tuple[int, list[str] | None]:
 def add_all() -> int:
     args = ["add", "-A", "--", "."]
     args.extend(f":(exclude){path}" for path in TRANSIENT_AUTOMATION_FILES)
+    args.extend(f":(exclude){d}" for d in TRANSIENT_AUTOMATION_DIRS)
     return run_git(args)
 
 

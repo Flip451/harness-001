@@ -534,7 +534,8 @@ class TaktProfileTest(unittest.TestCase):
             parsed_tasks = takt_profile.parse_tasks_file(root)
             self.assertEqual(parsed_tasks[0]["agent_failure_streak"], "2")
             self.assertIn("takt queue task 'sample-queue-task' failed (2 consecutive failures).", stderr.getvalue())
-            self.assertFalse((root / ".takt" / takt_profile.PENDING_HANDOFF_FILE).exists())
+            handoffs_dir = root / ".takt" / takt_profile.HANDOFFS_DIR
+            self.assertFalse(handoffs_dir.exists() and any(handoffs_dir.iterdir()))
 
     def test_run_queue_limit_failure_stays_pending_when_analysis_is_not_loop(self) -> None:
         with tempfile.TemporaryDirectory() as tmp_dir:
@@ -573,7 +574,8 @@ class TaktProfileTest(unittest.TestCase):
                 parsed_tasks[0]["agent_loop_analysis_rationale"],
                 "Transient failure, not an infinite loop.",
             )
-            self.assertFalse((root / ".takt" / takt_profile.PENDING_HANDOFF_FILE).exists())
+            handoffs_dir = root / ".takt" / takt_profile.HANDOFFS_DIR
+            self.assertFalse(handoffs_dir.exists() and any(handoffs_dir.iterdir()))
             combined = stderr.getvalue()
             self.assertIn("Loop analysis via gemini: decision=transient, confidence=0.92", combined)
             self.assertIn("takt queue task 'sample-queue-task' failed (3 consecutive failures).", combined)
@@ -611,9 +613,11 @@ class TaktProfileTest(unittest.TestCase):
             parsed_tasks = takt_profile.parse_tasks_file(root)
             self.assertEqual(parsed_tasks[0]["agent_failure_streak"], "3")
             self.assertEqual(parsed_tasks[0]["agent_loop_analysis_confidence"], "0.95")
-            handoff_file = root / ".takt" / takt_profile.PENDING_HANDOFF_FILE
-            self.assertTrue(handoff_file.exists())
-            handoff = handoff_file.read_text(encoding="utf-8")
+            handoffs_dir = root / ".takt" / takt_profile.HANDOFFS_DIR
+            self.assertTrue(handoffs_dir.is_dir())
+            handoff_files = list(handoffs_dir.glob("handoff-sample-queue-task-*.md"))
+            self.assertEqual(len(handoff_files), 1)
+            handoff = handoff_files[0].read_text(encoding="utf-8")
             self.assertIn("# Takt Circuit Breaker Handoff", handoff)
             self.assertIn("status: blocked", handoff)
             self.assertIn("sample-queue-task", handoff)
@@ -624,7 +628,7 @@ class TaktProfileTest(unittest.TestCase):
                 "Circuit breaker opened for 'sample-queue-task' after loop detection (3 consecutive failures).",
                 combined,
             )
-            self.assertIn("Generated human handoff: .takt/pending-handoff.md", combined)
+            self.assertIn("Generated human handoff: .takt/handoffs/handoff-sample-queue-task-", combined)
 
     def test_run_queue_blocks_task_when_analysis_is_unknown(self) -> None:
         with tempfile.TemporaryDirectory() as tmp_dir:
@@ -659,15 +663,17 @@ class TaktProfileTest(unittest.TestCase):
                 parsed_tasks[0]["agent_circuit_breaker_reason"],
                 "Circuit breaker opened because loop analysis was inconclusive at the failure threshold.",
             )
-            handoff_file = root / ".takt" / takt_profile.PENDING_HANDOFF_FILE
-            self.assertTrue(handoff_file.exists())
+            handoffs_dir = root / ".takt" / takt_profile.HANDOFFS_DIR
+            self.assertTrue(handoffs_dir.is_dir())
+            handoff_files = list(handoffs_dir.glob("handoff-sample-queue-task-*.md"))
+            self.assertEqual(len(handoff_files), 1)
             combined = stderr.getvalue()
             self.assertIn("Loop analysis via gemini: decision=unknown, confidence=0.00", combined)
             self.assertIn(
                 "Circuit breaker opened for 'sample-queue-task' because loop analysis was inconclusive (3 consecutive failures).",
                 combined,
             )
-            self.assertIn("Generated human handoff: .takt/pending-handoff.md", combined)
+            self.assertIn("Generated human handoff: .takt/handoffs/handoff-sample-queue-task-", combined)
 
     def test_run_queue_success_resets_task_failure_streak(self) -> None:
         with tempfile.TemporaryDirectory() as tmp_dir:
@@ -804,6 +810,78 @@ class TaktProfileTest(unittest.TestCase):
 
         self.assertEqual(code, 1)
         self.assertEqual(stderr.getvalue().strip(), "broken queue")
+
+
+    def test_slugify_basic(self) -> None:
+        self.assertEqual(takt_profile._slugify("Hello World!"), "hello-world")
+        self.assertEqual(takt_profile._slugify(""), "unknown")
+        self.assertEqual(takt_profile._slugify("  "), "unknown")
+        self.assertEqual(takt_profile._slugify("タスク"), "unknown")
+        self.assertEqual(takt_profile._slugify("a" * 60), "a" * 40)
+        self.assertEqual(takt_profile._slugify("My--Task"), "my-task")
+
+    def test_handoff_path_uses_handoffs_dir_with_task_slug(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            task = {"name": "sample-task", "piece": "full-cycle"}
+            path = takt_profile.handoff_path(task=task, root=root)
+            self.assertEqual(path.parent.name, takt_profile.HANDOFFS_DIR)
+            self.assertTrue(path.name.startswith("handoff-sample-task-"))
+            self.assertTrue(path.name.endswith(".md"))
+
+    def test_handoff_path_falls_back_to_slug_key_for_non_ascii_name(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            task = {"name": "タスク名", "slug": "my-slug", "piece": "full-cycle"}
+            path = takt_profile.handoff_path(task=task, root=root)
+            self.assertIn("handoff-my-slug-", path.name)
+
+    def test_handoff_path_falls_back_to_task_dir_for_non_ascii(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            task = {"name": "タスク名", "task_dir": "/path/to/my-dir", "piece": "full-cycle"}
+            path = takt_profile.handoff_path(task=task, root=root)
+            self.assertIn("handoff-my-dir-", path.name)
+
+    def test_handoff_path_without_task_uses_unknown(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            path = takt_profile.handoff_path(root=root)
+            self.assertIn("handoff-unknown-", path.name)
+
+    def test_write_handoff_file_creates_in_handoffs_dir(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            task = {"name": "my-task", "piece": "full-cycle"}
+            path = takt_profile.write_handoff_file(
+                task=task, failure_streak=3, failure_limit=3,
+                exit_code=1, loop_analysis=None, root=root,
+            )
+            self.assertTrue(path.exists())
+            content = path.read_text(encoding="utf-8")
+            self.assertIn("# Takt Circuit Breaker Handoff", content)
+            self.assertIn("my-task", content)
+            self.assertEqual(path.parent.name, takt_profile.HANDOFFS_DIR)
+
+    def test_write_handoff_file_does_not_overwrite_previous(self) -> None:
+        import time
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            t1 = {"name": "task-alpha", "piece": "full-cycle"}
+            t2 = {"name": "task-beta", "piece": "full-cycle"}
+            p1 = takt_profile.write_handoff_file(
+                task=t1, failure_streak=3, failure_limit=3,
+                exit_code=1, loop_analysis=None, root=root,
+            )
+            p2 = takt_profile.write_handoff_file(
+                task=t2, failure_streak=3, failure_limit=3,
+                exit_code=1, loop_analysis=None, root=root,
+            )
+            self.assertNotEqual(p1, p2)
+            self.assertTrue(p1.exists())
+            self.assertTrue(p2.exists())
+            handoffs = list(p1.parent.iterdir())
+            self.assertEqual(len(handoffs), 2)
 
 
 if __name__ == "__main__":

@@ -1733,5 +1733,18 @@ class VerifyScriptsTest(unittest.TestCase):
         self.assertIn("tmp/gemini-briefing.md", content)
 
 
+    def test_handoff_uses_per_task_files_not_single_overwrite(self) -> None:
+        """takt_profile should use per-task handoff files in .takt/handoffs/ directory."""
+        from scripts import takt_profile, git_ops
+
+        # handoff_path should return a path under .takt/handoffs/
+        self.assertEqual(takt_profile.HANDOFFS_DIR, "handoffs")
+        self.assertFalse(hasattr(takt_profile, "PENDING_HANDOFF_FILE"))
+
+        # git_ops should exclude the handoffs directory, not a single file
+        self.assertNotIn(".takt/pending-handoff.md", git_ops.TRANSIENT_AUTOMATION_FILES)
+        self.assertIn(".takt/handoffs", git_ops.TRANSIENT_AUTOMATION_DIRS)
+
+
 if __name__ == "__main__":
     unittest.main()

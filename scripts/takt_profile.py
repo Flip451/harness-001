@@ -15,6 +15,7 @@ import re
 import shlex
 import subprocess
 import sys
+import uuid
 from pathlib import Path
 from typing import Any
 
@@ -43,7 +44,7 @@ LOOP_ANALYSIS_DECISION_LOOP = "loop"
 LOOP_ANALYSIS_DECISION_TRANSIENT = "transient"
 LOOP_ANALYSIS_DECISION_INVALID = "invalid_response"
 LOOP_ANALYSIS_DECISION_UNKNOWN = "unknown"
-PENDING_HANDOFF_FILE = "pending-handoff.md"
+HANDOFFS_DIR = "handoffs"
 ROLE_NAMES = {
     "planner": "planning",
     "implementer": "implementation",
@@ -474,9 +475,31 @@ def read_failure_streak(task: dict[str, Any]) -> int:
     return streak
 
 
-def handoff_path(root: Path | None = None) -> Path:
+def _slugify(text: str, max_len: int = 40) -> str:
+    slug = re.sub(r"[^a-z0-9]+", "-", text.lower()).strip("-")
+    return slug[:max_len].rstrip("-") or "unknown"
+
+
+def handoff_path(task: dict[str, Any] | None = None, root: Path | None = None) -> Path:
     resolved_root = root or project_root()
-    return resolved_root / ".takt" / PENDING_HANDOFF_FILE
+    handoffs_dir = resolved_root / ".takt" / HANDOFFS_DIR
+    if task is None:
+        slug = "unknown"
+    else:
+        raw_name = task_display_name(task)
+        slug = _slugify(raw_name)
+        if slug == "unknown":
+            # Fallback: try slug key, then task_dir basename
+            for fallback_key in ("slug", "task_dir"):
+                val = task.get(fallback_key)
+                if isinstance(val, str) and val:
+                    candidate = _slugify(Path(val).name if fallback_key == "task_dir" else val)
+                    if candidate != "unknown":
+                        slug = candidate
+                        break
+    stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+    short_id = uuid.uuid4().hex[:8]
+    return handoffs_dir / f"handoff-{slug}-{stamp}-{short_id}.md"
 
 
 def read_text_excerpt(path: Path, max_chars: int = 2400) -> str:
@@ -744,7 +767,7 @@ def write_handoff_file(
     root: Path | None = None,
 ) -> Path:
     resolved_root = root or project_root()
-    path = handoff_path(resolved_root)
+    path = handoff_path(task=task, root=resolved_root)
     path.parent.mkdir(parents=True, exist_ok=True)
     lines = [
         "# Takt Circuit Breaker Handoff",
