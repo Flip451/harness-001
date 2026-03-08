@@ -89,6 +89,7 @@ flowchart TD
 | `/track:revert` | 直近変更の安全な取り消し計画 | 変更を戻す前に影響を整理したい時 |
 | `/track:ci` | 品質ゲート一括実行 | レビュー前・コミット前 |
 | `/track:commit <message>` | ガード付きコミット + 必要時の note 適用 | ユーザー向けの正規コミット経路として使う時 |
+| `/track:archive <id>` | 完了トラックをアーカイブ | 完了済みトラックをレジストリから整理したい時 |
 | `/track:status` | 進捗確認 | 現在地を知りたい時 |
 | `/conventions:add <name>` | Project Conventions の正式ルールを追加・管理 | プロジェクト固有の実装規約を一次資料として残したい時 |
 

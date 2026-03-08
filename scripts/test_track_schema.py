@@ -416,5 +416,28 @@ class TestCommitHashRegex(unittest.TestCase):
         self.assertIsNone(COMMIT_HASH_RE.match("ghijklm"))
 
 
+class TestArchivedStatusValidation(unittest.TestCase):
+
+    def test_archived_with_all_done_tasks_is_valid(self) -> None:
+        data = _make_valid_v2(
+            status="archived",
+            tasks=[_make_task("T001", status="done", commit_hash="abc1234")],
+        )
+        errors = validate_metadata_v2(data, track_dir_name="demo")
+        self.assertEqual(errors, [])
+
+    def test_archived_with_incomplete_tasks_is_invalid(self) -> None:
+        data = _make_valid_v2(
+            status="archived",
+            tasks=[_make_task("T001", status="in_progress")],
+        )
+        errors = validate_metadata_v2(data, track_dir_name="demo")
+        self.assertTrue(any("archived" in e and "done" in e for e in errors))
+
+    def test_archived_is_valid_track_status(self) -> None:
+        from track_schema import VALID_TRACK_STATUSES
+        self.assertIn("archived", VALID_TRACK_STATUSES)
+
+
 if __name__ == "__main__":
     unittest.main()

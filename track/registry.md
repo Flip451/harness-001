@@ -23,6 +23,12 @@
 |------|--------|---------|
 | _No completed tracks yet_ | - | - |
 
+## Archived Tracks
+
+| Track | Result | Archived |
+|------|--------|----------|
+| _No archived tracks yet_ | - | - |
+
 ---
 
 Use `/track:new <feature>` to start a new feature or bugfix track.

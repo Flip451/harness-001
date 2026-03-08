@@ -11,11 +11,11 @@ from dataclasses import dataclass, field
 from typing import Literal
 
 TaskStatus = Literal["todo", "in_progress", "done"]
-TrackStatus = Literal["planned", "in_progress", "done", "blocked", "cancelled"]
+TrackStatus = Literal["planned", "in_progress", "done", "blocked", "cancelled", "archived"]
 OverrideStatus = Literal["blocked", "cancelled"]
 
 VALID_TASK_STATUSES: set[str] = {"todo", "in_progress", "done"}
-VALID_TRACK_STATUSES: set[str] = {"planned", "in_progress", "done", "blocked", "cancelled"}
+VALID_TRACK_STATUSES: set[str] = {"planned", "in_progress", "done", "blocked", "cancelled", "archived"}
 VALID_OVERRIDE_STATUSES: set[str] = {"blocked", "cancelled"}
 
 STATE_TO_MARKER: dict[str, str] = {"todo": " ", "in_progress": "~", "done": "x"}
@@ -284,7 +284,13 @@ def validate_metadata_v2(data: dict, *, track_dir_name: str) -> list[str]:
             )
 
     # Status drift check
-    if data["status"] != derived:
+    # archived is a manual post-done status; derived will be "done" but status is "archived"
+    if data["status"] == "archived":
+        if derived != "done":
+            errors.append(
+                f"Status drift: archived track must have all tasks done, but derived='{derived}'"
+            )
+    elif data["status"] != derived:
         errors.append(
             f"Status drift: metadata.status='{data['status']}' but derived='{derived}'"
         )

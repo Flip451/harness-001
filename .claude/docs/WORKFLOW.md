@@ -160,6 +160,7 @@ cargo make machete             # 依存整理時の補助監査
 /track:revert                 # 差し戻し方針の整理
 /track:ci                     # 標準CIチェック
 /track:commit <message>       # ガード付きコミット
+/track:archive <id>           # 完了トラックをアーカイブ
 /track:status                 # 現在の進捗確認
 /architecture-customizer      # アーキテクチャ変更専用入口
 /guide:add                    # 外部長文ガイド索引を対話的に追加

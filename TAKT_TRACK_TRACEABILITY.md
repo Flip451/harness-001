@@ -74,6 +74,7 @@
 | `/track:new <feature>` | Add or refresh the active track row, set `Current Focus`, set `Next recommended command` to `/track:plan <feature>`, update `Last updated` |
 | `/track:plan <feature>` approved | Keep the track as current focus, set `Next recommended command` to `/track:full-cycle <task>` or `/track:implement`, update `Last updated` |
 | `/track:commit <message>` | Refresh the registry status/result for the current track, move finished work to `Completed Tracks` when appropriate, update `Last updated` |
+| `/track:archive <id>` | Set track status to `archived`, move from Completed to `Archived Tracks`, update `Last updated`. Only `done` tracks (all tasks done) can be archived |
 
 ## 6. Git Notes (実装トレーサビリティ補完)
 

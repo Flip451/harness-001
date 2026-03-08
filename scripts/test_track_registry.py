@@ -285,6 +285,81 @@ class TestSyncRenderedViewsRegistry(unittest.TestCase):
             self.assertEqual(len(registry_paths), 0)
 
 
+class TestArchivedTracks(unittest.TestCase):
+
+    def test_archived_track_appears_in_archived_section(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            _make_track(
+                root, "feat-old",
+                title="Old Feature",
+                status="archived",
+                updated_at="2026-03-01T00:00:00Z",
+                tasks=[_task("T001", "done", "abc1234")],
+            )
+            tracks = collect_track_metadata(root)
+            output = render_registry(tracks)
+            self.assertIn("## Archived Tracks", output)
+            self.assertIn("feat-old", output)
+            self.assertNotIn("_No archived tracks yet_", output)
+
+    def test_archived_track_not_in_active_or_completed(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            _make_track(
+                root, "feat-archived",
+                title="Archived Feature",
+                status="archived",
+                updated_at="2026-03-01T00:00:00Z",
+                tasks=[_task("T001", "done", "abc1234")],
+            )
+            tracks = collect_track_metadata(root)
+            output = render_registry(tracks)
+            # Should not appear between Active Tracks and Completed Tracks headers
+            active_section = output.split("## Active Tracks")[1].split("## Completed Tracks")[0]
+            completed_section = output.split("## Completed Tracks")[1].split("## Archived Tracks")[0]
+            self.assertNotIn("feat-archived", active_section)
+            self.assertNotIn("feat-archived", completed_section)
+
+    def test_archived_track_excluded_from_current_focus(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            _make_track(
+                root, "feat-archived",
+                title="Archived Feature",
+                status="archived",
+                updated_at="2026-03-08T00:00:00Z",
+                tasks=[_task("T001", "done", "abc1234")],
+            )
+            tracks = collect_track_metadata(root)
+            output = render_registry(tracks)
+            # No active tracks, so current focus should show None yet
+            self.assertIn("None yet", output)
+
+    def test_empty_archived_section_placeholder(self) -> None:
+        output = render_registry([])
+        self.assertIn("_No archived tracks yet_", output)
+
+    def test_mixed_active_completed_archived(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            _make_track(root, "feat-active", status="in_progress",
+                        updated_at="2026-03-08T00:00:00Z",
+                        tasks=[_task("T001", "in_progress")])
+            _make_track(root, "feat-done", status="done",
+                        updated_at="2026-03-07T00:00:00Z",
+                        tasks=[_task("T001", "done", "abc1234")])
+            _make_track(root, "feat-archived", status="archived",
+                        updated_at="2026-03-01T00:00:00Z",
+                        tasks=[_task("T001", "done", "def5678")])
+            tracks = collect_track_metadata(root)
+            output = render_registry(tracks)
+            # All three sections should have content
+            self.assertNotIn("_No active tracks yet_", output)
+            self.assertNotIn("_No completed tracks yet_", output)
+            self.assertNotIn("_No archived tracks yet_", output)
+
+
 class TestCollectEdgeCases(unittest.TestCase):
 
     def test_track_items_is_file_not_dir(self) -> None:

@@ -111,6 +111,7 @@ Specialist capability の実体は `.claude/agent-profiles.json` で決まる。
 /track:revert                 # 直近変更の安全な取り消し計画
 /track:ci                     # 標準CIチェック
 /track:commit <message>       # ガード付きコミット
+/track:archive <id>           # 完了トラックをアーカイブ
 /track:status                 # 現在の進捗確認
 /architecture-customizer      # アーキテクチャ変更専用入口（/track:* とは別系列）
 /conventions:add <name>       # Project Conventions に規約文書を追加

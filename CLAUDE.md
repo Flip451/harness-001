@@ -72,6 +72,7 @@ Primary commands:
 - `/track:revert`
 - `/track:ci`
 - `/track:commit <message>`
+- `/track:archive <id>`
 - `/track:status`
 
 Detailed command semantics live in:

@@ -802,6 +802,65 @@ class VerifyScriptsTest(unittest.TestCase):
         self.assertIn("verification.md still contains scaffold placeholders", result.stdout)
         self.assertIn("1:- scope verified", result.stdout)
 
+    def test_verify_latest_track_skips_archived_tracks(self) -> None:
+        def setup(root: Path) -> None:
+            archived_dir = root / "track" / "items" / "archived-feat"
+            archived_dir.mkdir(parents=True, exist_ok=True)
+            (archived_dir / "metadata.json").write_text(
+                json.dumps({"updated_at": "2026-03-08T00:00:00Z", "status": "archived"}) + "\n",
+                encoding="utf-8",
+            )
+            (archived_dir / "spec.md").write_text("done spec\n", encoding="utf-8")
+            (archived_dir / "plan.md").write_text("- [x] done task\n", encoding="utf-8")
+            (archived_dir / "verification.md").write_text("verified\n", encoding="utf-8")
+
+            active_dir = root / "track" / "items" / "active-feat"
+            active_dir.mkdir(parents=True, exist_ok=True)
+            (active_dir / "metadata.json").write_text(
+                json.dumps({"updated_at": "2026-03-07T00:00:00Z", "status": "in_progress"}) + "\n",
+                encoding="utf-8",
+            )
+            (active_dir / "spec.md").write_text("active spec\n", encoding="utf-8")
+            (active_dir / "plan.md").write_text("- [ ] active task\n", encoding="utf-8")
+            (active_dir / "verification.md").write_text("pending verification\n", encoding="utf-8")
+
+        result = self.run_python_script("verify_latest_track_files.py", setup)
+
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn("track/items/active-feat", result.stdout)
+        self.assertNotIn("archived-feat", result.stdout)
+
+    def test_verify_latest_track_all_archived_skips_check(self) -> None:
+        def setup(root: Path) -> None:
+            archived_dir = root / "track" / "items" / "old-feat"
+            archived_dir.mkdir(parents=True, exist_ok=True)
+            (archived_dir / "metadata.json").write_text(
+                json.dumps({"updated_at": "2026-03-08T00:00:00Z", "status": "archived"}) + "\n",
+                encoding="utf-8",
+            )
+
+        result = self.run_python_script("verify_latest_track_files.py", setup)
+
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn("No tracks yet", result.stdout)
+
+    def test_verify_latest_track_handles_non_string_status_gracefully(self) -> None:
+        def setup(root: Path) -> None:
+            track_dir = root / "track" / "items" / "bad-status"
+            track_dir.mkdir(parents=True, exist_ok=True)
+            (track_dir / "metadata.json").write_text(
+                json.dumps({"updated_at": "2026-03-08T00:00:00Z", "status": ["not", "a", "string"]}) + "\n",
+                encoding="utf-8",
+            )
+            (track_dir / "spec.md").write_text("spec content\n", encoding="utf-8")
+            (track_dir / "plan.md").write_text("- [ ] some task\n", encoding="utf-8")
+            (track_dir / "verification.md").write_text("verified\n", encoding="utf-8")
+
+        result = self.run_python_script("verify_latest_track_files.py", setup)
+
+        # Should not crash with TypeError; non-string status treated as non-archived
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
     def test_verify_tech_stack_fails_by_default_without_tracks(self) -> None:
         def setup(root: Path) -> None:
             track_dir = root / "track"

@@ -57,33 +57,41 @@ def parse_updated_at(raw_value: str) -> datetime:
     return parsed.astimezone(timezone.utc)
 
 
-def load_track_metadata(track_dir: Path, root: Path | None = None) -> tuple[datetime, list[str]]:
+# Statuses that should be excluded from "latest track" selection.
+# Archived tracks are complete and no longer need active verification.
+_SKIP_STATUSES = {"archived"}
+
+
+def load_track_metadata(track_dir: Path, root: Path | None = None) -> tuple[datetime, str, list[str]]:
+    """Load track metadata and return (updated_at, status, errors)."""
     metadata_file = track_dir / "metadata.json"
     if not metadata_file.is_file():
-        return datetime.min.replace(tzinfo=timezone.utc), [
+        return datetime.min.replace(tzinfo=timezone.utc), "", [
             f"[ERROR] Cannot determine latest track because metadata.json is missing: {display_path(metadata_file, root)}"
         ]
 
     try:
         data = json.loads(metadata_file.read_text(encoding="utf-8"))
     except json.JSONDecodeError as err:
-        return datetime.min.replace(tzinfo=timezone.utc), [
+        return datetime.min.replace(tzinfo=timezone.utc), "", [
             f"[ERROR] Cannot determine latest track because metadata.json is invalid: {display_path(metadata_file, root)} ({err})"
         ]
 
     updated_at = data.get("updated_at")
     if not isinstance(updated_at, str):
-        return datetime.min.replace(tzinfo=timezone.utc), [
+        return datetime.min.replace(tzinfo=timezone.utc), "", [
             f"[ERROR] Cannot determine latest track because updated_at is missing or invalid: {display_path(metadata_file, root)}"
         ]
 
     try:
         parsed = parse_updated_at(updated_at)
     except ValueError as err:
-        return datetime.min.replace(tzinfo=timezone.utc), [
+        return datetime.min.replace(tzinfo=timezone.utc), "", [
             f"[ERROR] Cannot determine latest track because updated_at is invalid: {display_path(metadata_file, root)} ({err})"
         ]
-    return parsed, []
+    raw_status = data.get("status", "")
+    status = raw_status if isinstance(raw_status, str) else ""
+    return parsed, status, []
 
 
 def latest_track_dir(root: Path | None = None) -> tuple[Path | None, list[str]]:
@@ -95,9 +103,11 @@ def latest_track_dir(root: Path | None = None) -> tuple[Path | None, list[str]]:
     latest_updated_at = datetime.min.replace(tzinfo=timezone.utc)
     errors: list[str] = []
     for dir_path in dirs:
-        updated_at, track_errors = load_track_metadata(dir_path, root)
+        updated_at, status, track_errors = load_track_metadata(dir_path, root)
         if track_errors:
             errors.extend(track_errors)
+            continue
+        if status in _SKIP_STATUSES:
             continue
         if latest_dir is None or (updated_at, dir_path.name) > (latest_updated_at, latest_dir.name):
             latest_dir = dir_path

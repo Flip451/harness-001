@@ -16,6 +16,8 @@ from track_schema import TrackMetadataV2, parse_metadata_v2
 _ACTIVE_STATUSES = {"planned", "in_progress", "blocked", "cancelled"}
 # Status values that belong in the Completed Tracks table
 _DONE_STATUSES = {"done"}
+# Status values that belong in the Archived Tracks table
+_ARCHIVED_STATUSES = {"archived"}
 
 
 def _next_command_for_status(status: str) -> str:
@@ -27,6 +29,8 @@ def _next_command_for_status(status: str) -> str:
     if status == "blocked":
         return "`/track:status`"
     if status == "cancelled":
+        return "`/track:new <feature>`"
+    if status == "archived":
         return "`/track:new <feature>`"
     return "`/track:status`"
 
@@ -69,6 +73,7 @@ def render_registry(tracks: list[TrackMetadataV2]) -> str:
     """
     active = [t for t in tracks if t.status in _ACTIVE_STATUSES]
     completed = [t for t in tracks if t.status in _DONE_STATUSES]
+    archived = [t for t in tracks if t.status in _ARCHIVED_STATUSES]
 
     lines: list[str] = []
 
@@ -119,6 +124,18 @@ def render_registry(tracks: list[TrackMetadataV2]) -> str:
             lines.append(f"| {t.id} | Done | {_format_date(t.updated_at)} |")
     else:
         lines.append("| _No completed tracks yet_ | - | - |")
+    lines.append("")
+
+    # Archived Tracks
+    lines.append("## Archived Tracks")
+    lines.append("")
+    lines.append("| Track | Result | Archived |")
+    lines.append("|------|--------|----------|")
+    if archived:
+        for t in archived:
+            lines.append(f"| {t.id} | Archived | {_format_date(t.updated_at)} |")
+    else:
+        lines.append("| _No archived tracks yet_ | - | - |")
     lines.append("")
 
     # Footer
