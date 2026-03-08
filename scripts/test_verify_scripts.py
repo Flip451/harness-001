@@ -1703,5 +1703,35 @@ class VerifyScriptsTest(unittest.TestCase):
         self.assertIn("track/tech-stack.md", content)
 
 
+    # --- Gemini multimodal docs drift prevention ---
+    # Multimodal examples should use path-in-prompt, not stdin redirect.
+
+    _MULTIMODAL_REDIRECT_RE = re.compile(
+        r"<\s*\S+\.(?:pdf|png|jpe?g|gif|webp|mp4|mov|avi|mp3|wav|m4a)(?=[\s\"'`);]|$)",
+        re.IGNORECASE,
+    )
+
+    def test_gemini_delegation_uses_path_in_prompt(self) -> None:
+        """03-gemini-delegation.md multimodal example should use path-in-prompt, not stdin redirect."""
+        content = (PROJECT_ROOT / ".claude" / "rules" / "03-gemini-delegation.md").read_text(encoding="utf-8")
+        # No stdin redirect for multimodal files
+        hits = self._MULTIMODAL_REDIRECT_RE.findall(content)
+        self.assertEqual(hits, [], "stdin redirect found for multimodal files")
+        # Should reference agent-profiles.json as source of truth
+        self.assertIn("agent-profiles.json", content)
+        # Should have takt parser note
+        self.assertIn("takt_profile.py", content)
+
+    def test_gemini_skill_uses_path_in_prompt(self) -> None:
+        """gemini-system SKILL.md multimodal examples should use path-in-prompt."""
+        content = (PROJECT_ROOT / ".claude" / "skills" / "gemini-system" / "SKILL.md").read_text(encoding="utf-8")
+        # No stdin redirect for multimodal files
+        hits = self._MULTIMODAL_REDIRECT_RE.findall(content)
+        self.assertEqual(hits, [], "stdin redirect found for multimodal files")
+        # File-Based Briefing Pattern should still exist (text-based stdin is OK)
+        self.assertIn("File-Based Briefing Pattern", content)
+        self.assertIn("tmp/gemini-briefing.md", content)
+
+
 if __name__ == "__main__":
     unittest.main()

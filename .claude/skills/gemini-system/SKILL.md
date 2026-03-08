@@ -88,11 +88,11 @@ gemini -p "Research security and compatibility of Rust crates:
 ### Multimodal File Reading
 
 ```bash
-# PDF
-gemini -p "Extract the key technical specifications from this document." < /path/to/spec.pdf 2>/dev/null
+# PDF — use path-in-prompt (stdin redirect is blocked by takt command parser)
+gemini -p "Extract the key technical specifications from /path/to/spec.pdf" 2>/dev/null
 
 # Image (architecture diagram)
-gemini -p "Describe the architecture shown in this diagram." < /path/to/diagram.png 2>/dev/null
+gemini -p "Describe the architecture shown in /path/to/diagram.png" 2>/dev/null
 ```
 
 ## File-Based Briefing Pattern
@@ -105,7 +105,8 @@ Prefer writing content to a file over inline embedding when:
 | Combining content from multiple files | Prompt string becomes unwieldy |
 | Content contains shell special chars (`$`, backticks, etc.) | Escaping can break the command |
 
-Gemini accepts file content via stdin, including multimodal files.
+Gemini accepts text content via stdin for briefing files.
+For multimodal files (PDF, image, etc.), use path-in-prompt instead of stdin redirect.
 
 ### Steps
 

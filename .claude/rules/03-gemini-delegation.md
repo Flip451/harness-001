@@ -33,8 +33,11 @@ Latest recommendations from Rust community." 2>/dev/null
 PDF/動画/音声/画像ファイルが登場したら、active profile の `multimodal_reader` が Gemini の場合は次を使う：
 
 ```bash
-gemini -p "Extract: {what to extract}" < /path/to/file.pdf 2>/dev/null
+gemini -p "Extract from /path/to/file.pdf: {what to extract}" 2>/dev/null
 ```
+
+> **Note**: path-in-prompt 形式を使う。stdin redirect (`< file`) は `takt_profile.py` の
+> command parser でブロックされるため、takt 経由の実行では使用できない。
 
 補足: どの capability が実際に Gemini を使うかは `.claude/agent-profiles.json` を正本とする。
 
