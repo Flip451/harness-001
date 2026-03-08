@@ -19,6 +19,7 @@ DESIGN_INDICATORS_PATH = [
     "port/", "/port/",
     "adapter/", "/adapter/",
     "usecase/", "/usecase/",
+    "infrastructure/", "/infrastructure/",
     "lib.rs",
     "mod.rs",
 ]

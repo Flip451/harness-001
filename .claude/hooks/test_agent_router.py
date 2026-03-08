@@ -79,6 +79,30 @@ class AgentRouterTest(unittest.TestCase):
         self.assertEqual(trigger, "./image.png")
         self.assertTrue(is_multimodal)
 
+    def test_multimodal_file_with_spaces_in_quoted_path(self) -> None:
+        agent, trigger, is_multimodal = agent_router.detect_agent(
+            'Read "/path/to/my document.pdf" and summarize'
+        )
+        self.assertEqual(agent, "multimodal_reader")
+        self.assertEqual(trigger, "/path/to/my document.pdf")
+        self.assertTrue(is_multimodal)
+
+    def test_multimodal_file_with_single_quoted_path(self) -> None:
+        agent, trigger, is_multimodal = agent_router.detect_agent(
+            "Extract from '/tmp/meeting notes.mp4'"
+        )
+        self.assertEqual(agent, "multimodal_reader")
+        self.assertEqual(trigger, "/tmp/meeting notes.mp4")
+        self.assertTrue(is_multimodal)
+
+    def test_multimodal_file_with_apostrophe_in_double_quoted_path(self) -> None:
+        agent, trigger, is_multimodal = agent_router.detect_agent(
+            """Read "/tmp/Bob's Notes.pdf" please"""
+        )
+        self.assertEqual(agent, "multimodal_reader")
+        self.assertEqual(trigger, "/tmp/Bob's Notes.pdf")
+        self.assertTrue(is_multimodal)
+
     def test_architecture_customizer_always_routes_to_workflow(self) -> None:
         agent, trigger, is_multimodal = agent_router.detect_agent("/architecture-customizer")
         self.assertEqual(agent, "workflow")

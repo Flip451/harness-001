@@ -23,10 +23,13 @@ from _shared import load_stdin_json, print_hook_error
 
 HOOKS_DIR = Path(__file__).resolve().parent
 PROJECT_ROOT = HOOKS_DIR.parent.parent
-if str(PROJECT_ROOT) not in sys.path:
-    sys.path.insert(0, str(PROJECT_ROOT))
-
-import scripts.external_guides as external_guides
+# Temporarily prepend to ensure our scripts package is found, then remove
+# to avoid shadowing stdlib modules for the rest of the process.
+_project_root_str = str(PROJECT_ROOT)
+sys.path.insert(0, _project_root_str)
+import scripts.external_guides as external_guides  # noqa: E402
+if _project_root_str in sys.path:
+    sys.path.remove(_project_root_str)
 
 MULTIMODAL_EXTENSIONS = [
     ".pdf",
@@ -35,10 +38,20 @@ MULTIMODAL_EXTENSIONS = [
     ".png", ".jpg", ".jpeg", ".gif", ".webp", ".svg",
 ]
 
+_MULTIMODAL_EXT_GROUP = "|".join(ext.lstrip(".") for ext in MULTIMODAL_EXTENSIONS)
+_MULTIMODAL_EXT_RE = r"\.(?:" + _MULTIMODAL_EXT_GROUP + r")"
+# Match file paths that may contain spaces when quoted or escaped.
 MULTIMODAL_PATTERN = re.compile(
-    r'[\w./\\~-]+\.(?:'
-    + "|".join(ext.lstrip(".") for ext in MULTIMODAL_EXTENSIONS)
-    + r')(?:\s|$|["\']|[.,;:!?)])',
+    r'(?:'
+    # Double-quoted path (may contain apostrophes): "Bob's Notes.pdf"
+    r'"(?P<dqpath>[^"]+' + _MULTIMODAL_EXT_RE + r')"'
+    r'|'
+    # Single-quoted path (may contain double quotes): '/path/to/file.pdf'
+    r"'(?P<sqpath>[^']+" + _MULTIMODAL_EXT_RE + r")'"
+    r'|'
+    # Unquoted path (no spaces): /path/to/file.pdf
+    r'(?P<upath>[\w./\\~-]+' + _MULTIMODAL_EXT_RE + r')'
+    r')(?:\s|$|[.,;:!?)])',
     re.IGNORECASE,
 )
 
@@ -429,7 +442,8 @@ CAPABILITY_PREFIXES = {
 def detect_multimodal_file(prompt: str) -> str | None:
     match = MULTIMODAL_PATTERN.search(prompt)
     if match:
-        return match.group(0).strip().rstrip('"\',.;:!?)')
+        # Prefer quoted path (may contain spaces), fall back to unquoted path.
+        return match.group("dqpath") or match.group("sqpath") or match.group("upath")
     return None
 
 
