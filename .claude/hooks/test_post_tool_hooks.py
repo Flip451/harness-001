@@ -641,7 +641,7 @@ class PostToolHooksTest(unittest.TestCase):
         output = stdout.getvalue()
         self.assertIn("[lint-on-save] Issues in libs/domain/src/lib.rs", output)
         run_in_daemon.assert_any_call(
-            ["rustfmt", "--edition", "2024", "/workspace/libs/domain/src/lib.rs"],
+            ["rustfmt", "/workspace/libs/domain/src/lib.rs"],
             workdir=r"C:\repo\libs\domain",
             project_dir=r"C:\repo",
         )

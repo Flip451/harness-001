@@ -1733,6 +1733,16 @@ class VerifyScriptsTest(unittest.TestCase):
         self.assertIn("tmp/gemini-briefing.md", content)
 
 
+    def test_lint_on_save_delegates_edition_to_rustfmt_toml(self) -> None:
+        """lint-on-save.py should not hardcode --edition; rustfmt.toml is the source of truth."""
+        content = (PROJECT_ROOT / ".claude" / "hooks" / "lint-on-save.py").read_text(encoding="utf-8")
+        self.assertNotIn("--edition", content)
+
+    def test_lint_on_save_clippy_uses_all_targets(self) -> None:
+        """lint-on-save.py clippy should use --all-targets to match CI scope."""
+        content = (PROJECT_ROOT / ".claude" / "hooks" / "lint-on-save.py").read_text(encoding="utf-8")
+        self.assertIn("--all-targets", content)
+
     def test_handoff_uses_per_task_files_not_single_overwrite(self) -> None:
         """takt_profile should use per-task handoff files in .takt/handoffs/ directory."""
         from scripts import takt_profile, git_ops

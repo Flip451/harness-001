@@ -161,7 +161,7 @@ def main() -> None:
         issues: list[str] = []
 
         ret, stdout, stderr = run_in_daemon(
-            ["rustfmt", "--edition", "2024", container_file_path],
+            ["rustfmt", container_file_path],
             workdir=crate_dir,
             project_dir=current_project_dir,
         )
@@ -169,7 +169,7 @@ def main() -> None:
             issues.append(f"rustfmt failed: {(stderr or stdout or 'unknown error')[:1500]}")
 
         ret, stdout, stderr = run_in_daemon(
-            ["cargo", "clippy", "--", "-D", "warnings"],
+            ["cargo", "clippy", "--all-targets", "--", "-D", "warnings"],
             workdir=crate_dir,
             project_dir=current_project_dir,
         )
