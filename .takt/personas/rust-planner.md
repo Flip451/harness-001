@@ -19,6 +19,7 @@ Always read first:
 - `track/tech-stack.md` — what crates and patterns are in use
 - `.claude/docs/DESIGN.md` — architecture decisions
 - `.claude/rules/04-coding-principles.md` — Rust coding standards
+- `project-docs/conventions/README.md` — project-specific convention index
 - Existing code structure (modules, traits, error types)
 
 If any `TODO:` remains in `track/tech-stack.md`, STOP and request clarification before planning.
@@ -91,6 +92,14 @@ flowchart TD
 
 ### フェーズ6: CI
 - [ ] `cargo make ci` を通す
+
+## 関連規約（実装前に必読）
+
+- `project-docs/conventions/{relevant-convention}.md`
+- なし（該当する project convention がない場合）
+
+> この節には、実装時に参照すべき `project-docs/conventions/` 配下の規約ファイルを repo-relative path で列挙する。
+> `- [ ]` 形式は task parser と衝突するため使わない。該当なしの場合は「なし」と明記する。
 
 ## 設計上の判断
 | Decision | Rationale |

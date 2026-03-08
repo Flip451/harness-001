@@ -163,6 +163,9 @@ may be summarized.
 
 ### Step 2: Create TDD Implementation Plan
 
+`project-docs/conventions/README.md` を読み、この機能に関連する convention ドキュメントを特定する。
+`plan.md` には `## 関連規約（実装前に必読）` セクションを設け、該当 convention の repo-relative path を通常の箇条書きで列挙する。該当なしの場合は「なし」と明記する。`- [ ]` checkbox 形式は task parser と衝突するため使わない。
+
 Rust TDD を前提としたタスク順序：
 
 1. ドメイン型・エラー型の定義

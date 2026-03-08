@@ -15,6 +15,7 @@ Execution:
   3. Plan & approve: produce plan and request user approval
 - If `$ARGUMENTS` matches `docs/external-guides.json` `trigger_keywords`, use the injected guide summaries before opening cached raw documents.
 - Write `track/items/<id>/plan.md` in Japanese.
+- Include a `## 関連規約（実装前に必読）` section in `plan.md` listing repo-relative paths to relevant `project-docs/conventions/*.md` files. If none apply, write `なし`. Do not use `- [ ]` checkbox format (conflicts with task parser).
 - If `plan.md` needs an architecture or dependency diagram, use Mermaid `flowchart TD`.
 - Do not use ASCII box drawings in `plan.md`.
 - Keep `.claude/docs/DESIGN.md` in English for cross-provider compatibility, but keep crate/module names aligned with `plan.md`.

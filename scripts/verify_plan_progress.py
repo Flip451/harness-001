@@ -9,15 +9,45 @@ rendered from metadata.json via render_plan().
 from __future__ import annotations
 
 import json
+import re
 import sys
 from pathlib import Path
 
 from track_schema import parse_metadata_v2, validate_metadata_v2
 from track_markdown import render_plan
 
+_CONVENTION_SECTION_RE = re.compile(r"^##\s+関連規約", re.MULTILINE)
+_CONVENTION_PATH_RE = re.compile(r"^-\s+`(project-docs/conventions/[^`]+)`", re.MULTILINE)
+
 
 def project_root() -> Path:
     return Path(__file__).resolve().parent.parent
+
+
+def extract_convention_paths(plan_text: str) -> list[str]:
+    """Extract convention file paths from the '関連規約' section of plan.md."""
+    match = _CONVENTION_SECTION_RE.search(plan_text)
+    if match is None:
+        return []
+    section_start = match.end()
+    # Find next ## heading or end of text
+    next_heading = re.search(r"^##\s", plan_text[section_start:], re.MULTILINE)
+    section_text = plan_text[section_start:section_start + next_heading.start()] if next_heading else plan_text[section_start:]
+    return _CONVENTION_PATH_RE.findall(section_text)
+
+
+def validate_convention_paths(plan_text: str, root: Path) -> list[str]:
+    """Check that convention paths listed in plan.md exist on disk."""
+    paths = extract_convention_paths(plan_text)
+    errors: list[str] = []
+    for p in paths:
+        # Reject path traversal
+        if ".." in p:
+            errors.append(f"  [ERROR] Convention path contains '..': {p}")
+            continue
+        if not (root / p).is_file():
+            errors.append(f"  [ERROR] Convention path listed in plan.md does not exist: {p}")
+    return errors
 
 
 def track_dirs(root: Path | None = None) -> list[Path]:
@@ -75,7 +105,15 @@ def validate_track(dir_path: Path) -> list[str]:
             "  [ERROR] SSoT guidance: edit metadata.json via transition_task() / add_task(),",
             "          then run sync_rendered_views() to regenerate plan.md.",
         ]
-    return ["  [OK] plan.md is in sync with metadata.json (SSoT)"]
+
+    results = ["  [OK] plan.md is in sync with metadata.json (SSoT)"]
+
+    # Convention path existence check
+    repo_root = dir_path.parent.parent.parent  # track/items/<id> -> repo root
+    conv_errors = validate_convention_paths(actual, repo_root)
+    if conv_errors:
+        results.extend(conv_errors)
+    return results
 
 
 def main(argv: list[str] | None = None) -> int:

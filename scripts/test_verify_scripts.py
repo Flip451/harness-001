@@ -578,6 +578,74 @@ class VerifyScriptsTest(unittest.TestCase):
         self.assertEqual(result.returncode, 1)
         self.assertIn("Cannot read metadata.json", result.stdout)
 
+    def test_verify_plan_progress_convention_path_extraction(self) -> None:
+        from verify_plan_progress import extract_convention_paths
+        plan_text = """# Plan
+
+## 関連規約（実装前に必読）
+
+- `project-docs/conventions/api-design.md`
+- `project-docs/conventions/error-handling.md`
+
+## タスクリスト
+"""
+        paths = extract_convention_paths(plan_text)
+        self.assertEqual(paths, [
+            "project-docs/conventions/api-design.md",
+            "project-docs/conventions/error-handling.md",
+        ])
+
+    def test_verify_plan_progress_convention_path_none_listed(self) -> None:
+        from verify_plan_progress import extract_convention_paths
+        plan_text = """# Plan
+
+## 関連規約（実装前に必読）
+
+- なし
+
+## タスクリスト
+"""
+        paths = extract_convention_paths(plan_text)
+        self.assertEqual(paths, [])
+
+    def test_verify_plan_progress_convention_path_missing_file(self) -> None:
+        from verify_plan_progress import validate_convention_paths
+        plan_text = """## 関連規約（実装前に必読）
+
+- `project-docs/conventions/nonexistent.md`
+"""
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            errors = validate_convention_paths(plan_text, root)
+            self.assertEqual(len(errors), 1)
+            self.assertIn("nonexistent.md", errors[0])
+
+    def test_verify_plan_progress_convention_path_traversal_rejected(self) -> None:
+        from verify_plan_progress import validate_convention_paths
+        plan_text = """## 関連規約（実装前に必読）
+
+- `project-docs/conventions/../../CLAUDE.md`
+"""
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            errors = validate_convention_paths(plan_text, root)
+            self.assertEqual(len(errors), 1)
+            self.assertIn("..", errors[0])
+
+    def test_verify_plan_progress_convention_path_existing_file(self) -> None:
+        from verify_plan_progress import validate_convention_paths
+        plan_text = """## 関連規約（実装前に必読）
+
+- `project-docs/conventions/api-design.md`
+"""
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            conv_file = root / "project-docs" / "conventions" / "api-design.md"
+            conv_file.parent.mkdir(parents=True)
+            conv_file.write_text("# API Design\n", encoding="utf-8")
+            errors = validate_convention_paths(plan_text, root)
+            self.assertEqual(errors, [])
+
     def test_verify_latest_track_checks_newest_directory(self) -> None:
         def setup(root: Path) -> None:
             older = root / "track" / "items" / "old"
