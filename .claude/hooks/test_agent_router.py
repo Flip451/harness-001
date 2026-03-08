@@ -285,11 +285,13 @@ class AgentRouterTest(unittest.TestCase):
         self.assertNotEqual(agent, "workflow")
         self.assertEqual((agent, trigger, is_multimodal), ("debugger", "bug", False))
 
-    def test_planner_design_beats_generic_track_workflow_hint(self) -> None:
-        agent, trigger, is_multimodal = agent_router.detect_agent(
+    def test_explicit_review_beats_generic_track_workflow_hint(self) -> None:
+        """'レビュー' triggers explicit review override, beating both planner and workflow."""
+        agent, _, is_multimodal = agent_router.detect_agent(
             "track の設計をレビューして"
         )
-        self.assertEqual((agent, trigger, is_multimodal), ("planner", "設計", False))
+        self.assertEqual(agent, "reviewer")
+        self.assertFalse(is_multimodal)
 
     def test_researcher_beats_generic_spec_workflow_hint(self) -> None:
         agent, trigger, is_multimodal = agent_router.detect_agent(
@@ -334,6 +336,414 @@ class AgentRouterTest(unittest.TestCase):
         self.assertIn("Codex CLI", message)
         self.assertIn("Research this Rust topic", message)
         self.assertNotIn("gemini -p", message)
+
+    # ================================================================
+    # Skill description eval insights — new planner triggers
+    # ================================================================
+
+    def test_kentou_shite_routes_to_planner(self) -> None:
+        """'検討して' = consider/evaluate — planner territory."""
+        agent, _, _ = agent_router.detect_agent("Arc vs Box を検討して")
+        self.assertEqual(agent, "planner")
+
+    def test_sekkei_shitai_routes_to_planner(self) -> None:
+        """'設計したい' = want to design."""
+        agent, _, _ = agent_router.detect_agent("CancelOrderCommand を設計したい")
+        self.assertEqual(agent, "planner")
+
+    def test_jissou_keikaku_routes_to_planner(self) -> None:
+        """'実装計画' = implementation plan."""
+        agent, _, _ = agent_router.detect_agent("この機能の実装計画を立ててほしい")
+        self.assertEqual(agent, "planner")
+
+    def test_mayotteru_routes_to_planner(self) -> None:
+        """'迷ってる' = undecided — design decision help."""
+        agent, _, _ = agent_router.detect_agent(
+            "戻り値を Option にすべきか Result にすべきか迷ってる"
+        )
+        self.assertEqual(agent, "planner")
+
+    def test_tdd_japanese_routes_to_planner(self) -> None:
+        """'TDD' in Japanese context should route to planner."""
+        agent, _, _ = agent_router.detect_agent("TDD でやりたい")
+        self.assertEqual(agent, "planner")
+
+    def test_tdd_english_routes_to_planner(self) -> None:
+        agent, _, _ = agent_router.detect_agent(
+            "I want to use tdd, red green refactor cycle"
+        )
+        self.assertEqual(agent, "planner")
+
+    def test_arc_vs_routes_to_planner(self) -> None:
+        agent, _, _ = agent_router.detect_agent("arc vs box which is better?")
+        self.assertEqual(agent, "planner")
+
+    def test_async_trait_vs_rpitit_routes_to_planner(self) -> None:
+        agent, _, _ = agent_router.detect_agent(
+            "async-trait vs rpitit which should I use?"
+        )
+        self.assertEqual(agent, "planner")
+
+    def test_option_vs_result_routes_to_planner(self) -> None:
+        agent, _, _ = agent_router.detect_agent(
+            "option vs result for find_by_id?"
+        )
+        self.assertEqual(agent, "planner")
+
+    def test_method_signature_routes_to_planner(self) -> None:
+        agent, _, _ = agent_router.detect_agent(
+            "What should the method signature look like for this trait?"
+        )
+        self.assertEqual(agent, "planner")
+
+    def test_domain_layer_routes_to_planner(self) -> None:
+        agent, _, _ = agent_router.detect_agent(
+            "How should I structure the domain layer?"
+        )
+        self.assertEqual(agent, "planner")
+
+    def test_clone_vs_borrow_routes_to_planner(self) -> None:
+        agent, _, _ = agent_router.detect_agent(
+            "Should I clone vs borrow in this function?"
+        )
+        self.assertEqual(agent, "planner")
+
+    # ================================================================
+    # Skill description eval insights — new debugger triggers
+    # ================================================================
+
+    def test_compile_toranai_routes_to_debugger(self) -> None:
+        """'コンパイル通らない' = won't compile."""
+        agent, _, _ = agent_router.detect_agent("コンパイル通らない")
+        self.assertEqual(agent, "debugger")
+
+    def test_compile_error_ja_routes_to_debugger(self) -> None:
+        """'コンパイルエラー' = compiler error."""
+        agent, _, _ = agent_router.detect_agent("コンパイルエラーが出た")
+        self.assertEqual(agent, "debugger")
+
+    def test_e0382_routes_to_debugger(self) -> None:
+        agent, _, _ = agent_router.detect_agent("E0382 が出てる")
+        self.assertEqual(agent, "debugger")
+
+    def test_e0505_routes_to_debugger(self) -> None:
+        agent, _, _ = agent_router.detect_agent("error E0505")
+        self.assertEqual(agent, "debugger")
+
+    def test_moved_value_routes_to_debugger(self) -> None:
+        agent, _, _ = agent_router.detect_agent("use of moved value in match")
+        self.assertEqual(agent, "debugger")
+
+    def test_compiler_error_en_routes_to_debugger(self) -> None:
+        agent, _, _ = agent_router.detect_agent("compiler error in impl block")
+        self.assertEqual(agent, "debugger")
+
+    def test_borrow_conflict_routes_to_debugger(self) -> None:
+        agent, _, _ = agent_router.detect_agent("borrow conflict in async fn")
+        self.assertEqual(agent, "debugger")
+
+    # ================================================================
+    # Skill description eval insights — new reviewer triggers
+    # ================================================================
+
+    def test_idiomatic_ja_routes_to_reviewer(self) -> None:
+        """'イディオマティック' = idiomatic."""
+        agent, _, _ = agent_router.detect_agent(
+            "イディオマティックなRustパターンになってるか"
+        )
+        self.assertEqual(agent, "reviewer")
+
+    def test_tadashisa_routes_to_reviewer(self) -> None:
+        """'正しさ' = correctness. Prompt avoids planner-overlap '所有権'."""
+        agent, _, _ = agent_router.detect_agent("この関数の正しさを確認して")
+        self.assertEqual(agent, "reviewer")
+
+    def test_mite_hoshii_routes_to_reviewer(self) -> None:
+        """'見てほしい' = please look at (casual review request)."""
+        agent, _, _ = agent_router.detect_agent("このコード見てほしい")
+        self.assertEqual(agent, "reviewer")
+
+    def test_kakunin_shite_hoshii_routes_to_reviewer(self) -> None:
+        """'確認してほしい' = please check (casual review request)."""
+        agent, _, _ = agent_router.detect_agent("Rustパターンになってるか確認してほしい")
+        self.assertEqual(agent, "reviewer")
+
+    def test_idiomatic_en_routes_to_reviewer(self) -> None:
+        agent, _, _ = agent_router.detect_agent("Is this idiomatic Rust?")
+        self.assertEqual(agent, "reviewer")
+
+    def test_correctness_en_does_not_route_to_reviewer(self) -> None:
+        """'correctness' alone is too generic — removed from reviewer triggers."""
+        agent, _, _ = agent_router.detect_agent("Check correctness of this code")
+        self.assertNotEqual(agent, "reviewer")
+
+    def test_rust_patterns_en_routes_to_reviewer(self) -> None:
+        agent, _, _ = agent_router.detect_agent("Does this follow rust patterns?")
+        self.assertEqual(agent, "reviewer")
+
+    # ================================================================
+    # Priority: strong debugger signals beat planner overlap
+    # ================================================================
+
+    def test_e_code_with_borrow_context_routes_to_debugger(self) -> None:
+        """E-code is a strong debugger signal that beats planner's '借用'."""
+        agent, _, _ = agent_router.detect_agent(
+            "E0505 が出た。借用してるんだけど衝突してる"
+        )
+        self.assertEqual(agent, "debugger")
+
+    def test_compile_error_with_ownership_context_routes_to_debugger(self) -> None:
+        """'コンパイル通らない' beats planner's '所有権'."""
+        agent, _, _ = agent_router.detect_agent(
+            "コンパイル通らない。所有権がmoveされてるっぽい"
+        )
+        self.assertEqual(agent, "debugger")
+
+    def test_moved_value_with_lifetime_context_routes_to_debugger(self) -> None:
+        """'moved value' beats planner's 'lifetime'."""
+        agent, _, _ = agent_router.detect_agent(
+            "moved value error, something about lifetime bounds"
+        )
+        self.assertEqual(agent, "debugger")
+
+    # ================================================================
+    # Eval full prompts — positive cases (should route to Codex caps)
+    # ================================================================
+
+    def test_eval_positive_implementation_plan_with_ddd(self) -> None:
+        agent, _, _ = agent_router.detect_agent(
+            "この機能の実装計画を立ててほしい。注文のキャンセル処理で、"
+            "domain layer にCancelOrderCommand を作って usecase 経由で "
+            "infrastructure に流す設計にしたい"
+        )
+        self.assertEqual(agent, "planner")
+
+    def test_eval_positive_compile_error_e0382(self) -> None:
+        agent, _, _ = agent_router.detect_agent(
+            "なんかコンパイル通らない。error[E0382]: use of moved value: "
+            "order ってなってる。match で所有権取った後にまた使おうとしてるのかも"
+        )
+        self.assertEqual(agent, "debugger")
+
+    def test_eval_positive_arc_vs_box(self) -> None:
+        agent, _, _ = agent_router.detect_agent(
+            "Arc<dyn UserRepository> と Box<dyn UserRepository> "
+            "どっちがいいか検討して。tokio::spawn で複数タスクから共有する想定"
+        )
+        self.assertEqual(agent, "planner")
+
+    def test_eval_positive_tdd_planning(self) -> None:
+        agent, _, _ = agent_router.detect_agent(
+            "TDD で進めたいんだけど、OrderAggregate のテストをどう組み立てれば"
+            "いいか計画してほしい。Red → Green → Refactor の順序で"
+        )
+        self.assertEqual(agent, "planner")
+
+    def test_eval_positive_async_trait_vs_rpitit(self) -> None:
+        agent, _, _ = agent_router.detect_agent(
+            "async-trait と RPITIT どっちにすべきか比較検討して。"
+            "Rust 1.82 以降で RPITIT が安定したって聞いたけど"
+        )
+        self.assertEqual(agent, "planner")
+
+    def test_eval_positive_ownership_review(self) -> None:
+        agent, _, _ = agent_router.detect_agent(
+            "git diff HEAD の変更をレビューして。所有権の正しさと"
+            "イディオマティックなRustパターンになってるか確認してほしい"
+        )
+        # Explicit "レビュー" triggers review override, beating planner's "所有権".
+        self.assertEqual(agent, "reviewer")
+
+    def test_eval_positive_e0505_borrow(self) -> None:
+        agent, _, _ = agent_router.detect_agent(
+            "E0505 が出た。async fn register で &self.repo を借用してるんだけど、"
+            "同じスコープで self.cache にも書き込んでて衝突してるっぽい"
+        )
+        self.assertEqual(agent, "debugger")
+
+    def test_eval_positive_trait_design_review(self) -> None:
+        agent, _, _ = agent_router.detect_agent(
+            "libs/domain/src/user.rs のトレイト設計を見てほしい。"
+            "UserRepository に find_by_id を追加したいんだけど、"
+            "戻り値を Option<User> にすべきか Result<Option<User>, DomainError> "
+            "にすべきか迷ってる"
+        )
+        # "見てほしい" triggers explicit review override, beating planner's "トレイト設計".
+        self.assertEqual(agent, "reviewer")
+
+    # ================================================================
+    # Eval full prompts — negative cases (should NOT go to Codex caps)
+    # ================================================================
+
+    def test_eval_negative_spec_writing(self) -> None:
+        """Spec writing → workflow or implementer, not planner/debugger."""
+        agent, _, _ = agent_router.detect_agent(
+            "track/items/001/spec.md を書いて。ユーザー登録機能の仕様をまとめたい"
+        )
+        self.assertNotIn(agent, ("planner", "debugger"))
+
+    def test_eval_negative_axum_research(self) -> None:
+        """Crate research → researcher, not planner."""
+        agent, _, _ = agent_router.detect_agent(
+            "axum の最新バージョンと 0.7 からの breaking changes を調べて"
+        )
+        self.assertEqual(agent, "researcher")
+
+    def test_eval_negative_simple_assertion_fix(self) -> None:
+        """Simple test fix → implementer, not debugger."""
+        agent, _, _ = agent_router.detect_agent(
+            "テストが1つ落ちてるけど原因はシンプルで、期待値が古いだけ。"
+            "assert_eq! の expected を 42 から 43 に変えて"
+        )
+        self.assertEqual(agent, "implementer")
+
+    def test_eval_negative_cargo_toml_edit(self) -> None:
+        """Simple dependency add → not planner/debugger/reviewer."""
+        agent, _, _ = agent_router.detect_agent(
+            'Cargo.toml に serde_json を追加して features = ["preserve_order"] で'
+        )
+        self.assertNotIn(agent, ("planner", "debugger", "reviewer"))
+
+    def test_eval_negative_codebase_structure_analysis(self) -> None:
+        """Codebase analysis → researcher."""
+        agent, _, _ = agent_router.detect_agent(
+            "このワークスペースの全体構造を分析して、"
+            "どのクレートがどのクレートに依存してるか整理して"
+        )
+        self.assertEqual(agent, "researcher")
+
+    # ================================================================
+    # Review fixes: false-positive guards and maintenance hygiene
+    # ================================================================
+
+    def test_e_code_pattern_does_not_match_version_like_strings(self) -> None:
+        """e-code pattern should not match 'release2024'."""
+        agent, _, _ = agent_router.detect_agent(
+            "release2024 のデプロイ手順を教えて"
+        )
+        self.assertNotEqual(agent, "debugger")
+
+    def test_e_code_pattern_does_not_match_embedded_digits(self) -> None:
+        """'code5678' should NOT route to debugger."""
+        agent, _, _ = agent_router.detect_agent(
+            "code5678 is the internal identifier"
+        )
+        self.assertNotEqual(agent, "debugger")
+
+    def test_clone_vs_does_not_false_match_git_clone(self) -> None:
+        """'git clone vs download' should NOT route to planner via 'clone vs'."""
+        agent, _, _ = agent_router.detect_agent(
+            "git clone vs download which is faster?"
+        )
+        self.assertNotEqual(agent, "planner")
+
+    # ================================================================
+    # Codex review iteration 1 — false-positive & priority fixes
+    # ================================================================
+
+    def test_research_intent_beats_strong_debugger_compiler_error(self) -> None:
+        """Researcher signal should beat strong debugger 'compiler error'."""
+        agent, _, _ = agent_router.detect_agent(
+            "Please research compiler error categories in Rust docs"
+        )
+        self.assertEqual(agent, "researcher")
+
+    def test_implement_intent_not_stolen_by_lifetime_mismatch(self) -> None:
+        """'lifetime mismatch' should not steal implementer routing."""
+        agent, _, _ = agent_router.detect_agent(
+            "I need to implement a lifetime mismatch detector"
+        )
+        self.assertNotEqual(agent, "debugger")
+
+    def test_research_intent_beats_e_code(self) -> None:
+        """Research about E-codes should route to researcher, not debugger."""
+        agent, _, _ = agent_router.detect_agent(
+            "E0382 について調べて"
+        )
+        self.assertEqual(agent, "researcher")
+
+    def test_cannot_borrow_routes_to_debugger(self) -> None:
+        """'cannot borrow' is a concrete borrow-checker error message."""
+        agent, _, _ = agent_router.detect_agent(
+            "error: cannot borrow self as mutable"
+        )
+        self.assertEqual(agent, "debugger")
+
+    def test_cannot_borrow_beats_planner_borrow(self) -> None:
+        """'cannot borrow' should beat planner's 'borrow'."""
+        agent, _, _ = agent_router.detect_agent(
+            "cannot borrow `self.repo` as immutable because it is also borrowed as mutable"
+        )
+        self.assertEqual(agent, "debugger")
+
+    def test_explicit_review_beats_planner_method_signature(self) -> None:
+        """Explicit 'review' intent should beat planner's 'method signature'."""
+        agent, _, _ = agent_router.detect_agent(
+            "git diff review: method signature and correctness"
+        )
+        self.assertEqual(agent, "reviewer")
+
+    def test_explicit_review_ja_beats_planner_triggers(self) -> None:
+        """Explicit 'レビュー' should beat planner's topic triggers."""
+        agent, _, _ = agent_router.detect_agent(
+            "return type の変更をレビューして"
+        )
+        self.assertEqual(agent, "reviewer")
+
+    # ================================================================
+    # Codex review iteration 2 — review vs debugger, casual review
+    # ================================================================
+
+    def test_explicit_review_beats_strong_debugger(self) -> None:
+        """'review' intent should beat strong debugger 'cannot borrow'."""
+        agent, _, _ = agent_router.detect_agent(
+            "Please review this cannot borrow fix"
+        )
+        self.assertEqual(agent, "reviewer")
+
+    def test_casual_mite_hoshii_beats_planner(self) -> None:
+        """'見てほしい' should beat planner's 'method signature'."""
+        agent, _, _ = agent_router.detect_agent(
+            "method signature 見てほしい"
+        )
+        self.assertEqual(agent, "reviewer")
+
+    def test_casual_kakunin_shite_hoshii_beats_planner(self) -> None:
+        """'確認してほしい' should beat planner's 'return type'."""
+        agent, _, _ = agent_router.detect_agent(
+            "return type が正しいか確認してほしい"
+        )
+        self.assertEqual(agent, "reviewer")
+
+    # ================================================================
+    # Codex review iteration 3 — false positive guards
+    # ================================================================
+
+    def test_implement_correctness_routes_to_implementer(self) -> None:
+        """'implement correctness checks' is implementer, not reviewer."""
+        agent, _, _ = agent_router.detect_agent(
+            "I need to implement correctness checks for this validator"
+        )
+        self.assertEqual(agent, "implementer")
+
+    def test_check_this_out_does_not_steal_implementer(self) -> None:
+        """'check this out' should not trigger explicit review override."""
+        agent, _, _ = agent_router.detect_agent(
+            "Please check this out and implement login"
+        )
+        self.assertNotEqual(agent, "reviewer")
+
+    def test_latest_commit_review_routes_to_researcher(self) -> None:
+        """Researcher '最新' beats reviewer 'レビュー' — intentional priority."""
+        agent, _, _ = agent_router.detect_agent(
+            "最新コミットをレビューして"
+        )
+        self.assertEqual(agent, "researcher")
+
+    def test_capability_trigger_order_constant_is_removed(self) -> None:
+        """CAPABILITY_TRIGGER_ORDER should no longer exist (replaced by phased logic)."""
+        self.assertFalse(hasattr(agent_router, "CAPABILITY_TRIGGER_ORDER"))
+
 
 
 if __name__ == "__main__":

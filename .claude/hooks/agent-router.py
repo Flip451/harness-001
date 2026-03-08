@@ -42,14 +42,41 @@ MULTIMODAL_PATTERN = re.compile(
     re.IGNORECASE,
 )
 
+# Strong debugger signals: checked after researcher but BEFORE planner so that
+# concrete error-diagnosis patterns beat planner triggers like "借用" / "ownership".
+# Only include patterns that are unambiguously error diagnosis — generic phrases
+# like "compiler error" or "lifetime mismatch" stay in DEBUGGER_TRIGGERS only,
+# because they can appear in research/implementation contexts.
+STRONG_DEBUGGER_PATTERN = re.compile(
+    r"(?<![a-z0-9_])e0\d{3}(?![a-z0-9_])"  # Rust E-codes: e0382, e0505, etc.
+    r"|コンパイル通らない"
+    r"|コンパイルエラー"
+    r"|(?<![a-z0-9_])moved value(?![a-z0-9_])"
+    r"|(?<![a-z0-9_])borrow conflict(?![a-z0-9_])"
+    r"|(?<![a-z0-9_])cannot borrow(?![a-z0-9_])",
+    re.IGNORECASE,
+)
+
+# Explicit review intent words: when present, reviewer is checked before planner
+# so that topic signals like "method signature" don't steal review requests.
+EXPLICIT_REVIEW_WORDS = re.compile(
+    r"(?<![a-z0-9_])review(?![a-z0-9_])"
+    r"|レビュー"
+    r"|コードレビュー"
+    r"|見てほしい"
+    r"|確認してほしい",
+    re.IGNORECASE,
+)
+
 PLANNER_TRIGGERS = {
     "ja": [
         "設計", "どう設計", "アーキテクチャ",
-        "計画", "計画を立てて",
-        "どちらがいい", "比較して", "トレードオフ",
-        "考えて", "分析して", "深く",
+        "計画", "計画を立てて", "実装計画",
+        "どちらがいい", "比較して", "トレードオフ", "検討して",
+        "考えて", "分析して", "深く", "迷ってる",
         "所有権", "ライフタイム", "借用",
         "トレイト設計", "ジェネリクス",
+        "設計したい",
     ],
     "en": [
         "design", "architecture", "architect",
@@ -58,24 +85,41 @@ PLANNER_TRIGGERS = {
         "think", "analyze", "deeply",
         "ownership", "lifetime", "borrow",
         "trait design", "generics",
+        "tdd", "red green refactor",
+        "hexagonal", "domain layer", "usecase layer",
+        "ddd", "command pattern", "query pattern",
+        "arc vs", "box vs", "rc vs",
+        "async-trait vs", "rpitit",
+        "method signature", "return type",
+        "option vs", "clone vs borrow", "owned vs borrowed",
     ],
 }
 
+# NOTE: Entries also in STRONG_DEBUGGER_PATTERN are duplicated intentionally
+# so they still surface a debugger hint when the strong pre-scan is refactored.
 DEBUGGER_TRIGGERS = {
     "ja": [
         "なぜ動かない", "エラー", "バグ", "デバッグ",
+        "コンパイル通らない", "コンパイルエラー",
     ],
     "en": [
         "debug", "error", "bug", "not working", "fails",
+        "e0382", "e0505", "e0507", "e0277", "e0308",
+        "moved value", "borrow conflict", "compiler error",
+        "lifetime mismatch",
     ],
 }
 
 REVIEWER_TRIGGERS = {
     "ja": [
         "レビュー", "コードレビュー",
+        "イディオマティック", "正しさ",
+        "見てほしい", "確認してほしい",
     ],
     "en": [
-        "review", "check this",
+        "review",
+        "idiomatic",
+        "rust patterns",
     ],
 }
 
@@ -119,14 +163,6 @@ CAPABILITY_TRIGGERS = {
     "reviewer": REVIEWER_TRIGGERS,
     "implementer": IMPLEMENTER_TRIGGERS,
 }
-CAPABILITY_TRIGGER_ORDER = (
-    "researcher",
-    "planner",
-    "debugger",
-    "reviewer",
-    "implementer",
-)
-
 WORKFLOW_TRIGGERS = {
     "ja": [
         "仕様", "スペック", "spec",
@@ -232,7 +268,26 @@ def detect_agent(prompt: str) -> tuple[str | None, str, bool]:
     if "/track:" in prompt_lower:
         return "workflow", "track", False
 
-    for capability in CAPABILITY_TRIGGER_ORDER:
+    # Phase 1: Researcher always has top capability priority.
+    for triggers in CAPABILITY_TRIGGERS["researcher"].values():
+        for trigger in triggers:
+            if trigger_matches(prompt_lower, trigger):
+                return "researcher", trigger, False
+
+    # Phase 2: Explicit review intent beats strong debugger and planner.
+    if EXPLICIT_REVIEW_WORDS.search(prompt_lower):
+        for triggers in CAPABILITY_TRIGGERS["reviewer"].values():
+            for trigger in triggers:
+                if trigger_matches(prompt_lower, trigger):
+                    return "reviewer", trigger, False
+
+    # Phase 3: Strong debugger signals beat planner triggers like "借用" / "ownership".
+    strong_match = STRONG_DEBUGGER_PATTERN.search(prompt_lower)
+    if strong_match:
+        return "debugger", strong_match.group(0), False
+
+    # Phase 4: Remaining capabilities in priority order.
+    for capability in ("planner", "debugger", "reviewer", "implementer"):
         for triggers in CAPABILITY_TRIGGERS[capability].values():
             for trigger in triggers:
                 if trigger_matches(prompt_lower, trigger):

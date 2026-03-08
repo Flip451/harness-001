@@ -1,18 +1,24 @@
 ---
 name: codex-system
 description: |
-  Consult Codex CLI when the active profile assigns planner/reviewer/debugger/implementer
-  capabilities to Codex. Use for: trait design, ownership/lifetime analysis,
-  compiler error diagnosis, implementation planning, and code review.
+  Use this skill whenever the user needs deep Rust reasoning — whether asked casually or
+  formally, in Japanese or English. Trigger for: Rust compiler errors (E0382, E0505, E0507
+  etc. or "コンパイル通らない"), ownership/borrowing/lifetime questions ("moved value", "所有権",
+  clone vs borrow), trait design or review ("トレイト設計", Repository pattern, method signatures,
+  return types), Rust architecture planning (domain layer, usecase layer, hexagonal/DDD,
+  Command/Query patterns), and implementation planning for Rust features ("実装計画", "設計したい").
+  Also trigger when the active profile assigns planner/reviewer/debugger/implementer roles
+  to Codex. Do NOT trigger for simple Cargo.toml edits, cargo fmt/clippy fixes, test assertion
+  updates, dependency version lookups, or non-Rust tasks.
 metadata:
   short-description: Consult Codex for Rust design & complex tasks
 ---
 
 # /codex-system — Codex CLI Consultation Skill
 
-**Codex CLI を specialist provider として使うためのスキル。**
+Skill for using Codex CLI as a specialist provider.
 
-最初に `.claude/agent-profiles.json` を確認し、対象 capability が Codex に割り当てられている時だけこのスキルを使う。
+Check `.claude/agent-profiles.json` first. Use this skill only when the target capability is assigned to Codex.
 
 ## When to Use
 
@@ -21,7 +27,7 @@ metadata:
 - Compiler error diagnosis (E-codes)
 - Implementation planning (TDD-friendly)
 - Complex Rust code review
-- `planner` / `reviewer` / `debugger` / `implementer` capability が Codex に割り当てられている時
+- When `planner` / `reviewer` / `debugger` / `implementer` capability is assigned to Codex
 
 ## Usage Patterns
 
@@ -99,11 +105,16 @@ Output:
 
 ### Code Review
 
-```bash
-codex exec --model gpt-5.3-codex --sandbox read-only --full-auto "
-Review this Rust implementation:
+Git diff can be large and contain special characters — use the file-based briefing pattern
+(see below) to avoid shell escaping issues.
 
-$(git diff HEAD)
+```bash
+# 1. Write diff to briefing file
+git diff HEAD > tmp/codex-briefing.md
+
+# 2. Run Codex with file reference
+codex exec --model gpt-5.3-codex --sandbox read-only --full-auto "
+Read tmp/codex-briefing.md and review this Rust implementation.
 
 Check for:
 1. Ownership/lifetime correctness
@@ -113,7 +124,66 @@ Check for:
 5. Performance issues (unnecessary clones, allocations)
 6. Security concerns (unwrap, panic, unsafe)
 " 2>/dev/null
+
+# 3. Delete briefing file
+rm tmp/codex-briefing.md
 ```
+
+## File-Based Briefing Pattern
+
+Prefer writing content to a file over inline embedding when:
+
+| Situation | Reason |
+|-----------|--------|
+| Diff or error log is long | Shell escaping (quotes, special chars) can break the command |
+| Passing full `spec.md` / `plan.md` | Inline embedding risks truncation errors |
+| Combining content from multiple files | Heredocs become unwieldy |
+
+`read-only` sandbox can still read existing files — the file-based approach works without relaxing sandbox constraints.
+
+### Steps
+
+1. **Write the briefing file** (Claude Code uses the Write tool)
+
+   ```
+   tmp/codex-briefing.md
+   ```
+
+2. **Run Codex with a file reference**
+
+   ```bash
+   codex exec --model gpt-5.3-codex --sandbox read-only --full-auto \
+     "Read tmp/codex-briefing.md and perform the task described there." 2>/dev/null
+   ```
+
+3. **Delete the briefing file** (Claude Code uses Bash tool)
+
+   ```bash
+   rm tmp/codex-briefing.md
+   ```
+
+### Briefing File Template
+
+```markdown
+# Task
+
+{task type: Architecture Design / Code Review / Compiler Error Diagnosis / etc.}
+
+## Context
+
+{feature name, relevant spec excerpt, architecture constraints}
+
+## Input
+
+{diff, error message, code snippet — verbatim}
+
+## Output Required
+
+{numbered list of what Codex should return}
+```
+
+Short queries (1–2 paragraphs) are fine as inline prompts.
+Use this file-based pattern when content is long or contains special characters.
 
 ## Output Format
 

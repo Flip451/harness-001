@@ -36,6 +36,8 @@ __pycache__/
 # --- Temp / local scratch ---
 tmp/
 .track-template-dev
+repomix-output.txt
+repomix-output.xml
 
 # --- Local cached external reference guides (not version-controlled) ---
 .cache/external-guides/

@@ -2,16 +2,20 @@
 name: gemini-system
 description: |
   Use Gemini CLI when the active profile assigns researcher/multimodal_reader
-  capabilities to Gemini. Gemini has 1M context window and Google Search grounding.
+  capabilities to Gemini. Invoke this skill whenever the task involves crate research,
+  codebase-wide analysis, dependency auditing, Rust ecosystem surveys, or reading
+  multimodal files (PDF, image, video, audio) — even if the user doesn't explicitly
+  mention Gemini. Gemini's 1M context window and Google Search grounding make it
+  the right choice for tasks that require broad context or up-to-date external information.
 metadata:
   short-description: Use Gemini for Rust research & codebase analysis
 ---
 
 # /gemini-system — Gemini CLI Research Skill
 
-**Gemini CLI を specialist provider として使うためのリサーチスキル。**
+Skill for using Gemini CLI as a specialist provider for research and multimodal tasks.
 
-最初に `.claude/agent-profiles.json` を確認し、対象 capability が Gemini に割り当てられている時だけこのスキルを使う。
+Check `.claude/agent-profiles.json` first. Use this skill only when the target capability is assigned to Gemini.
 
 ## When to Use
 
@@ -20,7 +24,7 @@ metadata:
 - Multimodal file reading (PDF, video, audio, image)
 - Large-scale dependency analysis
 - Rust ecosystem surveys
-- `researcher` / `multimodal_reader` capability が Gemini に割り当てられている時
+- When `researcher` / `multimodal_reader` capability is assigned to Gemini
 
 ## Usage Patterns
 
@@ -91,14 +95,75 @@ gemini -p "Extract the key technical specifications from this document." < /path
 gemini -p "Describe the architecture shown in this diagram." < /path/to/diagram.png 2>/dev/null
 ```
 
+## File-Based Briefing Pattern
+
+Prefer writing content to a file over inline embedding when:
+
+| Situation | Reason |
+|-----------|--------|
+| Passing full `spec.md` / `plan.md` | Inline embedding risks truncation errors |
+| Combining content from multiple files | Prompt string becomes unwieldy |
+| Content contains shell special chars (`$`, backticks, etc.) | Escaping can break the command |
+
+Gemini accepts file content via stdin, including multimodal files.
+
+### Steps
+
+1. **Write the briefing file** (Claude Code uses the Write tool)
+
+   ```
+   tmp/gemini-briefing.md
+   ```
+
+2. **Pipe to Gemini via stdin** — keep the prompt as instructions only, pass content via stdin
+
+   ```bash
+   gemini -p "Read the task description below and perform it." \
+     < tmp/gemini-briefing.md 2>/dev/null
+   ```
+
+3. **Save results** before deleting the briefing file
+
+   ```bash
+   # Save to .claude/docs/research/{topic}.md via Write tool
+   ```
+
+4. **Delete the briefing file** (Claude Code uses Bash tool)
+
+   ```bash
+   rm tmp/gemini-briefing.md
+   ```
+
+### Briefing File Template
+
+```markdown
+# Task
+
+{task type: Codebase Analysis / Crate Research / Dependency Audit / etc.}
+
+## Context
+
+{feature name, relevant background, what decision this research informs}
+
+## Input
+
+{crate names, file paths, version constraints, or other relevant data}
+
+## Output Required
+
+{numbered list of what Gemini should return}
+```
+
+Short queries (1–2 paragraphs) are fine as inline `-p` prompts.
+Use this file-based pattern when content is long or contains special characters.
+
 ## Output Management
 
-調査結果は必ず保存する：
+Always save research results before discarding the briefing file:
 
-```bash
-# 保存先
-.claude/docs/research/{topic}.md       # リサーチ結果
-.claude/docs/libraries/{crate-name}.md # クレートドキュメント
+```
+.claude/docs/research/{topic}.md       # research results
+.claude/docs/libraries/{crate-name}.md # crate-specific notes
 ```
 
 ## Notes
@@ -107,4 +172,4 @@ gemini -p "Describe the architecture shown in this diagram." < /path/to/diagram.
 - Use `-p` flag for prompts (not interactive mode)
 - `2>/dev/null` to suppress error output
 - For very large codebases, specify which directories to focus on
-- Results should be summarized to 5-10 bullet points before reporting to user
+- Summarize results to 5–10 bullet points before reporting to user
