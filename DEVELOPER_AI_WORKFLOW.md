@@ -44,23 +44,20 @@
 START_HERE_HUMAN.md
 ```
 
-`[Terminal]`
-
-```bash
-cargo make build-tools
-```
-
 `[Claude Code]`
 
 ```text
-/track:setup
+/track:catchup
 ```
+
+上記コマンドが Python venv 作成、Docker イメージビルド、CI 実行、プロジェクト状態の確認をまとめて行う。
+手動で進める場合は `cargo make bootstrap` を Terminal で実行し、その後 `/track:setup` を Claude Code で実行する。
 
 ### 0.3 開発の基本フロー（毎回）
 
 ```mermaid
 flowchart TD
-    A["/track:setup"] --> B["/track:plan <feature>"]
+    A["/track:catchup"] --> B["/track:plan <feature>"]
     B --> D{実装方法を選ぶ}
     D --> E["/track:full-cycle <task>"]
     D --> F["/track:implement"]
@@ -79,7 +76,8 @@ flowchart TD
 
 | コマンド | 役割 | いつ使うか |
 | ------- | ---- | --------- |
-| `/track:setup` | 初期状態を整えて主要ドキュメントを確認・整備する | テンプレート利用開始時 |
+| `/track:catchup` | 環境構築 + track setup + プロジェクト状態ブリーフィング | 初回セットアップ時・新規参入時 |
+| `/track:setup` | 初期状態を整えて主要ドキュメントを確認・整備する | track ワークフローの論理的な初期化のみ必要な時 |
 | `/track:plan <feature>` | 調査・設計・plan 作成・トラック成果物作成 | 実装前に tech-stack と計画を固め、承認後にトラックを作る時 |
 | `/track:full-cycle <task>` | 自律実装 | 承認後にまとめて進めたい時 |
 | `/track:implement` | 対話型並列実装 | 実装中に途中判断を挟みたい時 |
@@ -149,8 +147,8 @@ flowchart TD
 
 基本的には次の順で進める。
 
-1. `[Claude Code]` `/track:setup`（初回のみ）
-   - テンプレートの初期状態を整え、主要ドキュメントを確認・整備する
+1. `[Claude Code]` `/track:catchup`（初回のみ）
+   - 環境構築（Python venv、Docker イメージ、CI）+ track setup + プロジェクト状態ブリーフィングをまとめて実行
 2. `[Claude Code]` `/track:plan <feature>`
    - 仕様を前提に、実装前の調査と計画確定を行う入口。要件整理、技術調査、設計、計画作成、承認確認を行う
    - `track/tech-stack.md` の `TODO:` を解消し、version baseline を確定する

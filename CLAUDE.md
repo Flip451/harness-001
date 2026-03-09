@@ -64,6 +64,7 @@ Do not prefer older aliases or direct internal names in user-facing guidance.
 Primary commands:
 
 - `/track:setup`
+- `/track:catchup`
 - `/track:plan <feature>`
 - `/track:full-cycle <task>`
 - `/track:implement`

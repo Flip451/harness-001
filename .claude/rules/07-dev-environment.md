@@ -17,6 +17,7 @@ rustup component add rustfmt clippy
 `Makefile.toml` でタスクを管理する：
 
 ```bash
+cargo make bootstrap    # 初回セットアップ（venv + Docker + CI 一括）
 cargo make build-tools  # ツールコンテナのビルド
 cargo make fmt          # rustfmt でフォーマット（compose内）
 cargo make clippy       # clippy で静的解析（-D warnings）

@@ -138,6 +138,7 @@
       "Bash(git notes show:*)",
       "Bash(git notes list:*)",
       "Bash(cargo make help)",
+      "Bash(cargo make bootstrap)",
       "Bash(cargo make build-tools)",
       "Bash(cargo make build-dev)",
       "Bash(cargo make up)",

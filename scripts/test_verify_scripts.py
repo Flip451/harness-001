@@ -2363,6 +2363,46 @@ class VerifyScriptsTest(unittest.TestCase):
         self.assertIn("full catalog", dev_env)
         self.assertIn("warning", dev_env)
 
+    def test_dockerfile_uses_requirements_python_txt_as_ssot(self) -> None:
+        """Dockerfile must install Python deps from requirements-python.txt (SSoT)."""
+        dockerfile = (PROJECT_ROOT / "Dockerfile").read_text(encoding="utf-8")
+        # Must COPY the file into the image
+        self.assertRegex(
+            dockerfile,
+            r"COPY\s+requirements-python\.txt\s",
+            "Dockerfile must COPY requirements-python.txt",
+        )
+        # Must install from the file via uv pip install -r
+        # The command may span multiple lines with backslash continuations,
+        # so we check each part independently.
+        self.assertIn(
+            "uv pip install",
+            dockerfile,
+            "Dockerfile must use uv pip install",
+        )
+        self.assertRegex(
+            dockerfile,
+            r"-r\s+/tmp/requirements-python\.txt",
+            "Dockerfile must install from -r /tmp/requirements-python.txt",
+        )
+        # Must not define its own RUFF_VERSION ARG
+        self.assertNotRegex(
+            dockerfile,
+            r"ARG RUFF_VERSION",
+            "Dockerfile must not define RUFF_VERSION ARG — "
+            "requirements-python.txt is the SSoT",
+        )
+
+        requirements = (PROJECT_ROOT / "requirements-python.txt").read_text(
+            encoding="utf-8"
+        )
+        # Require full semver pin (major.minor.patch) on its own line
+        self.assertRegex(
+            requirements,
+            r"(?m)^ruff==\d+\.\d+\.\d+$",
+            "requirements-python.txt must pin ruff with full semver (e.g. ruff==0.15.5)",
+        )
+
     def test_plan_language_and_diagram_policy_are_aligned(self) -> None:
         plan_doc = (
             PROJECT_ROOT / ".claude" / "commands" / "track" / "plan.md"

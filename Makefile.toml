@@ -194,6 +194,60 @@ description = "[wrapper] Remove non-pending tasks from takt queue"
 script_runner = "@shell"
 script = ['exec "$TAKT_PYTHON" scripts/takt_profile.py clean-queue']
 
+[tasks.bootstrap]
+description = "[gate] Set up host Python venv, build Docker images, and run CI"
+script_runner = "@shell"
+script = ['''
+set -e
+echo "=== Bootstrap: development environment setup ==="
+
+# 1. Check prerequisites
+echo ""
+echo "--- Step 1/4: Check prerequisites ---"
+if ! command -v docker >/dev/null 2>&1; then
+  echo "[FAIL] docker not found. Install Docker first."
+  exit 1
+fi
+if ! docker compose version >/dev/null 2>&1; then
+  echo "[FAIL] docker compose not found. Install Docker Compose V2."
+  exit 1
+fi
+echo "[OK] docker and docker compose available"
+
+if ! command -v uv >/dev/null 2>&1; then
+  echo "[FAIL] uv not found. Install: curl -LsSf https://astral.sh/uv/install.sh | sh"
+  exit 1
+fi
+echo "[OK] uv available"
+
+# 2. Python venv + dependencies
+echo ""
+echo "--- Step 2/4: Python venv + dependencies ---"
+if [ ! -d .venv ]; then
+  echo "Creating .venv ..."
+  uv venv .venv
+fi
+echo "Installing Python dependencies from requirements-python.txt ..."
+uv pip install --python .venv/bin/python -r requirements-python.txt
+echo "[OK] Python dependencies installed"
+
+# 3. Docker images
+echo ""
+echo "--- Step 3/4: Build Docker images ---"
+mkdir -p target .cache/cargo/registry .cache/cargo/git .cache/sccache .cache/home .cache/pytest
+docker compose build tools
+echo "[OK] Docker tools image built"
+
+# 4. CI
+echo ""
+echo "--- Step 4/4: Run CI ---"
+docker compose run --rm tools cargo make --allow-private ci-local
+echo "[OK] CI passed"
+
+echo ""
+echo "=== Bootstrap complete ==="
+''']
+
 [tasks.build-tools]
 description = "[wrapper] Build tools image"
 command = "docker"

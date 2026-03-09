@@ -76,6 +76,7 @@ EXPECTED_GIT_ALLOW = {
 
 EXPECTED_CARGO_MAKE_ALLOW = {
     "Bash(cargo make help)": "cargo make help permission",
+    "Bash(cargo make bootstrap)": "cargo make bootstrap permission",
     "Bash(cargo make build-tools)": "cargo make build-tools permission",
     "Bash(cargo make build-dev)": "cargo make build-dev permission",
     "Bash(cargo make up)": "cargo make up permission",

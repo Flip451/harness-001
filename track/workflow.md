@@ -39,7 +39,7 @@ Specialist capability の実体は `.claude/agent-profiles.json` で決まる。
 
 ### Project Bootstrap Process (初回または技術選定変更時)
 
-1. `/track:setup` で初期状態を整え、トラック運用文書を確認・整備する
+1. `/track:catchup` で環境構築 + track setup + プロジェクト状態確認をまとめて行う
 2. `/track:plan <feature>` で技術調査・version baseline・tech-stack.md 確定・計画作成・承認後のトラック成果物作成までを行う
 3. `track/tech-stack.md` の `TODO:` は `/track:plan` 内で解消する
 4. 承認後に自動的にトラック成果物が作成され、実装フェーズへ進む
@@ -105,7 +105,8 @@ Specialist capability の実体は `.claude/agent-profiles.json` で決まる。
 ## Track Commands
 
 ```bash
-/track:setup                  # プロジェクト初期化（初回のみ）
+/track:catchup                 # 環境構築 + 初期化 + 状態ブリーフィング（初回・新規参入時）
+/track:setup                  # track ワークフロー初期化のみ（catchup 内で自動実行される）
 /track:plan <feature>         # 調査・設計・plan 作成・承認後にトラック成果物作成
 /track:full-cycle <task>      # 自律実装フルサイクル
 /track:implement              # 並列実装（対話型）
