@@ -493,5 +493,55 @@ class DeriveRawUrlTest(unittest.TestCase):
         self.assertEqual(external_guides.derive_raw_url(url), url)
 
 
+class FetchWithRetryTest(unittest.TestCase):
+    def test_succeeds_after_transient_failure(self) -> None:
+        responses = [
+            urllib.error.HTTPError("https://example.com", 503, "Service Unavailable", {}, None),
+            mock.MagicMock(read=mock.MagicMock(return_value=b"ok"), __enter__=mock.MagicMock(), __exit__=mock.MagicMock()),
+        ]
+        responses[1].__enter__.return_value = responses[1]
+
+        with mock.patch("scripts.external_guides.urllib.request.urlopen", side_effect=responses):
+            with mock.patch("scripts.external_guides.time_mod.sleep"):
+                body = external_guides.fetch_with_retry("https://example.com/guide.md", max_retries=3, backoff_base=0.01)
+        self.assertEqual(body, b"ok")
+
+    def test_raises_after_max_retries(self) -> None:
+        err = urllib.error.HTTPError("https://example.com", 503, "Service Unavailable", {}, None)
+
+        with mock.patch("scripts.external_guides.urllib.request.urlopen", side_effect=[err, err, err]):
+            with mock.patch("scripts.external_guides.time_mod.sleep"):
+                with self.assertRaises(urllib.error.HTTPError):
+                    external_guides.fetch_with_retry("https://example.com/guide.md", max_retries=3, backoff_base=0.01)
+
+    def test_does_not_retry_on_4xx(self) -> None:
+        err = urllib.error.HTTPError("https://example.com", 404, "Not Found", {}, None)
+
+        with mock.patch("scripts.external_guides.urllib.request.urlopen", side_effect=err) as mock_open:
+            with mock.patch("scripts.external_guides.time_mod.sleep"):
+                with self.assertRaises(urllib.error.HTTPError):
+                    external_guides.fetch_with_retry("https://example.com/guide.md", max_retries=3, backoff_base=0.01)
+        mock_open.assert_called_once()
+
+    def test_raises_value_error_when_max_retries_zero(self) -> None:
+        with self.assertRaises(ValueError):
+            external_guides.fetch_with_retry("https://example.com/guide.md", max_retries=0)
+
+    def test_raises_value_error_when_max_retries_negative(self) -> None:
+        with self.assertRaises(ValueError):
+            external_guides.fetch_with_retry("https://example.com/guide.md", max_retries=-1)
+
+    def test_sends_user_agent_header(self) -> None:
+        resp = mock.MagicMock(read=mock.MagicMock(return_value=b"ok"), __enter__=mock.MagicMock(), __exit__=mock.MagicMock())
+        resp.__enter__.return_value = resp
+
+        with mock.patch("scripts.external_guides.urllib.request.urlopen", return_value=resp) as mock_open:
+            external_guides.fetch_with_retry("https://example.com/guide.md")
+        request_arg = mock_open.call_args[0][0]
+        self.assertEqual(request_arg.get_header("User-agent"), external_guides.USER_AGENT)
+
+
+import urllib.error
+
 if __name__ == "__main__":
     unittest.main()

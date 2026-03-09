@@ -8,6 +8,7 @@ from __future__ import annotations
 import json
 import re
 import sys
+import time as time_mod
 import urllib.error
 import urllib.request
 from datetime import datetime, time, timezone
@@ -15,6 +16,9 @@ from pathlib import Path
 from urllib.parse import urlparse
 
 MAX_DOWNLOAD_BYTES = 2 * 1024 * 1024
+USER_AGENT = "TaktAgent/1.0 (+https://github.com/anthropics)"
+FETCH_MAX_RETRIES = 3
+FETCH_BACKOFF_BASE = 1.0
 
 
 def project_root() -> Path:
@@ -49,6 +53,38 @@ def read_response_body(response, max_bytes: int = MAX_DOWNLOAD_BYTES) -> bytes:
 
 def is_supported_remote_url(url: str) -> bool:
     return urlparse(url).scheme == "https"
+
+
+def _is_retryable_error(err: urllib.error.URLError) -> bool:
+    """Return True for transient HTTP errors worth retrying."""
+    if isinstance(err, urllib.error.HTTPError):
+        return err.code in (429, 500, 502, 503, 504)
+    return True  # Network-level errors (DNS, timeout) are retryable
+
+
+def fetch_with_retry(
+    url: str,
+    *,
+    max_retries: int = FETCH_MAX_RETRIES,
+    backoff_base: float = FETCH_BACKOFF_BASE,
+) -> bytes:
+    """Fetch a URL with bounded exponential backoff for transient errors."""
+    if max_retries < 1:
+        raise ValueError(f"max_retries must be >= 1, got {max_retries}")
+    request = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
+    last_error: Exception | None = None
+    for attempt in range(max_retries):
+        try:
+            with urllib.request.urlopen(request, timeout=30) as response:
+                return read_response_body(response)
+        except urllib.error.URLError as err:
+            last_error = err
+            if not _is_retryable_error(err):
+                raise
+            if attempt < max_retries - 1:
+                delay = backoff_base * (2 ** attempt)
+                time_mod.sleep(delay)
+    raise last_error  # type: ignore[misc]
 
 
 def derive_raw_url(source_url: str) -> str:
@@ -337,8 +373,7 @@ def fetch_guides(registry: dict, ids: list[str]) -> int:
             failed = 1
             continue
         try:
-            with urllib.request.urlopen(guide["raw_url"], timeout=30) as response:
-                body = read_response_body(response)
+            body = fetch_with_retry(guide["raw_url"])
             target.parent.mkdir(parents=True, exist_ok=True)
             target.write_bytes(body)
             print(f"[OK] Cached {guide['id']} -> {guide['cache_path']}")

@@ -522,6 +522,44 @@ def sanitize_task_field_value(value: Any) -> str:
     return text.replace("\r", " ").replace("\n", " ").strip()
 
 
+def _git_diff_stat(root: Path) -> str:
+    """Return bounded git diff --stat + untracked files, or empty string on failure."""
+    parts: list[str] = []
+    try:
+        diff_result = subprocess.run(
+            ["git", "diff", "--stat", "HEAD"],
+            capture_output=True,
+            text=True,
+            check=False,
+            cwd=root,
+            timeout=10,
+        )
+        if diff_result.returncode == 0 and diff_result.stdout.strip():
+            parts.append(diff_result.stdout.strip())
+
+        untracked_result = subprocess.run(
+            ["git", "ls-files", "--others", "--exclude-standard"],
+            capture_output=True,
+            text=True,
+            check=False,
+            cwd=root,
+            timeout=10,
+        )
+        if untracked_result.returncode == 0 and untracked_result.stdout.strip():
+            untracked = untracked_result.stdout.strip().splitlines()
+            parts.append("Untracked files:\n" + "\n".join(f"  {f}" for f in untracked))
+    except (OSError, subprocess.TimeoutExpired):
+        pass
+
+    if not parts:
+        return ""
+    combined = "\n".join(parts)
+    lines = combined.splitlines()
+    if len(lines) > 30:
+        lines = lines[:29] + [f"... ({len(lines) - 29} more lines)"]
+    return "\n".join(lines)
+
+
 def build_loop_analysis_prompt(
     task: dict[str, Any],
     failure_streak: int,
@@ -531,6 +569,12 @@ def build_loop_analysis_prompt(
     resolved_root = root or project_root()
     failure_excerpt = read_text_excerpt(resolved_root / ".takt" / "last-failure.log")
     debug_excerpt = read_text_excerpt(resolved_root / ".takt" / "debug-report.md")
+    change_stat = _git_diff_stat(resolved_root)
+    change_section = (
+        f"Recent code changes (git diff --stat):\n{change_stat}\n\n"
+        if change_stat
+        else "Recent code changes: none detected.\n\n"
+    )
     return (
         "You are analyzing a repeated takt queue failure for loop detection.\n"
         f"Task: {task_display_name(task)}\n"
@@ -541,7 +585,9 @@ def build_loop_analysis_prompt(
         f"{failure_excerpt}\n\n"
         "Debug report excerpt:\n"
         f"{debug_excerpt}\n\n"
-        "Decide whether this is a self-healing loop (same root cause repeating without progress).\n"
+        + change_section
+        + "Decide whether this is a self-healing loop (same root cause repeating without progress).\n"
+        "If code changes exist but the error is the same, this may still be a loop.\n"
         "Return ONLY JSON with this schema:\n"
         '{"loop_detected": true|false, "confidence": 0.0-1.0, "rationale": "short reason"}'
     )

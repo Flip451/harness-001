@@ -1,5 +1,6 @@
 import io
 import json
+import subprocess
 import tempfile
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
@@ -882,6 +883,72 @@ class TaktProfileTest(unittest.TestCase):
             self.assertTrue(p2.exists())
             handoffs = list(p1.parent.iterdir())
             self.assertEqual(len(handoffs), 2)
+
+
+class BuildLoopAnalysisPromptTest(unittest.TestCase):
+    def test_prompt_includes_git_diff_stat_section(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            takt_dir = root / ".takt"
+            takt_dir.mkdir()
+            (takt_dir / "last-failure.log").write_text("error: something\n", encoding="utf-8")
+            (takt_dir / "debug-report.md").write_text("# Debug\n", encoding="utf-8")
+            # Initialize a git repo with a tracked file, then modify it
+            subprocess.run(["git", "init"], cwd=root, check=True, capture_output=True)
+            subprocess.run(["git", "config", "user.email", "t@t.com"], cwd=root, check=True, capture_output=True)
+            subprocess.run(["git", "config", "user.name", "T"], cwd=root, check=True, capture_output=True)
+            (root / "a.rs").write_text("fn main() {}\n", encoding="utf-8")
+            subprocess.run(["git", "add", "-A"], cwd=root, check=True, capture_output=True)
+            subprocess.run(["git", "commit", "-m", "init"], cwd=root, check=True, capture_output=True)
+            (root / "a.rs").write_text("fn main() { println!(\"hi\"); }\n", encoding="utf-8")
+
+            task = {"description": "test-task", "piece": "full-cycle"}
+            prompt = takt_profile.build_loop_analysis_prompt(
+                task=task, failure_streak=3, failure_limit=3, root=root,
+            )
+            self.assertIn("git diff --stat", prompt)
+            self.assertIn("a.rs", prompt)
+
+    def test_prompt_includes_untracked_files(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            takt_dir = root / ".takt"
+            takt_dir.mkdir()
+            (takt_dir / "last-failure.log").write_text("error\n", encoding="utf-8")
+            subprocess.run(["git", "init"], cwd=root, check=True, capture_output=True)
+            subprocess.run(["git", "config", "user.email", "t@t.com"], cwd=root, check=True, capture_output=True)
+            subprocess.run(["git", "config", "user.name", "T"], cwd=root, check=True, capture_output=True)
+            (root / "a.rs").write_text("fn main() {}\n", encoding="utf-8")
+            subprocess.run(["git", "add", "-A"], cwd=root, check=True, capture_output=True)
+            subprocess.run(["git", "commit", "-m", "init"], cwd=root, check=True, capture_output=True)
+            # Create an untracked file (no tracked changes)
+            (root / "new_file.rs").write_text("fn new() {}\n", encoding="utf-8")
+
+            task = {"description": "test-task", "piece": "full-cycle"}
+            prompt = takt_profile.build_loop_analysis_prompt(
+                task=task, failure_streak=3, failure_limit=3, root=root,
+            )
+            self.assertIn("Untracked files", prompt)
+            self.assertIn("new_file.rs", prompt)
+
+    def test_prompt_shows_none_when_no_changes(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            takt_dir = root / ".takt"
+            takt_dir.mkdir()
+            (takt_dir / "last-failure.log").write_text("error\n", encoding="utf-8")
+            subprocess.run(["git", "init"], cwd=root, check=True, capture_output=True)
+            subprocess.run(["git", "config", "user.email", "t@t.com"], cwd=root, check=True, capture_output=True)
+            subprocess.run(["git", "config", "user.name", "T"], cwd=root, check=True, capture_output=True)
+            (root / "a.rs").write_text("fn main() {}\n", encoding="utf-8")
+            subprocess.run(["git", "add", "-A"], cwd=root, check=True, capture_output=True)
+            subprocess.run(["git", "commit", "-m", "init"], cwd=root, check=True, capture_output=True)
+
+            task = {"description": "test-task", "piece": "full-cycle"}
+            prompt = takt_profile.build_loop_analysis_prompt(
+                task=task, failure_streak=3, failure_limit=3, root=root,
+            )
+            self.assertIn("none detected", prompt)
 
 
 if __name__ == "__main__":
