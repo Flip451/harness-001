@@ -1642,12 +1642,12 @@ class VerifyScriptsTest(unittest.TestCase):
             "takt-tdd-cycle",
         ):
             self.assertIn(f"[tasks.{task_name}]", makefile)
-        self.assertIn('PYTHON_BIN_RESOLVED="${PYTHON_BIN:-}"', makefile)
-        self.assertIn('[ -x .venv/bin/python ]', makefile)
-        self.assertIn('exec "$PYTHON_BIN_RESOLVED" scripts/takt_profile.py run-queue', makefile)
-        self.assertIn('exec "$PYTHON_BIN_RESOLVED" scripts/takt_profile.py render-personas', makefile)
-        self.assertIn('exec "$PYTHON_BIN_RESOLVED" scripts/takt_profile.py add-task "$CARGO_MAKE_TASK_ARGS"', makefile)
-        self.assertIn('exec "$PYTHON_BIN_RESOLVED" scripts/takt_profile.py run-piece full-cycle "$CARGO_MAKE_TASK_ARGS"', makefile)
+        self.assertIn("TAKT_PYTHON", makefile)
+        self.assertIn('.venv/bin/python', makefile)
+        self.assertIn('exec "$TAKT_PYTHON" scripts/takt_profile.py run-queue', makefile)
+        self.assertIn('exec "$TAKT_PYTHON" scripts/takt_profile.py render-personas', makefile)
+        self.assertIn('exec "$TAKT_PYTHON" scripts/takt_profile.py add-task "$CARGO_MAKE_TASK_ARGS"', makefile)
+        self.assertIn('exec "$TAKT_PYTHON" scripts/takt_profile.py run-piece full-cycle "$CARGO_MAKE_TASK_ARGS"', makefile)
         self.assertIn('scripts/takt_profile.py', makefile)
         self.assertNotIn("scripts/run-python.sh", makefile)
         self.assertNotIn('command = "/usr/bin/python3"', makefile)

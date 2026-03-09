@@ -196,21 +196,19 @@ takt の全ピース（`full-cycle`, `spec-to-impl`, `impl-review`, `tdd-cycle`�
 ### 手動生成
 
 ```bash
-# pending-note.md の内容をそのまま適用（takt 経由。/track:commit なら自動）
-cargo make note "$(cat .takt/pending-note.md)"
-
-# pending-note.md をそのまま適用して削除
+# takt 経由: pending-note.md をそのまま適用して削除
 cargo make note-pending
 
-# /track:commit の非-takt scratch file を適用して削除
+# /track:commit 経由: scratch file を適用して削除
 cargo make track-note
 
-# 任意のテキストを直接適用
+# 低レベル: 短い inline text を直接適用（terminal 直実行用）
 cargo make note "note text here"
 ```
 
-`cargo make note` は内部で `git notes add -f -m "$CARGO_MAKE_TASK_ARGS" HEAD` を実行する。
-inline text をそのまま渡す運用で、takt 生成ノートも `$(cat ...)` 経由でそのまま適用できる。
+`cargo make note-pending` と `cargo make track-note` は file-based wrapper（`git_ops.py note-from-file`）経由で note を適用する。
+`cargo make note` は低レベル経路で `git notes add -f -m "$CARGO_MAKE_TASK_ARGS" HEAD` を直接実行する。
+自動化フローでは file-based wrapper を優先すること。
 
 選択的 staging を自動化する場合は `.takt/pending-add-paths.txt` または `tmp/track-commit/add-paths.txt` に
 repo-relative path を 1 行ずつ書き、`cargo make add-pending-paths` または `cargo make track-add-paths` を使う。

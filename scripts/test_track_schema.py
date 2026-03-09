@@ -439,5 +439,38 @@ class TestArchivedStatusValidation(unittest.TestCase):
         self.assertIn("archived", VALID_TRACK_STATUSES)
 
 
+class TrackItemsDirConsistencyTest(unittest.TestCase):
+    """Verify all production scripts use the same track/items path as track_schema.TRACK_ITEMS_DIR."""
+
+    def test_track_items_dir_matches_production_scripts(self) -> None:
+        from pathlib import Path
+        import re
+
+        from track_schema import TRACK_ITEMS_DIR
+
+        # Production scripts that reference track/items
+        scripts_with_track_items = [
+            "verify_tech_stack_ready.py",
+            "verify_latest_track_files.py",
+            "verify_plan_progress.py",
+            "verify_track_metadata.py",
+            "track_registry.py",
+            "track_state_machine.py",
+            "external_guides.py",
+        ]
+        scripts_dir = Path(__file__).parent
+        pattern = re.compile(r'"track"\s*/\s*"items"|["\']track/items["\']')
+
+        for script_name in scripts_with_track_items:
+            script_path = scripts_dir / script_name
+            self.assertTrue(script_path.is_file(), f"Missing: {script_name}")
+            content = script_path.read_text(encoding="utf-8")
+            self.assertTrue(
+                pattern.search(content),
+                f"{script_name} does not reference 'track/items' — "
+                f"canonical value is TRACK_ITEMS_DIR = {TRACK_ITEMS_DIR!r}",
+            )
+
+
 if __name__ == "__main__":
     unittest.main()

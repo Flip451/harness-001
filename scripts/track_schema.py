@@ -22,6 +22,8 @@ STATE_TO_MARKER: dict[str, str] = {"todo": " ", "in_progress": "~", "done": "x"}
 LEGACY_STATE_MAP: dict[str, str] = {" ": "todo", "~": "in_progress", "x": "done", "X": "done"}
 COMMIT_HASH_RE = re.compile(r"^[0-9a-f]{7,40}$")
 
+TRACK_ITEMS_DIR = "track/items"
+
 REQUIRED_V2_FIELDS = ["schema_version", "id", "title", "status", "created_at", "updated_at", "tasks", "plan"]
 
 
