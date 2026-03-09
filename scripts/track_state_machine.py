@@ -29,9 +29,12 @@ class TransitionError(Exception):
 # Valid task transitions: (from_status, to_status)
 VALID_TRANSITIONS: set[tuple[str, str]] = {
     ("todo", "in_progress"),
+    ("todo", "skipped"),
     ("in_progress", "done"),
     ("in_progress", "todo"),
+    ("in_progress", "skipped"),
     ("done", "in_progress"),
+    ("skipped", "todo"),
 }
 
 
@@ -45,10 +48,11 @@ def _save_metadata(track_dir: Path, data: dict, *, now: datetime | None = None) 
         now = datetime.now(timezone.utc)
     data["updated_at"] = now.isoformat()
 
-    # Auto-clear override if all tasks are done (override incompatible with done)
+    # Auto-clear override if all tasks are resolved (override incompatible with done)
+    resolved = {"done", "skipped"}
     tasks = _as_list(data.get("tasks"))
     if data.get("status_override") and tasks and all(
-        isinstance(t, dict) and t.get("status") == "done" for t in tasks
+        isinstance(t, dict) and t.get("status") in resolved for t in tasks
     ):
         data["status_override"] = None
 
@@ -203,11 +207,12 @@ def set_track_override(
         if override_status not in VALID_OVERRIDE_STATUSES:
             raise TransitionError(f"Invalid override status: '{override_status}'")
 
-        # Check incompatibility: cannot block/cancel when all done
+        # Check incompatibility: cannot block/cancel when all resolved (done/skipped)
+        resolved = {"done", "skipped"}
         tasks = [t for t in _as_list(data.get("tasks")) if isinstance(t, dict)]
-        if tasks and all(t.get("status") == "done" for t in tasks):
+        if tasks and all(t.get("status") in resolved for t in tasks):
             raise TransitionError(
-                f"Cannot set override '{override_status}' when all tasks are done"
+                f"Cannot set override '{override_status}' when all tasks are resolved"
             )
         data["status_override"] = {
             "status": override_status,
@@ -218,7 +223,7 @@ def set_track_override(
 
 
 def next_open_task(track_dir: Path) -> TrackTask | None:
-    """Return the next task to work on: first in_progress, then first todo. None if all done.
+    """Return the next task to work on: first in_progress, then first todo. None if all resolved.
 
     Iterates in canonical plan order (section.task_ids), not raw tasks array order.
     """
@@ -249,7 +254,7 @@ def task_counts(track_dir: Path) -> dict[str, int]:
     """Return task status counts: {total, todo, in_progress, done}."""
     data = _load_metadata(track_dir)
     meta = parse_metadata_v2(data)
-    counts = {"total": 0, "todo": 0, "in_progress": 0, "done": 0}
+    counts = {"total": 0, "todo": 0, "in_progress": 0, "done": 0, "skipped": 0}
     for task in meta.tasks:
         counts["total"] += 1
         if task.status in counts:

@@ -163,6 +163,91 @@ class TestTransitionTask(unittest.TestCase):
             self.assertEqual(data["tasks"][0]["status"], "todo")
             self.assertEqual(data["status"], "planned")
 
+    def test_todo_to_skipped(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            track_dir = Path(tmp) / "track" / "items" / "demo"
+            track_dir.mkdir(parents=True)
+            _write_v2_metadata(
+                track_dir,
+                tasks=[_task("T001", "todo"), _task("T002", "todo")],
+                sections=[_section("s1", ["T001", "T002"])],
+            )
+
+            transition_task(track_dir, "T001", "skipped")
+
+            data = _read_metadata(track_dir)
+            self.assertEqual(data["tasks"][0]["status"], "skipped")
+            self.assertIsNone(data["tasks"][0]["commit_hash"])
+
+    def test_in_progress_to_skipped(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            track_dir = Path(tmp) / "track" / "items" / "demo"
+            track_dir.mkdir(parents=True)
+            _write_v2_metadata(
+                track_dir,
+                tasks=[_task("T001", "in_progress")],
+                sections=[_section("s1", ["T001"])],
+                status="in_progress",
+            )
+
+            transition_task(track_dir, "T001", "skipped")
+
+            data = _read_metadata(track_dir)
+            self.assertEqual(data["tasks"][0]["status"], "skipped")
+            self.assertEqual(data["status"], "done")
+
+    def test_skipped_to_todo(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            track_dir = Path(tmp) / "track" / "items" / "demo"
+            track_dir.mkdir(parents=True)
+            _write_v2_metadata(
+                track_dir,
+                tasks=[{"id": "T001", "description": "task", "status": "skipped", "commit_hash": None}],
+                sections=[_section("s1", ["T001"])],
+                status="done",
+            )
+
+            transition_task(track_dir, "T001", "todo")
+
+            data = _read_metadata(track_dir)
+            self.assertEqual(data["tasks"][0]["status"], "todo")
+            self.assertEqual(data["status"], "planned")
+
+    def test_skipped_to_done_raises(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            track_dir = Path(tmp) / "track" / "items" / "demo"
+            track_dir.mkdir(parents=True)
+            _write_v2_metadata(
+                track_dir,
+                tasks=[{"id": "T001", "description": "task", "status": "skipped", "commit_hash": None}],
+                sections=[_section("s1", ["T001"])],
+                status="done",
+            )
+
+            with self.assertRaises(TransitionError):
+                transition_task(track_dir, "T001", "done")
+
+    def test_done_and_skipped_mix_derives_done_status(self) -> None:
+        """Skip the last remaining task and verify the track derives 'done'."""
+        with tempfile.TemporaryDirectory() as tmp:
+            track_dir = Path(tmp) / "track" / "items" / "demo"
+            track_dir.mkdir(parents=True)
+            _write_v2_metadata(
+                track_dir,
+                tasks=[
+                    _task("T001", "done", "abc1234"),
+                    _task("T002", "in_progress"),
+                ],
+                sections=[_section("s1", ["T001", "T002"])],
+                status="in_progress",
+            )
+
+            transition_task(track_dir, "T002", "skipped")
+
+            data = _read_metadata(track_dir)
+            self.assertEqual(data["tasks"][1]["status"], "skipped")
+            self.assertEqual(data["status"], "done")
+
     def test_invalid_transition_todo_to_done_raises(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             track_dir = Path(tmp) / "track" / "items" / "demo"
@@ -255,6 +340,20 @@ class TestSetTrackOverride(unittest.TestCase):
             with self.assertRaises(TransitionError):
                 set_track_override(track_dir, "blocked", reason="test")
 
+
+    def test_blocked_fails_when_all_skipped(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            track_dir = Path(tmp) / "track" / "items" / "demo"
+            track_dir.mkdir(parents=True)
+            _write_v2_metadata(
+                track_dir,
+                tasks=[{"id": "T001", "description": "task", "status": "skipped", "commit_hash": None}],
+                sections=[_section("s1", ["T001"])],
+                status="done",
+            )
+
+            with self.assertRaises(TransitionError):
+                set_track_override(track_dir, "blocked", reason="test")
 
     def test_invalid_override_status_raises(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:

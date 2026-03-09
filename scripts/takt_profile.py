@@ -6,8 +6,10 @@ Render takt personas from the active agent profile and run takt with host overri
 from __future__ import annotations
 
 import argparse
+from contextlib import contextmanager
 from copy import deepcopy
 from datetime import datetime, timezone
+import fcntl
 import importlib.util
 import json
 import os
@@ -17,7 +19,7 @@ import subprocess
 import sys
 import uuid
 from pathlib import Path
-from typing import Any
+from typing import Any, Generator
 
 try:
     import yaml
@@ -71,6 +73,20 @@ def profiles_path(root: Path | None = None) -> Path:
 def tasks_path(root: Path | None = None) -> Path:
     resolved_root = root or project_root()
     return resolved_root / ".takt" / "tasks.yaml"
+
+
+@contextmanager
+def _tasks_file_lock(root: Path | None = None) -> Generator[None, None, None]:
+    """Acquire an exclusive file lock on tasks.yaml for read-modify-write safety."""
+    lock_path = tasks_path(root).parent / "tasks.yaml.lock"
+    lock_path.parent.mkdir(parents=True, exist_ok=True)
+    fd = open(lock_path, "w")  # noqa: SIM115 — kept open for lock duration
+    try:
+        fcntl.flock(fd, fcntl.LOCK_EX)
+        yield
+    finally:
+        fcntl.flock(fd, fcntl.LOCK_UN)
+        fd.close()
 
 
 def load_agent_profiles_module(root: Path | None = None):
@@ -403,12 +419,13 @@ def active_profile_snapshot(
 def append_snapshot_to_last_task(
     snapshot: dict[str, str], root: Path | None = None
 ) -> None:
-    task_file = tasks_path(root)
-    tasks = parse_tasks_file(root)
-    if not tasks:
-        raise ValueError(f"No task item found in {task_file}")
-    tasks[-1].update(snapshot)
-    write_tasks_file(tasks, root)
+    with _tasks_file_lock(root):
+        task_file = tasks_path(root)
+        tasks = parse_tasks_file(root)
+        if not tasks:
+            raise ValueError(f"No task item found in {task_file}")
+        tasks[-1].update(snapshot)
+        write_tasks_file(tasks, root)
 
 
 def task_display_name(task: dict[str, Any]) -> str:
@@ -857,6 +874,19 @@ def update_failure_state_after_run(
     profiles: dict[str, Any],
     root: Path | None = None,
 ) -> tuple[int, bool, Path | None, dict[str, Any] | None]:
+    with _tasks_file_lock(root):
+        return _update_failure_state_inner(
+            run_exit_code, target_task, failure_limit, profiles, root
+        )
+
+
+def _update_failure_state_inner(
+    run_exit_code: int,
+    target_task: dict[str, Any],
+    failure_limit: int,
+    profiles: dict[str, Any],
+    root: Path | None = None,
+) -> tuple[int, bool, Path | None, dict[str, Any] | None]:
     tasks = parse_tasks_file(root)
     task_index = find_task_index(tasks, target_task)
     if task_index is None:
@@ -1066,8 +1096,9 @@ def run_piece(piece: str, task: str, root: Path | None = None) -> int:
 
 def run_queue(root: Path | None = None) -> int:
     resolved_root = root or project_root()
-    tasks = parse_tasks_file(resolved_root)
-    target_task = first_pending_task(tasks)
+    with _tasks_file_lock(resolved_root):
+        tasks = parse_tasks_file(resolved_root)
+        target_task = first_pending_task(tasks)
     if target_task is None:
         return 0
 
@@ -1144,20 +1175,21 @@ def add_task(task: str | None = None, root: Path | None = None) -> int:
 def clean_queue(root: Path | None = None) -> int:
     """Remove non-pending tasks from the queue (blocked and completed)."""
     resolved_root = root or project_root()
-    tasks = parse_tasks_file(resolved_root)
-    if not tasks:
-        print("Queue is empty. Nothing to clean.")
-        return 0
+    with _tasks_file_lock(resolved_root):
+        tasks = parse_tasks_file(resolved_root)
+        if not tasks:
+            print("Queue is empty. Nothing to clean.")
+            return 0
 
-    kept = [task for task in tasks if task.get("status") == TASK_STATUS_PENDING]
-    removed_count = len(tasks) - len(kept)
-    if removed_count == 0:
-        print(f"All {len(tasks)} task(s) are pending. Nothing to clean.")
-        return 0
+        kept = [task for task in tasks if task.get("status") == TASK_STATUS_PENDING]
+        removed_count = len(tasks) - len(kept)
+        if removed_count == 0:
+            print(f"All {len(tasks)} task(s) are pending. Nothing to clean.")
+            return 0
 
-    write_tasks_file(kept, resolved_root)
-    print(f"Removed {removed_count} non-pending task(s). {len(kept)} pending task(s) remain.")
-    return 0
+        write_tasks_file(kept, resolved_root)
+        print(f"Removed {removed_count} non-pending task(s). {len(kept)} pending task(s) remain.")
+        return 0
 
 
 def parse_args(argv: list[str]) -> argparse.Namespace:

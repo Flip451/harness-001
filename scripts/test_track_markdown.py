@@ -87,6 +87,26 @@ class TestSummarizePlanNormalization(unittest.TestCase):
         self.assertEqual(summary.in_progress_count, 1)
         self.assertEqual(summary.invalid_lines, [])
 
+    def test_standard_skipped(self) -> None:
+        summary = summarize_plan("- [-] task skipped")
+        self.assertEqual(summary.skipped_count, 1)
+        self.assertEqual(summary.invalid_lines, [])
+
+    def test_space_before_dash(self) -> None:
+        summary = summarize_plan("- [ -] task skipped")
+        self.assertEqual(summary.skipped_count, 1)
+        self.assertEqual(summary.invalid_lines, [])
+
+    def test_space_after_dash(self) -> None:
+        summary = summarize_plan("- [- ] task skipped")
+        self.assertEqual(summary.skipped_count, 1)
+        self.assertEqual(summary.invalid_lines, [])
+
+    def test_space_around_dash(self) -> None:
+        summary = summarize_plan("- [ - ] task skipped")
+        self.assertEqual(summary.skipped_count, 1)
+        self.assertEqual(summary.invalid_lines, [])
+
     def test_done_with_trailing_hash(self) -> None:
         summary = summarize_plan("- [x] task done abc1234")
         self.assertEqual(summary.done_count, 1)
@@ -166,6 +186,18 @@ class TestSummarizePlanEdgeCases(unittest.TestCase):
 
     def test_aggregate_mixed_done_todo(self) -> None:
         summary = summarize_plan("- [x] a\n- [ ] b")
+        self.assertEqual(summary.aggregate_status, "in_progress")
+
+    def test_aggregate_done_with_skipped(self) -> None:
+        summary = summarize_plan("- [x] a\n- [-] b")
+        self.assertEqual(summary.aggregate_status, "done")
+
+    def test_aggregate_all_skipped(self) -> None:
+        summary = summarize_plan("- [-] a\n- [-] b")
+        self.assertEqual(summary.aggregate_status, "done")
+
+    def test_aggregate_skipped_and_todo(self) -> None:
+        summary = summarize_plan("- [-] a\n- [ ] b")
         self.assertEqual(summary.aggregate_status, "in_progress")
 
     def test_aggregate_none_on_invalid(self) -> None:
@@ -251,6 +283,14 @@ class TestRenderPlan(unittest.TestCase):
         result = render_plan(meta)
         self.assertIn("- [x] done task", result)
         self.assertNotIn("None", result)
+
+    def test_renders_skipped_marker(self) -> None:
+        meta = _make_metadata_v2(
+            tasks=[{"id": "T001", "description": "skipped task", "status": "skipped", "commit_hash": None}],
+            sections=[{"id": "s1", "title": "Tasks", "description": [], "task_ids": ["T001"]}],
+        )
+        result = render_plan(meta)
+        self.assertIn("- [-] skipped task", result)
 
     def test_renders_multiple_sections(self) -> None:
         meta = _make_metadata_v2(

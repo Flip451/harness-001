@@ -19,13 +19,14 @@
 
 1. takt で実装を開始したら、`transition_task(track_dir, task_id, "in_progress")` で状態を更新する
 2. 完了したタスクは `transition_task(track_dir, task_id, "done", commit_hash=hash)` で更新する
-3. `plan.md` は `render_plan()` で再生成する（直接編集しない）
-4. takt 実行中に仕様変更が必要になった場合、`spec.md` と `metadata.json` を同ターンで更新し、`plan.md` を再生成する
-5. `commit` 前に `verify-plan-progress` が `plan.md` と `metadata.json` の同期を検証する
-6. トラック全体のステータスはタスク状態から自動導出される（`effective_track_status()`）
-7. ブロック・キャンセルには `set_track_override()` を使う
-8. `commit` 前に最新トラックの `spec.md` / `plan.md` / `verification.md` が `metadata.json.updated_at` 基準で選ばれ、placeholder なしで埋まっていることを確認する
-9. ユーザー向けのコミットは `/track:commit <message>` を使う（直接 `git commit` は禁止）。terminal 直実行時のみ低レベル代替として `cargo make commit` を使ってよい
+3. 不要になったタスクは `transition_task(track_dir, task_id, "skipped")` でスキップする（`plan.md` では `[-]`）
+4. `plan.md` は `render_plan()` で再生成する（直接編集しない）
+5. takt 実行中に仕様変更が必要になった場合、`spec.md` と `metadata.json` を同ターンで更新し、`plan.md` を再生成する
+6. `commit` 前に `verify-plan-progress` が `plan.md` と `metadata.json` の同期を検証する
+7. トラック全体のステータスはタスク状態から自動導出される（`effective_track_status()`）。`done` と `skipped` はどちらも「解決済み」として扱われ、全タスクが解決済みならトラックは `done` になる
+8. ブロック・キャンセルには `set_track_override()` を使う
+9. `commit` 前に最新トラックの `spec.md` / `plan.md` / `verification.md` が `metadata.json.updated_at` 基準で選ばれ、placeholder なしで埋まっていることを確認する
+10. ユーザー向けのコミットは `/track:commit <message>` を使う（直接 `git commit` は禁止）。terminal 直実行時のみ低レベル代替として `cargo make commit` を使ってよい
 
 この文書は state transition と検証ルールだけを扱う。
 日常の作業手順と品質ゲートの全体像は `track/workflow.md` を参照する。

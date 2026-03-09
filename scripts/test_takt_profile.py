@@ -957,8 +957,8 @@ class CleanQueueTest(unittest.TestCase):
         takt_dir.mkdir(parents=True, exist_ok=True)
         import yaml as _yaml
 
-        _yaml.dump({"tasks": tasks}, (takt_dir / "tasks.yaml").open("w", encoding="utf-8"),
-                    sort_keys=False, allow_unicode=True)
+        with (takt_dir / "tasks.yaml").open("w", encoding="utf-8") as f:
+            _yaml.dump({"tasks": tasks}, f, sort_keys=False, allow_unicode=True)
 
     def test_clean_removes_blocked_tasks(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -1002,6 +1002,52 @@ class CleanQueueTest(unittest.TestCase):
 
             self.assertEqual(code, 0)
             self.assertIn("empty", stdout.getvalue())
+
+
+class TasksFileLockTest(unittest.TestCase):
+    def _write_tasks_yaml(self, root: Path, tasks: list[dict]) -> None:
+        takt_dir = root / ".takt"
+        takt_dir.mkdir(parents=True, exist_ok=True)
+        import yaml as _yaml
+
+        with (takt_dir / "tasks.yaml").open("w", encoding="utf-8") as f:
+            _yaml.dump({"tasks": tasks}, f, sort_keys=False, allow_unicode=True)
+
+    def test_lock_creates_lock_file(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / ".takt").mkdir(parents=True, exist_ok=True)
+            with takt_profile._tasks_file_lock(root):
+                lock_file = root / ".takt" / "tasks.yaml.lock"
+                self.assertTrue(lock_file.exists())
+
+    def test_lock_released_after_context(self) -> None:
+        """After exiting the context, the lock should be released and re-acquirable."""
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / ".takt").mkdir(parents=True, exist_ok=True)
+            with takt_profile._tasks_file_lock(root):
+                pass
+            # Should be able to re-acquire
+            with takt_profile._tasks_file_lock(root):
+                pass
+
+    def test_clean_queue_with_lock(self) -> None:
+        """clean_queue should work correctly with the file lock."""
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            self._write_tasks_yaml(root, [
+                {"description": "task-a", "status": "pending"},
+                {"description": "task-b", "status": "blocked"},
+            ])
+
+            stdout = io.StringIO()
+            with redirect_stdout(stdout):
+                code = takt_profile.clean_queue(root)
+
+            self.assertEqual(code, 0)
+            remaining = takt_profile.parse_tasks_file(root)
+            self.assertEqual(len(remaining), 1)
 
 
 if __name__ == "__main__":

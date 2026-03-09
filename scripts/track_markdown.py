@@ -31,6 +31,10 @@ STATE_MAP: dict[str, str] = {
     "~ ": "in_progress",
     " ~": "in_progress",
     " ~ ": "in_progress",
+    "-": "skipped",
+    "- ": "skipped",
+    " -": "skipped",
+    " - ": "skipped",
 }
 
 
@@ -40,13 +44,14 @@ class PlanSummary:
     todo_count: int
     in_progress_count: int
     done_count: int
+    skipped_count: int
     invalid_lines: list[tuple[int, str, str]]
     aggregate_status: str | None  # planned | in_progress | done | None (on invalid)
 
 
 def summarize_plan(plan_text: str) -> PlanSummary:
     """Parse a legacy plan.md and return task counts and aggregate status."""
-    todo = in_progress = done = 0
+    todo = in_progress = done = skipped = 0
     invalid: list[tuple[int, str, str]] = []
 
     for line_no, line in enumerate(plan_text.splitlines(), start=1):
@@ -76,24 +81,27 @@ def summarize_plan(plan_text: str) -> PlanSummary:
             todo += 1
         elif normalized == "in_progress":
             in_progress += 1
+        elif normalized == "skipped":
+            skipped += 1
         else:
             done += 1
 
-    total = todo + in_progress + done
+    total = todo + in_progress + done + skipped
+    resolved = done + skipped
     if invalid:
         aggregate: str | None = None
     elif total == 0:
         aggregate = "planned"
     elif in_progress > 0:
         aggregate = "in_progress"
-    elif done == total:
+    elif resolved == total:
         aggregate = "done"
-    elif done > 0 and todo > 0:
+    elif resolved > 0 and todo > 0:
         aggregate = "in_progress"
     else:
         aggregate = "planned"
 
-    return PlanSummary(total, todo, in_progress, done, invalid, aggregate)
+    return PlanSummary(total, todo, in_progress, done, skipped, invalid, aggregate)
 
 
 # -- Plan renderer -----------------------------------------------------------

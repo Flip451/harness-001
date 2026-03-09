@@ -10,16 +10,16 @@ import re
 from dataclasses import dataclass, field
 from typing import Literal
 
-TaskStatus = Literal["todo", "in_progress", "done"]
+TaskStatus = Literal["todo", "in_progress", "done", "skipped"]
 TrackStatus = Literal["planned", "in_progress", "done", "blocked", "cancelled", "archived"]
 OverrideStatus = Literal["blocked", "cancelled"]
 
-VALID_TASK_STATUSES: set[str] = {"todo", "in_progress", "done"}
+VALID_TASK_STATUSES: set[str] = {"todo", "in_progress", "done", "skipped"}
 VALID_TRACK_STATUSES: set[str] = {"planned", "in_progress", "done", "blocked", "cancelled", "archived"}
 VALID_OVERRIDE_STATUSES: set[str] = {"blocked", "cancelled"}
 
-STATE_TO_MARKER: dict[str, str] = {"todo": " ", "in_progress": "~", "done": "x"}
-LEGACY_STATE_MAP: dict[str, str] = {" ": "todo", "~": "in_progress", "x": "done", "X": "done"}
+STATE_TO_MARKER: dict[str, str] = {"todo": " ", "in_progress": "~", "done": "x", "skipped": "-"}
+LEGACY_STATE_MAP: dict[str, str] = {" ": "todo", "~": "in_progress", "x": "done", "X": "done", "-": "skipped"}
 COMMIT_HASH_RE = re.compile(r"^[0-9a-f]{7,40}$")
 
 TRACK_ITEMS_DIR = "track/items"
@@ -131,9 +131,10 @@ def effective_track_status(meta: TrackMetadataV2) -> str:
         return "planned"
 
     statuses = [t.status for t in meta.tasks]
+    resolved = {"done", "skipped"}
     if all(s == "todo" for s in statuses):
         return "planned"
-    if all(s == "done" for s in statuses):
+    if all(s in resolved for s in statuses):
         return "done"
     return "in_progress"
 
@@ -275,14 +276,15 @@ def validate_metadata_v2(data: dict, *, track_dir_name: str) -> list[str]:
     meta = parse_metadata_v2(data)
     derived = effective_track_status(meta)
 
-    # Override incompatibility: blocked/cancelled on all-done
+    # Override incompatibility: blocked/cancelled on all-resolved (done/skipped)
     if override is not None and isinstance(override, dict):
         task_statuses = [
             t.get("status") for t in _as_list(data.get("tasks")) if isinstance(t, dict)
         ]
-        if task_statuses and all(s == "done" for s in task_statuses):
+        resolved = {"done", "skipped"}
+        if task_statuses and all(s in resolved for s in task_statuses):
             errors.append(
-                f"status_override '{override.get('status')}' is incompatible with all tasks done"
+                f"status_override '{override.get('status')}' is incompatible with all tasks resolved"
             )
 
     # Status drift check

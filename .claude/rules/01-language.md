@@ -23,9 +23,9 @@ All Rust code in English:
 
 ## Documentation
 
-- Technical docs (`.claude/docs/`): English（Codex/Gemini との連携のため）
-- `.claude/docs/DESIGN.md`: English（Canonical Blocks の正本）
-- track/ files (`spec.md`, `plan.md`, `verification.md`): 日本語可（開発者向けの仕様書）
+- Technical docs (`.claude/docs/DESIGN.md`, `.claude/docs/research/`): English（Codex/Gemini との連携のため）
+- Track specification files (`spec.md`, `plan.md`, `verification.md`): 日本語可（開発者向けの仕様書）
 - `plan.md` 内の `## Canonical Blocks`: verbatim English（specialist 出力をそのまま保持）
+- `track/workflow.md`, `track/tech-stack.md`, `track/product*.md`: 日本語可
 - `project-docs/conventions/`: 日本語可
 - README: 日本語可

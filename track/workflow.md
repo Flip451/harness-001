@@ -123,7 +123,7 @@ Specialist capability の実体は `.claude/agent-profiles.json` で決まる。
 `plan.md` は `scripts/track_markdown.py` の `render_plan()` で `metadata.json` から生成される **読み取り専用ビュー** であり、直接編集してはならない。
 
 状態遷移は `scripts/track_state_machine.py` の API を経由する：
-- `transition_task()`: タスクの状態遷移（todo → in_progress → done）
+- `transition_task()`: タスクの状態遷移（todo → in_progress → done / skipped）
 - `add_task()`: 新タスクの追加
 - `set_track_override()`: トラック全体のブロック/キャンセル
 

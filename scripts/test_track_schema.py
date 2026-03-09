@@ -109,6 +109,36 @@ class TestEffectiveTrackStatus(unittest.TestCase):
         meta = parse_metadata_v2(data)
         self.assertEqual(effective_track_status(meta), "done")
 
+    def test_all_skipped_derives_done(self) -> None:
+        data = _make_valid_v2(
+            tasks=[_make_task("T001", status="skipped"), _make_task("T002", status="skipped")],
+            sections=[_make_section(task_ids=["T001", "T002"])],
+            status="done",
+        )
+        meta = parse_metadata_v2(data)
+        self.assertEqual(effective_track_status(meta), "done")
+
+    def test_mixed_done_skipped_derives_done(self) -> None:
+        data = _make_valid_v2(
+            tasks=[
+                _make_task("T001", status="done", commit_hash="abc1234"),
+                _make_task("T002", status="skipped"),
+            ],
+            sections=[_make_section(task_ids=["T001", "T002"])],
+            status="done",
+        )
+        meta = parse_metadata_v2(data)
+        self.assertEqual(effective_track_status(meta), "done")
+
+    def test_skipped_and_todo_derives_in_progress(self) -> None:
+        data = _make_valid_v2(
+            tasks=[_make_task("T001", status="skipped"), _make_task("T002", status="todo")],
+            sections=[_make_section(task_ids=["T001", "T002"])],
+            status="in_progress",
+        )
+        meta = parse_metadata_v2(data)
+        self.assertEqual(effective_track_status(meta), "in_progress")
+
     def test_override_blocked_wins(self) -> None:
         data = _make_valid_v2(
             tasks=[_make_task("T001", status="todo")],
@@ -181,6 +211,24 @@ class TestValidateMetadataV2(unittest.TestCase):
         del data["title"]
         errors = validate_metadata_v2(data, track_dir_name="demo")
         self.assertTrue(any("title" in e.lower() for e in errors))
+
+    def test_accepts_skipped_task_status(self) -> None:
+        data = _make_valid_v2(
+            tasks=[_make_task("T001", status="skipped")],
+            sections=[_make_section(task_ids=["T001"])],
+            status="done",
+        )
+        errors = validate_metadata_v2(data, track_dir_name="demo")
+        self.assertEqual(errors, [])
+
+    def test_rejects_commit_hash_on_skipped_task(self) -> None:
+        data = _make_valid_v2(
+            tasks=[{"id": "T001", "description": "t", "status": "skipped", "commit_hash": "abc1234"}],
+            sections=[_make_section(task_ids=["T001"])],
+            status="done",
+        )
+        errors = validate_metadata_v2(data, track_dir_name="demo")
+        self.assertTrue(any("commit_hash" in e.lower() for e in errors))
 
     def test_rejects_invalid_task_status(self) -> None:
         data = _make_valid_v2(
