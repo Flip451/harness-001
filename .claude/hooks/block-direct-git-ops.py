@@ -3,7 +3,6 @@
 PreToolUse hook: Block direct git add/commit/push and git branch delete commands.
 """
 
-import json
 import os
 import re
 import shlex

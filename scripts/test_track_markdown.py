@@ -7,9 +7,6 @@ import unittest
 from track_markdown import summarize_plan, render_plan
 from track_schema import (
     TrackMetadataV2,
-    TrackTask,
-    PlanSection,
-    PlanView,
     parse_metadata_v2,
 )
 

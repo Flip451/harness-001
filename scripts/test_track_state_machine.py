@@ -563,7 +563,7 @@ class TestStateMachineDefensiveParsing(unittest.TestCase):
                 json.dumps(data, indent=2) + "\n", encoding="utf-8"
             )
 
-            task_id = add_task(track_dir, "New task")
+            add_task(track_dir, "New task")
             data = _read_metadata(track_dir)
             self.assertEqual(len(data["tasks"]), 1)
 
@@ -585,7 +585,7 @@ class TestStateMachineDefensiveParsing(unittest.TestCase):
             )
 
             # Should not crash with KeyError
-            task_id = add_task(track_dir, "New task")
+            add_task(track_dir, "New task")
             data = _read_metadata(track_dir)
             self.assertEqual(len(data["tasks"]), 1)
 

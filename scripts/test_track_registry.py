@@ -394,7 +394,6 @@ class TestCollectEdgeCases(unittest.TestCase):
 class TestVerifyRegistryMain(unittest.TestCase):
 
     def test_main_returns_zero_when_in_sync(self) -> None:
-        from verify_track_registry import main
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             (root / "track" / "items").mkdir(parents=True)

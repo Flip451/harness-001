@@ -21,6 +21,7 @@ TRANSIENT_AUTOMATION_FILES = (
 )
 TRANSIENT_AUTOMATION_DIRS = (
     ".takt/handoffs",
+    "tmp",
 )
 GLOB_MAGIC_CHARS = {"*", "?", "[", "]"}
 

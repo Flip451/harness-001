@@ -1,0 +1,10 @@
+# Ruff configuration for Python scripts and hooks.
+# Runs as PostToolUse hook for sub-100ms feedback and in CI.
+
+line-length = 120
+
+[lint]
+# Start with pyflakes (F) + subset of pycodestyle (E) errors.
+# Exclude E501 (line length) — too noisy for existing codebase.
+select = ["F", "E"]
+ignore = ["E501", "E402"]

@@ -11,6 +11,8 @@ ENV CARGO_HOME=/usr/local/cargo \
     CARGO_TARGET_DIR=/workspace/target \
     PATH=/usr/local/cargo/bin:$PATH
 
+ARG RUFF_VERSION=0.15.5
+
 RUN apt-get update && apt-get install -y \
     mold \
     clang \
@@ -23,7 +25,8 @@ RUN apt-get update && apt-get install -y \
     pkg-config \
     libssl-dev \
     && rm -rf /var/lib/apt/lists/* \
-    && rustup component add --toolchain ${RUST_VERSION} rustfmt clippy
+    && rustup component add --toolchain ${RUST_VERSION} rustfmt clippy \
+    && curl -fsSL https://astral.sh/ruff/${RUFF_VERSION}/install.sh | RUFF_INSTALL_DIR=/usr/local/bin sh
 
 RUN --mount=type=cache,target=${CARGO_HOME}/registry,sharing=locked \
     --mount=type=cache,target=${CARGO_HOME}/git,sharing=locked \

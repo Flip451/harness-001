@@ -14,7 +14,7 @@ from pathlib import Path
 from track_schema import (
     COMMIT_HASH_RE,
     VALID_OVERRIDE_STATUSES,
-    TrackMetadataV2,
+    TrackTask,
     _as_list,
     effective_track_status,
     parse_metadata_v2,

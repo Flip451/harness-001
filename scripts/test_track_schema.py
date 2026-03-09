@@ -6,11 +6,6 @@ import unittest
 
 from track_schema import (
     COMMIT_HASH_RE,
-    TrackMetadataV2,
-    TrackStatusOverride,
-    TrackTask,
-    PlanSection,
-    PlanView,
     effective_track_status,
     parse_metadata_v2,
     validate_metadata_v2,

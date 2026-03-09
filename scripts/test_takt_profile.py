@@ -865,7 +865,6 @@ class TaktProfileTest(unittest.TestCase):
             self.assertEqual(path.parent.name, takt_profile.HANDOFFS_DIR)
 
     def test_write_handoff_file_does_not_overwrite_previous(self) -> None:
-        import time
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             t1 = {"name": "task-alpha", "piece": "full-cycle"}

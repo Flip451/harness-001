@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-PostToolUse hook: Run rustfmt and clippy on Rust files after Edit/Write.
+PostToolUse hook: Run rustfmt and cargo check on Rust files after Edit/Write.
 """
 
 import json
@@ -23,7 +23,7 @@ MAX_PATH_LENGTH = 4096
 TOOLS_DAEMON_SERVICE = "tools-daemon"
 CONTAINER_WORKSPACE = "/workspace"
 LINT_ON_SAVE_PREFIX = "[lint-on-save]"
-LINT_ON_SAVE_SUFFIX = "Run `cargo make clippy` for full details."
+LINT_ON_SAVE_SUFFIX = "Run `cargo make clippy` for lint details."
 WINDOWS_ABSOLUTE_PATH = re.compile(r"^[A-Za-z]:[\\/]|^\\\\")
 # Total budget must fit within the hook timeout (30s) with margin.
 _DAEMON_CHECK_TIMEOUT = 5
@@ -204,13 +204,13 @@ def main() -> None:
                 issues.append(f"rustfmt failed: {(stderr or stdout or 'unknown error')[:1500]}")
 
             ret, stdout, stderr = run_in_daemon(
-                ["cargo", "clippy", "--all-targets", "--", "-D", "warnings"],
+                ["cargo", "check", "--all-targets"],
                 workdir=crate_dir,
                 project_dir=current_project_dir,
                 timeout=_CLIPPY_TIMEOUT,
             )
             if ret != 0:
-                issues.append(f"clippy: {(stderr or stdout or 'unknown error')[:1500]}")
+                issues.append(f"cargo check: {(stderr or stdout or 'unknown error')[:1500]}")
 
             if issues:
                 print(build_hook_output(build_lint_message(rel_path, issues)))

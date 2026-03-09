@@ -7,7 +7,7 @@ plan.md and registry.md are read-only views rendered from this data.
 from __future__ import annotations
 
 import re
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from typing import Literal
 
 TaskStatus = Literal["todo", "in_progress", "done", "skipped"]

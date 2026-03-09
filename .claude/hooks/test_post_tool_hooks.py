@@ -17,6 +17,7 @@ error_to_codex = load_hook_module("error-to-codex")
 post_implementation_review = load_hook_module("post-implementation-review")
 check_codex_after_plan = load_hook_module("check-codex-after-plan")
 lint_on_save = load_hook_module("lint-on-save")
+python_lint_on_save = load_hook_module("python-lint-on-save")
 log_cli_tools = load_hook_module("log-cli-tools")
 
 
@@ -423,12 +424,12 @@ class PostToolHooksTest(unittest.TestCase):
     def test_lint_on_save_uses_constant_message(self) -> None:
         message = lint_on_save.build_lint_message(
             "libs/domain/src/lib.rs",
-            ["rustfmt failed: broken", "clippy: warning"],
+            ["rustfmt failed: broken", "cargo check: warning"],
         )
         self.assertEqual(
             message,
-            "[lint-on-save] Issues in libs/domain/src/lib.rs: rustfmt failed: broken | clippy: warning "
-            "Run `cargo make clippy` for full details.",
+            "[lint-on-save] Issues in libs/domain/src/lib.rs: rustfmt failed: broken | cargo check: warning "
+            "Run `cargo make clippy` for lint details.",
         )
 
     def test_lint_on_save_builds_standard_hook_output(self) -> None:
@@ -701,7 +702,7 @@ class PostToolHooksTest(unittest.TestCase):
             timeout=lint_on_save._RUSTFMT_TIMEOUT,
         )
         run_in_daemon.assert_any_call(
-            ["cargo", "clippy", "--all-targets", "--", "-D", "warnings"],
+            ["cargo", "check", "--all-targets"],
             workdir=r"C:\repo\libs\domain",
             project_dir=r"C:\repo",
             timeout=lint_on_save._CLIPPY_TIMEOUT,
@@ -754,6 +755,126 @@ class PostToolHooksTest(unittest.TestCase):
 
         self.assertEqual(exc.exception.code, 0)
         run_in_daemon.assert_not_called()
+
+
+    def test_python_lint_on_save_ignores_non_python_files(self) -> None:
+        data = {"tool_name": "Edit", "tool_input": {"file_path": "/repo/libs/domain/src/lib.rs"}}
+
+        with mock.patch.dict(python_lint_on_save.os.environ, {}, clear=True):
+            with mock.patch.object(python_lint_on_save, "load_stdin_json", return_value=data):
+                with self.assertRaises(SystemExit) as exc:
+                    python_lint_on_save.main()
+
+        self.assertEqual(exc.exception.code, 0)
+
+    def test_python_lint_on_save_ignores_non_edit_write_tools(self) -> None:
+        data = {"tool_name": "Bash", "tool_input": {"file_path": "/repo/scripts/check.py"}}
+
+        with mock.patch.dict(python_lint_on_save.os.environ, {}, clear=True):
+            with mock.patch.object(python_lint_on_save, "load_stdin_json", return_value=data):
+                with self.assertRaises(SystemExit) as exc:
+                    python_lint_on_save.main()
+
+        self.assertEqual(exc.exception.code, 0)
+
+    def test_python_lint_on_save_skips_files_outside_project(self) -> None:
+        data = {"tool_name": "Edit", "tool_input": {"file_path": "/tmp/outside.py"}}
+
+        with mock.patch.dict(python_lint_on_save.os.environ, {}, clear=True):
+            with mock.patch.object(python_lint_on_save, "load_stdin_json", return_value=data):
+                with mock.patch.object(python_lint_on_save, "project_dir", return_value="/repo"):
+                    with mock.patch.object(python_lint_on_save, "find_ruff", return_value="/usr/bin/ruff"):
+                        with self.assertRaises(SystemExit) as exc:
+                            python_lint_on_save.main()
+
+        self.assertEqual(exc.exception.code, 0)
+
+    def test_python_lint_on_save_emits_output_on_ruff_failure(self) -> None:
+        data = {"tool_name": "Edit", "tool_input": {"file_path": "/repo/scripts/check.py"}}
+
+        stdout = io.StringIO()
+        with mock.patch.dict(python_lint_on_save.os.environ, {}, clear=True):
+            with mock.patch.object(python_lint_on_save, "load_stdin_json", return_value=data):
+                with mock.patch.object(python_lint_on_save, "project_dir", return_value="/repo"):
+                    with mock.patch.object(python_lint_on_save, "find_ruff", return_value="/usr/bin/ruff"):
+                        ruff_result = mock.Mock(returncode=1, stdout="scripts/check.py:5:1: F841 unused variable\n", stderr="")
+                        with mock.patch("subprocess.run", return_value=ruff_result):
+                            with redirect_stdout(stdout):
+                                with self.assertRaises(SystemExit) as exc:
+                                    python_lint_on_save.main()
+
+        output = stdout.getvalue()
+        self.assertEqual(exc.exception.code, 0)
+        payload = json.loads(output)
+        self.assertIn("[python-lint]", payload["hookSpecificOutput"]["additionalContext"])
+
+    def test_python_lint_on_save_emits_stderr_when_stdout_empty(self) -> None:
+        data = {"tool_name": "Edit", "tool_input": {"file_path": "/repo/scripts/check.py"}}
+
+        stdout = io.StringIO()
+        with mock.patch.dict(python_lint_on_save.os.environ, {}, clear=True):
+            with mock.patch.object(python_lint_on_save, "load_stdin_json", return_value=data):
+                with mock.patch.object(python_lint_on_save, "project_dir", return_value="/repo"):
+                    with mock.patch.object(python_lint_on_save, "find_ruff", return_value="/usr/bin/ruff"):
+                        ruff_result = mock.Mock(returncode=1, stdout="", stderr="ruff: internal error\n")
+                        with mock.patch("subprocess.run", return_value=ruff_result):
+                            with redirect_stdout(stdout):
+                                with self.assertRaises(SystemExit) as exc:
+                                    python_lint_on_save.main()
+
+        output = stdout.getvalue()
+        self.assertEqual(exc.exception.code, 0)
+        payload = json.loads(output)
+        self.assertIn("internal error", payload["hookSpecificOutput"]["additionalContext"])
+
+    def test_python_lint_on_save_resolves_relative_paths(self) -> None:
+        self.assertTrue(python_lint_on_save.is_path_in_project("scripts/check.py", "/repo"))
+        self.assertFalse(python_lint_on_save.is_path_in_project("/tmp/outside.py", "/repo"))
+
+    def test_python_lint_on_save_silent_when_ruff_passes(self) -> None:
+        data = {"tool_name": "Edit", "tool_input": {"file_path": "/repo/scripts/check.py"}}
+
+        stdout = io.StringIO()
+        with mock.patch.dict(python_lint_on_save.os.environ, {}, clear=True):
+            with mock.patch.object(python_lint_on_save, "load_stdin_json", return_value=data):
+                with mock.patch.object(python_lint_on_save, "project_dir", return_value="/repo"):
+                    with mock.patch.object(python_lint_on_save, "find_ruff", return_value="/usr/bin/ruff"):
+                        ruff_result = mock.Mock(returncode=0, stdout="", stderr="")
+                        with mock.patch("subprocess.run", return_value=ruff_result):
+                            with redirect_stdout(stdout):
+                                with self.assertRaises(SystemExit) as exc:
+                                    python_lint_on_save.main()
+
+        self.assertEqual(exc.exception.code, 0)
+        self.assertEqual(stdout.getvalue(), "")
+
+    def test_python_lint_on_save_silent_during_takt_session(self) -> None:
+        data = {"tool_name": "Edit", "tool_input": {"file_path": "/repo/scripts/check.py"}}
+
+        stdout = io.StringIO()
+        with mock.patch.dict(python_lint_on_save.os.environ, {"TAKT_SESSION": "1"}, clear=False):
+            with mock.patch.object(python_lint_on_save, "load_stdin_json", return_value=data):
+                with redirect_stdout(stdout):
+                    with self.assertRaises(SystemExit) as exc:
+                        python_lint_on_save.main()
+
+        self.assertEqual(exc.exception.code, 0)
+        self.assertEqual(stdout.getvalue(), "")
+
+    def test_python_lint_on_save_skips_when_ruff_not_found(self) -> None:
+        data = {"tool_name": "Edit", "tool_input": {"file_path": "/repo/scripts/check.py"}}
+
+        stdout = io.StringIO()
+        with mock.patch.dict(python_lint_on_save.os.environ, {}, clear=True):
+            with mock.patch.object(python_lint_on_save, "load_stdin_json", return_value=data):
+                with mock.patch.object(python_lint_on_save, "project_dir", return_value="/repo"):
+                    with mock.patch.object(python_lint_on_save, "find_ruff", return_value=None):
+                        with redirect_stdout(stdout):
+                            with self.assertRaises(SystemExit) as exc:
+                                python_lint_on_save.main()
+
+        self.assertEqual(exc.exception.code, 0)
+        self.assertEqual(stdout.getvalue(), "")
 
 
 if __name__ == "__main__":

@@ -115,7 +115,7 @@ def render_plan(meta: TrackMetadataV2) -> str:
     lines: list[str] = []
 
     # Generated header
-    lines.append(f"<!-- Generated from metadata.json — DO NOT EDIT DIRECTLY -->")
+    lines.append("<!-- Generated from metadata.json — DO NOT EDIT DIRECTLY -->")
     lines.append(f"# {meta.title}")
     lines.append("")
 
