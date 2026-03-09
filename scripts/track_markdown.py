@@ -9,7 +9,7 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass
 
-from track_schema import TrackMetadataV2, TrackTask, STATE_TO_MARKER
+from track_schema import STATE_TO_MARKER, TrackMetadataV2, TrackTask
 
 # -- Legacy checkbox parser --------------------------------------------------
 
@@ -73,7 +73,11 @@ def summarize_plan(plan_text: str) -> PlanSummary:
         normalized = STATE_MAP.get(raw_state)
         if normalized is None:
             invalid.append(
-                (line_no, line, f"unsupported checkbox state '{match.group('raw_state')}'")
+                (
+                    line_no,
+                    line,
+                    f"unsupported checkbox state '{match.group('raw_state')}'",
+                )
             )
             continue
 
@@ -148,7 +152,11 @@ def render_plan(meta: TrackMetadataV2) -> str:
             if task is None:
                 continue
             marker = STATE_TO_MARKER.get(task.status, "?")
-            suffix = f" {task.commit_hash}" if task.status == "done" and task.commit_hash else ""
+            suffix = (
+                f" {task.commit_hash}"
+                if task.status == "done" and task.commit_hash
+                else ""
+            )
             lines.append(f"- [{marker}] {task.description}{suffix}")
 
         lines.append("")

@@ -125,7 +125,9 @@ def _render_plain_template(template: str, values: dict[str, str]) -> str:
     return rendered
 
 
-def declared_provider_capabilities(provider_name: str, provider: dict[str, Any]) -> set[str]:
+def declared_provider_capabilities(
+    provider_name: str, provider: dict[str, Any]
+) -> set[str]:
     invoke_examples = provider.get("invoke_examples", {})
     if not isinstance(invoke_examples, dict):
         raise AgentProfilesError(
@@ -140,7 +142,10 @@ def declared_provider_capabilities(provider_name: str, provider: dict[str, Any])
                 f"Provider '{provider_name}' supported_capabilities must be a non-empty list"
             )
         for capability in supported_capabilities:
-            if not isinstance(capability, str) or capability not in REQUIRED_CAPABILITIES:
+            if (
+                not isinstance(capability, str)
+                or capability not in REQUIRED_CAPABILITIES
+            ):
                 raise AgentProfilesError(
                     f"Provider '{provider_name}' declares unsupported capability '{capability}'"
                 )
@@ -180,7 +185,9 @@ def load_profiles(path: str | Path | None = None) -> dict[str, Any]:
         with resolved_path.open(encoding="utf-8") as handle:
             profiles = json.load(handle)
     except FileNotFoundError as err:
-        raise AgentProfilesError(f"Missing agent profile config: {resolved_path}") from err
+        raise AgentProfilesError(
+            f"Missing agent profile config: {resolved_path}"
+        ) from err
     except json.JSONDecodeError as err:
         raise AgentProfilesError(
             f"Invalid JSON in agent profile config {resolved_path}: line {err.lineno}"
@@ -201,7 +208,9 @@ def validate_profiles(profiles: dict[str, Any]) -> None:
 
     providers = profiles.get("providers")
     if not isinstance(providers, dict) or not providers:
-        raise AgentProfilesError("Agent profile config must define at least one provider")
+        raise AgentProfilesError(
+            "Agent profile config must define at least one provider"
+        )
 
     provider_capability_map: dict[str, set[str]] = {}
     for provider_name, provider in providers.items():
@@ -209,7 +218,9 @@ def validate_profiles(profiles: dict[str, Any]) -> None:
             raise AgentProfilesError(f"Provider '{provider_name}' must be an object")
         label = provider.get("label")
         if not isinstance(label, str) or not label.strip():
-            raise AgentProfilesError(f"Provider '{provider_name}' must define a non-empty label")
+            raise AgentProfilesError(
+                f"Provider '{provider_name}' must define a non-empty label"
+            )
         default_model = provider.get("default_model")
         if default_model is not None:
             if not isinstance(default_model, str):
@@ -240,7 +251,9 @@ def validate_profiles(profiles: dict[str, Any]) -> None:
 
     all_profiles = profiles.get("profiles")
     if not isinstance(all_profiles, dict) or not all_profiles:
-        raise AgentProfilesError("Agent profile config must define at least one profile")
+        raise AgentProfilesError(
+            "Agent profile config must define at least one profile"
+        )
 
     active_name = profiles.get("active_profile")
     if not isinstance(active_name, str) or active_name not in all_profiles:
@@ -258,7 +271,11 @@ def validate_profiles(profiles: dict[str, Any]) -> None:
                 "orchestrator capability in v1"
             )
 
-        missing = [capability for capability in REQUIRED_CAPABILITIES if capability not in mapping]
+        missing = [
+            capability
+            for capability in REQUIRED_CAPABILITIES
+            if capability not in mapping
+        ]
         if missing:
             missing_list = ", ".join(missing)
             raise AgentProfilesError(
@@ -295,7 +312,9 @@ def validate_profiles(profiles: dict[str, Any]) -> None:
             invoke_examples = prov.get("invoke_examples", {})
             if not isinstance(invoke_examples, dict):
                 continue
-            template = invoke_examples.get(capability) or invoke_examples.get("default", "")
+            template = invoke_examples.get(capability) or invoke_examples.get(
+                "default", ""
+            )
             if "{model}" in template:
                 has_override = (
                     isinstance(model_overrides.get(prov_name), str)
@@ -361,7 +380,9 @@ def active_profile_name(
     resolved_profiles = profiles if profiles is not None else load_profiles(path)
     active_name = resolved_profiles.get("active_profile")
     if not isinstance(active_name, str) or not active_name:
-        raise AgentProfilesError("Agent profile config does not define a valid active_profile")
+        raise AgentProfilesError(
+            "Agent profile config does not define a valid active_profile"
+        )
     return active_name
 
 
@@ -372,24 +393,32 @@ def active_profile(
     profile_name = active_profile_name(resolved_profiles)
     profile = resolved_profiles["profiles"].get(profile_name)
     if not isinstance(profile, dict):
-        raise AgentProfilesError(f"Active profile '{profile_name}' is not a valid object")
+        raise AgentProfilesError(
+            f"Active profile '{profile_name}' is not a valid object"
+        )
     return profile
 
 
 def resolve_provider(
-    capability: str, profiles: dict[str, Any] | None = None, path: str | Path | None = None
+    capability: str,
+    profiles: dict[str, Any] | None = None,
+    path: str | Path | None = None,
 ) -> str:
     if capability not in REQUIRED_CAPABILITIES:
         raise AgentProfilesError(f"Unknown capability '{capability}'")
     profile = active_profile(profiles=profiles, path=path)
     provider_name = profile.get(capability)
     if not isinstance(provider_name, str) or not provider_name:
-        raise AgentProfilesError(f"Capability '{capability}' is not mapped in the active profile")
+        raise AgentProfilesError(
+            f"Capability '{capability}' is not mapped in the active profile"
+        )
     return provider_name
 
 
 def provider_definition(
-    provider_name: str, profiles: dict[str, Any] | None = None, path: str | Path | None = None
+    provider_name: str,
+    profiles: dict[str, Any] | None = None,
+    path: str | Path | None = None,
 ) -> dict[str, Any]:
     resolved_profiles = profiles if profiles is not None else load_profiles(path)
     providers = resolved_profiles.get("providers", {})
@@ -400,17 +429,23 @@ def provider_definition(
 
 
 def provider_label_for_name(
-    provider_name: str, profiles: dict[str, Any] | None = None, path: str | Path | None = None
+    provider_name: str,
+    profiles: dict[str, Any] | None = None,
+    path: str | Path | None = None,
 ) -> str:
     provider = provider_definition(provider_name, profiles=profiles, path=path)
     label = provider.get("label")
     if not isinstance(label, str) or not label:
-        raise AgentProfilesError(f"Provider '{provider_name}' does not define a valid label")
+        raise AgentProfilesError(
+            f"Provider '{provider_name}' does not define a valid label"
+        )
     return label
 
 
 def provider_label(
-    capability: str, profiles: dict[str, Any] | None = None, path: str | Path | None = None
+    capability: str,
+    profiles: dict[str, Any] | None = None,
+    path: str | Path | None = None,
 ) -> str:
     provider_name = resolve_provider(capability, profiles=profiles, path=path)
     return provider_label_for_name(provider_name, profiles=profiles, path=path)
@@ -440,7 +475,9 @@ def resolve_provider_model(
 
 
 def provider_example(
-    capability: str, profiles: dict[str, Any] | None = None, path: str | Path | None = None
+    capability: str,
+    profiles: dict[str, Any] | None = None,
+    path: str | Path | None = None,
 ) -> str:
     provider_name = resolve_provider(capability, profiles=profiles, path=path)
     provider = provider_definition(provider_name, profiles=profiles, path=path)
@@ -490,7 +527,9 @@ def profile_value(
     profile = active_profile(profiles=profiles, path=path)
     value = profile.get(key)
     if not isinstance(value, str) or not value.strip():
-        raise AgentProfilesError(f"Profile key '{key}' is not configured in the active profile")
+        raise AgentProfilesError(
+            f"Profile key '{key}' is not configured in the active profile"
+        )
     return value
 
 
@@ -542,6 +581,8 @@ def provider_command_prefixes(
             if not stripped:
                 continue
             token = stripped.split()[0]
-            if token.startswith(("/", "./", "../")) or (token[0].islower() and token[0].isascii()):
+            if token.startswith(("/", "./", "../")) or (
+                token[0].islower() and token[0].isascii()
+            ):
                 prefixes.add(token)
     return tuple(sorted(prefixes))

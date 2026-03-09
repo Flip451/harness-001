@@ -67,7 +67,8 @@ def main(argv: list[str] | None = None) -> int:
         return 0
 
     unresolved = [
-        line for line in tech_stack.read_text(encoding="utf-8").splitlines()
+        line
+        for line in tech_stack.read_text(encoding="utf-8").splitlines()
         if _UNRESOLVED_RE.match(line)
     ]
     if unresolved:

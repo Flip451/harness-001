@@ -29,7 +29,9 @@ def verify_registry(root: Path | None = None) -> list[str]:
     try:
         actual = registry_path.read_text(encoding="utf-8")
     except (OSError, UnicodeDecodeError) as exc:
-        return [f"[ERROR] Cannot read registry.md ({type(exc).__name__}): {registry_path.as_posix()}"]
+        return [
+            f"[ERROR] Cannot read registry.md ({type(exc).__name__}): {registry_path.as_posix()}"
+        ]
 
     tracks = collect_track_metadata(repo_root)
     expected = render_registry(tracks)

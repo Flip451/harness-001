@@ -11,7 +11,6 @@ from pathlib import Path
 
 from track_schema import TrackMetadataV2, parse_metadata_v2
 
-
 # Status values that belong in the Active Tracks table
 _ACTIVE_STATUSES = {"planned", "in_progress", "blocked", "cancelled"}
 # Status values that belong in the Completed Tracks table
@@ -82,8 +81,12 @@ def render_registry(tracks: list[TrackMetadataV2]) -> str:
     lines.append("")
     lines.append("> This file lists all tracks and their current status.")
     lines.append("> Auto-updated by `/track:plan` (on approval) and `/track:commit`.")
-    lines.append("> `/track:status` uses this file as an entry point to summarize progress.")
-    lines.append("> Each track is expected to have `spec.md` / `plan.md` / `metadata.json` / `verification.md`.")
+    lines.append(
+        "> `/track:status` uses this file as an entry point to summarize progress."
+    )
+    lines.append(
+        "> Each track is expected to have `spec.md` / `plan.md` / `metadata.json` / `verification.md`."
+    )
     lines.append("")
 
     # Current Focus
@@ -92,7 +95,9 @@ def render_registry(tracks: list[TrackMetadataV2]) -> str:
     if active:
         latest = active[0]
         lines.append(f"- Latest active track: `{latest.id}`")
-        lines.append(f"- Next recommended command: {_next_command_for_status(latest.status)}")
+        lines.append(
+            f"- Next recommended command: {_next_command_for_status(latest.status)}"
+        )
         lines.append(f"- Last updated: `{_format_date(latest.updated_at)}`")
     else:
         lines.append("- Latest active track: `None yet`")

@@ -7,7 +7,6 @@ from unittest import mock
 
 import scripts.convention_docs as convention_docs
 
-
 README_TEMPLATE = """# Project Conventions
 
 ## Current Files
@@ -57,12 +56,16 @@ class ConventionDocsTest(unittest.TestCase):
             conventions = root / "project-docs" / "conventions"
             conventions.mkdir(parents=True, exist_ok=True)
             (conventions / "README.md").write_text(README_TEMPLATE, encoding="utf-8")
-            (conventions / "api-design.md").write_text("# API Design\n", encoding="utf-8")
+            (conventions / "api-design.md").write_text(
+                "# API Design\n", encoding="utf-8"
+            )
 
             with mock.patch.object(convention_docs, "project_root", return_value=root):
                 stderr = io.StringIO()
                 with redirect_stderr(stderr):
-                    code = convention_docs.main(["convention_docs.py", "add", "api-design"])
+                    code = convention_docs.main(
+                        ["convention_docs.py", "add", "api-design"]
+                    )
 
             self.assertEqual(code, 1)
             self.assertIn("already exists", stderr.getvalue())
@@ -77,7 +80,9 @@ class ConventionDocsTest(unittest.TestCase):
             with mock.patch.object(convention_docs, "project_root", return_value=root):
                 stderr = io.StringIO()
                 with redirect_stderr(stderr):
-                    code = convention_docs.main(["convention_docs.py", "add", "計装方針"])
+                    code = convention_docs.main(
+                        ["convention_docs.py", "add", "計装方針"]
+                    )
 
             self.assertEqual(code, 1)
             self.assertIn("require --slug", stderr.getvalue())
@@ -91,7 +96,9 @@ class ConventionDocsTest(unittest.TestCase):
             with mock.patch.object(convention_docs, "project_root", return_value=root):
                 stderr = io.StringIO()
                 with redirect_stderr(stderr):
-                    code = convention_docs.main(["convention_docs.py", "add", "api-design"])
+                    code = convention_docs.main(
+                        ["convention_docs.py", "add", "api-design"]
+                    )
 
             self.assertEqual(code, 1)
             self.assertIn("README index target is missing", stderr.getvalue())
@@ -102,12 +109,16 @@ class ConventionDocsTest(unittest.TestCase):
             root = Path(tmp_dir)
             conventions = root / "project-docs" / "conventions"
             conventions.mkdir(parents=True, exist_ok=True)
-            (conventions / "README.md").write_text("# Project Conventions\n", encoding="utf-8")
+            (conventions / "README.md").write_text(
+                "# Project Conventions\n", encoding="utf-8"
+            )
 
             with mock.patch.object(convention_docs, "project_root", return_value=root):
                 stderr = io.StringIO()
                 with redirect_stderr(stderr):
-                    code = convention_docs.main(["convention_docs.py", "add", "api-design"])
+                    code = convention_docs.main(
+                        ["convention_docs.py", "add", "api-design"]
+                    )
 
             self.assertEqual(code, 1)
             self.assertIn("README index markers not found", stderr.getvalue())
@@ -146,7 +157,9 @@ class ConventionDocsTest(unittest.TestCase):
             (conventions / "README.md").write_text(README_TEMPLATE, encoding="utf-8")
 
             with mock.patch.object(convention_docs, "project_root", return_value=root):
-                code = convention_docs.main(["convention_docs.py", "add", "--", "api-design"])
+                code = convention_docs.main(
+                    ["convention_docs.py", "add", "--", "api-design"]
+                )
 
             self.assertEqual(code, 0)
             self.assertTrue((conventions / "api-design.md").exists())
@@ -186,7 +199,9 @@ class ConventionDocsTest(unittest.TestCase):
                 ),
                 encoding="utf-8",
             )
-            (conventions / "api-design.md").write_text("# API Design\n", encoding="utf-8")
+            (conventions / "api-design.md").write_text(
+                "# API Design\n", encoding="utf-8"
+            )
 
             with mock.patch.object(convention_docs, "project_root", return_value=root):
                 stderr = io.StringIO()
@@ -209,7 +224,9 @@ class ConventionDocsTest(unittest.TestCase):
                 ),
                 encoding="utf-8",
             )
-            (conventions / "api-design.md").write_text("# API Design\n", encoding="utf-8")
+            (conventions / "api-design.md").write_text(
+                "# API Design\n", encoding="utf-8"
+            )
 
             with mock.patch.object(convention_docs, "project_root", return_value=root):
                 stdout = io.StringIO()
@@ -253,7 +270,9 @@ class ConventionDocsTest(unittest.TestCase):
             conventions = root / "project-docs" / "conventions"
             conventions.mkdir(parents=True, exist_ok=True)
             (conventions / "README.md").write_text(README_TEMPLATE, encoding="utf-8")
-            (conventions / "api-design.md").write_text("# API Design\n", encoding="utf-8")
+            (conventions / "api-design.md").write_text(
+                "# API Design\n", encoding="utf-8"
+            )
 
             with mock.patch.object(convention_docs, "project_root", return_value=root):
                 convention_docs.update_readme_index()
@@ -268,9 +287,15 @@ class ConventionDocsTest(unittest.TestCase):
             conventions.mkdir(parents=True, exist_ok=True)
             (conventions / "README.md").write_text(README_TEMPLATE, encoding="utf-8")
             (conventions / "testing.md").write_text("# Testing\n", encoding="utf-8")
-            (conventions / "api-design.md").write_text("# API Design\n", encoding="utf-8")
-            (conventions / "architecture.md").write_text("# Architecture\n", encoding="utf-8")
-            (conventions / "zzz-custom.md").write_text("# Zzz Custom\n", encoding="utf-8")
+            (conventions / "api-design.md").write_text(
+                "# API Design\n", encoding="utf-8"
+            )
+            (conventions / "architecture.md").write_text(
+                "# Architecture\n", encoding="utf-8"
+            )
+            (conventions / "zzz-custom.md").write_text(
+                "# Zzz Custom\n", encoding="utf-8"
+            )
 
             with mock.patch.object(convention_docs, "project_root", return_value=root):
                 convention_docs.update_readme_index()

@@ -6,9 +6,6 @@ Render takt personas from the active agent profile and run takt with host overri
 from __future__ import annotations
 
 import argparse
-from contextlib import contextmanager
-from copy import deepcopy
-from datetime import datetime, timezone
 import fcntl
 import importlib.util
 import json
@@ -18,8 +15,12 @@ import shlex
 import subprocess
 import sys
 import uuid
+from collections.abc import Generator
+from contextlib import contextmanager
+from copy import deepcopy
+from datetime import UTC, datetime
 from pathlib import Path
-from typing import Any, Generator
+from typing import Any
 
 try:
     import yaml
@@ -80,7 +81,7 @@ def _tasks_file_lock(root: Path | None = None) -> Generator[None, None, None]:
     """Acquire an exclusive file lock on tasks.yaml for read-modify-write safety."""
     lock_path = tasks_path(root).parent / "tasks.yaml.lock"
     lock_path.parent.mkdir(parents=True, exist_ok=True)
-    fd = open(lock_path, "w")  # noqa: SIM115 — kept open for lock duration
+    fd = open(lock_path, "w")
     try:
         fcntl.flock(fd, fcntl.LOCK_EX)
         yield
@@ -109,24 +110,32 @@ def load_profiles(root: Path | None = None) -> dict[str, Any]:
     return module.load_profiles(path=profiles_path(resolved_root))
 
 
-def host_provider(root: Path | None = None, profiles: dict[str, Any] | None = None) -> str:
+def host_provider(
+    root: Path | None = None, profiles: dict[str, Any] | None = None
+) -> str:
     resolved_root = root or project_root()
     module = load_agent_profiles_module(resolved_root)
-    resolved_profiles = profiles if profiles is not None else load_profiles(resolved_root)
+    resolved_profiles = (
+        profiles if profiles is not None else load_profiles(resolved_root)
+    )
     return module.takt_host_provider(profiles=resolved_profiles)
 
 
 def host_model(root: Path | None = None, profiles: dict[str, Any] | None = None) -> str:
     resolved_root = root or project_root()
     module = load_agent_profiles_module(resolved_root)
-    resolved_profiles = profiles if profiles is not None else load_profiles(resolved_root)
+    resolved_profiles = (
+        profiles if profiles is not None else load_profiles(resolved_root)
+    )
     return module.takt_host_model(profiles=resolved_profiles)
 
 
 def host_label(root: Path | None = None, profiles: dict[str, Any] | None = None) -> str:
     resolved_root = root or project_root()
     module = load_agent_profiles_module(resolved_root)
-    resolved_profiles = profiles if profiles is not None else load_profiles(resolved_root)
+    resolved_profiles = (
+        profiles if profiles is not None else load_profiles(resolved_root)
+    )
     return module.takt_host_label(profiles=resolved_profiles)
 
 
@@ -147,7 +156,10 @@ def snapshot_key_for_capability(capability: str) -> str:
 def task_snapshot_keys(root: Path | None = None) -> tuple[str, ...]:
     resolved_root = root or project_root()
     module = load_agent_profiles_module(resolved_root)
-    capability_keys = tuple(snapshot_key_for_capability(capability) for capability in module.REQUIRED_CAPABILITIES)
+    capability_keys = tuple(
+        snapshot_key_for_capability(capability)
+        for capability in module.REQUIRED_CAPABILITIES
+    )
     return (
         "agent_profile_name",
         "agent_profile_version",
@@ -215,7 +227,9 @@ def build_role_profile_note(
     return note
 
 
-def build_debugger_profile_note(profiles: dict[str, Any], root: Path | None = None) -> str:
+def build_debugger_profile_note(
+    profiles: dict[str, Any], root: Path | None = None
+) -> str:
     resolved_root = root or project_root()
     module = load_agent_profiles_module(resolved_root)
     host = host_label(resolved_root, profiles)
@@ -249,12 +263,20 @@ def build_template_context(
     resolved_root = root or project_root()
     module = load_agent_profiles_module(resolved_root)
     return {
-        "PLANNER_PROFILE_NOTE": build_role_profile_note("planner", profiles, resolved_root),
-        "IMPLEMENTER_PROFILE_NOTE": build_role_profile_note("implementer", profiles, resolved_root),
-        "REVIEWER_PROFILE_NOTE": build_role_profile_note("reviewer", profiles, resolved_root),
+        "PLANNER_PROFILE_NOTE": build_role_profile_note(
+            "planner", profiles, resolved_root
+        ),
+        "IMPLEMENTER_PROFILE_NOTE": build_role_profile_note(
+            "implementer", profiles, resolved_root
+        ),
+        "REVIEWER_PROFILE_NOTE": build_role_profile_note(
+            "reviewer", profiles, resolved_root
+        ),
         "DEBUGGER_PROFILE_NOTE": build_debugger_profile_note(profiles, resolved_root),
         "DEBUGGER_PROVIDER_LABEL": module.provider_label("debugger", profiles=profiles),
-        "RESEARCHER_PROVIDER_LABEL": module.provider_label("researcher", profiles=profiles),
+        "RESEARCHER_PROVIDER_LABEL": module.provider_label(
+            "researcher", profiles=profiles
+        ),
         "DEBUGGER_SUPPORT_NOTE": build_support_note(
             "debugger",
             "ownership, trait design, and compiler diagnostics",
@@ -289,7 +311,9 @@ def render_personas(
     root: Path | None = None, profiles: dict[str, Any] | None = None
 ) -> list[Path]:
     resolved_root = root or project_root()
-    resolved_profiles = profiles if profiles is not None else load_profiles(resolved_root)
+    resolved_profiles = (
+        profiles if profiles is not None else load_profiles(resolved_root)
+    )
     context = build_template_context(resolved_profiles, resolved_root)
     destination_dir = runtime_personas_dir(resolved_root)
     destination_dir.mkdir(parents=True, exist_ok=True)
@@ -397,7 +421,9 @@ def active_profile_snapshot(
 ) -> dict[str, str]:
     resolved_root = root or project_root()
     module = load_agent_profiles_module(resolved_root)
-    resolved_profiles = profiles if profiles is not None else load_profiles(resolved_root)
+    resolved_profiles = (
+        profiles if profiles is not None else load_profiles(resolved_root)
+    )
     profile_name = module.active_profile_name(resolved_profiles)
     active_mapping = module.active_profile(resolved_profiles)
     snapshot: dict[str, str] = {
@@ -448,12 +474,14 @@ def circuit_breaker_failure_limit() -> int:
             f"{CIRCUIT_BREAKER_FAILURE_LIMIT_ENV} must be an integer, got: {raw_limit!r}"
         ) from err
     if limit < 1:
-        raise ValueError(f"{CIRCUIT_BREAKER_FAILURE_LIMIT_ENV} must be >= 1, got: {limit}")
+        raise ValueError(
+            f"{CIRCUIT_BREAKER_FAILURE_LIMIT_ENV} must be >= 1, got: {limit}"
+        )
     return limit
 
 
 def now_utc_iso() -> str:
-    return datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
+    return datetime.now(UTC).isoformat().replace("+00:00", "Z")
 
 
 def first_pending_task(tasks: list[dict[str, Any]]) -> dict[str, Any] | None:
@@ -463,7 +491,9 @@ def first_pending_task(tasks: list[dict[str, Any]]) -> dict[str, Any] | None:
     return None
 
 
-def find_task_index(tasks: list[dict[str, Any]], target_task: dict[str, Any]) -> int | None:
+def find_task_index(
+    tasks: list[dict[str, Any]], target_task: dict[str, Any]
+) -> int | None:
     identity_keys = ("task_dir", "slug", "name", "summary", "created_at")
     for identity_key in identity_keys:
         identity_value = target_task.get(identity_key)
@@ -510,11 +540,13 @@ def handoff_path(task: dict[str, Any] | None = None, root: Path | None = None) -
             for fallback_key in ("slug", "task_dir"):
                 val = task.get(fallback_key)
                 if isinstance(val, str) and val:
-                    candidate = _slugify(Path(val).name if fallback_key == "task_dir" else val)
+                    candidate = _slugify(
+                        Path(val).name if fallback_key == "task_dir" else val
+                    )
                     if candidate != "unknown":
                         slug = candidate
                         break
-    stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+    stamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")
     short_id = uuid.uuid4().hex[:8]
     return handoffs_dir / f"handoff-{slug}-{stamp}-{short_id}.md"
 
@@ -683,7 +715,9 @@ def _validate_loop_analysis_payload(payload: dict[str, Any]) -> dict[str, Any]:
         rationale = "No rationale was provided by loop analysis."
 
     return {
-        "decision": LOOP_ANALYSIS_DECISION_LOOP if loop_detected else LOOP_ANALYSIS_DECISION_TRANSIENT,
+        "decision": LOOP_ANALYSIS_DECISION_LOOP
+        if loop_detected
+        else LOOP_ANALYSIS_DECISION_TRANSIENT,
         "confidence": confidence,
         "rationale": rationale,
     }
@@ -716,7 +750,18 @@ def parse_loop_analysis_result(output: str) -> dict[str, Any]:
             "Loop analysis response violated the JSON-only contract; return exactly one JSON object and no surrounding text."
         )
 
-    if any(marker in stripped for marker in ('{', '}', '[', ']', '"loop_detected"', '"confidence"', '"rationale"')):
+    if any(
+        marker in stripped
+        for marker in (
+            "{",
+            "}",
+            "[",
+            "]",
+            '"loop_detected"',
+            '"confidence"',
+            '"rationale"',
+        )
+    ):
         return _loop_analysis_invalid_result(
             "Loop analysis response looked like JSON but was not a single valid JSON object."
         )
@@ -747,7 +792,20 @@ def researcher_analysis_command(
     except ValueError:
         return provider_name, []
     for token in tokens:
-        if token in {"|", "||", "&&", ";", "<", ">", "<<", ">>", "1>", "2>", "&>", "2>&1"}:
+        if token in {
+            "|",
+            "||",
+            "&&",
+            ";",
+            "<",
+            ">",
+            "<<",
+            ">>",
+            "1>",
+            "2>",
+            "&>",
+            "2>&1",
+        }:
             return provider_name, []
         if re.fullmatch(r"(?:\d+)?(?:>>?|<<?|>&|<&).+", token):
             return provider_name, []
@@ -768,7 +826,9 @@ def analyze_loop_with_researcher(
         failure_limit=failure_limit,
         root=resolved_root,
     )
-    provider_name, command = researcher_analysis_command(prompt, profiles, resolved_root)
+    provider_name, command = researcher_analysis_command(
+        prompt, profiles, resolved_root
+    )
     if not command:
         return {
             "provider": provider_name,
@@ -925,11 +985,15 @@ def _update_failure_state_inner(
             profiles=profiles,
             root=root,
         )
-        task[TASK_LOOP_ANALYSIS_PROVIDER_KEY] = str(loop_analysis.get("provider", "unknown"))
+        task[TASK_LOOP_ANALYSIS_PROVIDER_KEY] = str(
+            loop_analysis.get("provider", "unknown")
+        )
         task[TASK_LOOP_ANALYSIS_DECISION_KEY] = str(
             loop_analysis.get("decision", LOOP_ANALYSIS_DECISION_UNKNOWN)
         )
-        task[TASK_LOOP_ANALYSIS_CONFIDENCE_KEY] = str(loop_analysis.get("confidence", 0.0))
+        task[TASK_LOOP_ANALYSIS_CONFIDENCE_KEY] = str(
+            loop_analysis.get("confidence", 0.0)
+        )
         task[TASK_LOOP_ANALYSIS_RATIONALE_KEY] = sanitize_task_field_value(
             loop_analysis.get("rationale", "")
         )
@@ -966,7 +1030,9 @@ def _update_failure_state_inner(
     return failure_streak, blocked, handoff_file, loop_analysis
 
 
-def task_snapshot(task: dict[str, Any], root: Path | None = None) -> dict[str, str] | None:
+def task_snapshot(
+    task: dict[str, Any], root: Path | None = None
+) -> dict[str, str] | None:
     snapshot_keys = task_snapshot_keys(root)
     present_keys = [key for key in snapshot_keys if key in task]
     if not present_keys:
@@ -1050,10 +1116,15 @@ def queue_profiles(root: Path | None = None) -> dict[str, Any]:
 
 
 def takt_command_for_piece(
-    piece: str, task: str, root: Path | None = None, profiles: dict[str, Any] | None = None
+    piece: str,
+    task: str,
+    root: Path | None = None,
+    profiles: dict[str, Any] | None = None,
 ) -> list[str]:
     resolved_root = root or project_root()
-    resolved_profiles = profiles if profiles is not None else load_profiles(resolved_root)
+    resolved_profiles = (
+        profiles if profiles is not None else load_profiles(resolved_root)
+    )
     return [
         "takt",
         "--provider",
@@ -1073,7 +1144,9 @@ def takt_command_for_queue(
     root: Path | None = None, profiles: dict[str, Any] | None = None
 ) -> list[str]:
     resolved_root = root or project_root()
-    resolved_profiles = profiles if profiles is not None else load_profiles(resolved_root)
+    resolved_profiles = (
+        profiles if profiles is not None else load_profiles(resolved_root)
+    )
     return [
         "takt",
         "--provider",
@@ -1109,18 +1182,22 @@ def run_queue(root: Path | None = None) -> int:
         takt_command_for_queue(resolved_root, profiles),
         cwd=resolved_root,
     )
-    failure_streak, blocked, handoff_file, loop_analysis = update_failure_state_after_run(
-        run_exit_code=exit_code,
-        target_task=target_task,
-        failure_limit=failure_limit,
-        profiles=profiles,
-        root=resolved_root,
+    failure_streak, blocked, handoff_file, loop_analysis = (
+        update_failure_state_after_run(
+            run_exit_code=exit_code,
+            target_task=target_task,
+            failure_limit=failure_limit,
+            profiles=profiles,
+            root=resolved_root,
+        )
     )
     if exit_code != 0:
         task_name = task_display_name(target_task)
         if loop_analysis is not None:
             analysis_provider = str(loop_analysis.get("provider", "unknown"))
-            analysis_decision = str(loop_analysis.get("decision", LOOP_ANALYSIS_DECISION_UNKNOWN))
+            analysis_decision = str(
+                loop_analysis.get("decision", LOOP_ANALYSIS_DECISION_UNKNOWN)
+            )
             try:
                 analysis_confidence = float(loop_analysis.get("confidence", 0.0))
             except (TypeError, ValueError):
@@ -1131,9 +1208,15 @@ def run_queue(root: Path | None = None) -> int:
                 file=sys.stderr,
             )
         if blocked:
-            if loop_analysis is not None and loop_analysis.get("decision") == LOOP_ANALYSIS_DECISION_LOOP:
+            if (
+                loop_analysis is not None
+                and loop_analysis.get("decision") == LOOP_ANALYSIS_DECISION_LOOP
+            ):
                 reason = "after loop detection"
-            elif loop_analysis is not None and loop_analysis.get("decision") == LOOP_ANALYSIS_DECISION_INVALID:
+            elif (
+                loop_analysis is not None
+                and loop_analysis.get("decision") == LOOP_ANALYSIS_DECISION_INVALID
+            ):
                 reason = "because loop analysis returned an invalid JSON-only response"
             else:
                 reason = "because loop analysis was inconclusive"
@@ -1168,7 +1251,9 @@ def add_task(task: str | None = None, root: Path | None = None) -> int:
     if exit_code != 0:
         return exit_code
 
-    append_snapshot_to_last_task(active_profile_snapshot(resolved_root, profiles), resolved_root)
+    append_snapshot_to_last_task(
+        active_profile_snapshot(resolved_root, profiles), resolved_root
+    )
     return 0
 
 
@@ -1188,7 +1273,9 @@ def clean_queue(root: Path | None = None) -> int:
             return 0
 
         write_tasks_file(kept, resolved_root)
-        print(f"Removed {removed_count} non-pending task(s). {len(kept)} pending task(s) remain.")
+        print(
+            f"Removed {removed_count} non-pending task(s). {len(kept)} pending task(s) remain."
+        )
         return 0
 
 
@@ -1198,7 +1285,9 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
     )
     subparsers = parser.add_subparsers(dest="command", required=True)
 
-    subparsers.add_parser("render-personas", help="Render runtime personas from the active profile.")
+    subparsers.add_parser(
+        "render-personas", help="Render runtime personas from the active profile."
+    )
     subparsers.add_parser("host-provider", help="Print the active takt host provider.")
     subparsers.add_parser("host-model", help="Print the active takt host model.")
     add_parser = subparsers.add_parser(

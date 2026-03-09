@@ -26,7 +26,9 @@ def validate_metadata(metadata_file: Path) -> list[str]:
         with open(metadata_file, encoding="utf-8") as handle:
             data = json.load(handle)
     except (json.JSONDecodeError, OSError, UnicodeDecodeError) as exc:
-        return [f"  [ERROR] Cannot read metadata.json ({type(exc).__name__}): {metadata_file}"]
+        return [
+            f"  [ERROR] Cannot read metadata.json ({type(exc).__name__}): {metadata_file}"
+        ]
 
     if not isinstance(data, dict):
         return [f"  [ERROR] metadata.json root must be an object: {metadata_file}"]

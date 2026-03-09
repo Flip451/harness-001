@@ -11,7 +11,7 @@ import sys
 import time as time_mod
 import urllib.error
 import urllib.request
-from datetime import datetime, time, timezone
+from datetime import UTC, datetime, time
 from pathlib import Path
 from urllib.parse import urlparse
 
@@ -82,7 +82,7 @@ def fetch_with_retry(
             if not _is_retryable_error(err):
                 raise
             if attempt < max_retries - 1:
-                delay = backoff_base * (2 ** attempt)
+                delay = backoff_base * (2**attempt)
                 time_mod.sleep(delay)
     raise last_error  # type: ignore[misc]
 
@@ -137,15 +137,17 @@ def _parse_updated_at(raw_value: str) -> datetime:
     try:
         parsed = datetime.fromisoformat(value)
     except ValueError:
-        parsed = datetime.combine(datetime.fromisoformat(value + "T00:00:00").date(), time.min)
+        parsed = datetime.combine(
+            datetime.fromisoformat(value + "T00:00:00").date(), time.min
+        )
     if parsed.tzinfo is None:
-        return parsed.replace(tzinfo=timezone.utc)
-    return parsed.astimezone(timezone.utc)
+        return parsed.replace(tzinfo=UTC)
+    return parsed.astimezone(UTC)
 
 
 def _track_updated_at(track_dir: Path) -> datetime:
     """Return the updated_at datetime from metadata.json, or datetime.min on any failure."""
-    epoch = datetime.min.replace(tzinfo=timezone.utc)
+    epoch = datetime.min.replace(tzinfo=UTC)
     metadata_file = track_dir / "metadata.json"
     if not metadata_file.is_file():
         return epoch
@@ -190,7 +192,9 @@ def latest_track_context(root: Path | None = None) -> str:
     return "\n".join(parts)
 
 
-def find_relevant_guides(prompt: str, registry: dict | None = None, limit: int = 3) -> list[tuple[dict, str]]:
+def find_relevant_guides(
+    prompt: str, registry: dict | None = None, limit: int = 3
+) -> list[tuple[dict, str]]:
     prompt_lower = prompt.lower()
     active_registry = registry if registry is not None else load_registry()
     matches: list[tuple[dict, str]] = []
@@ -284,7 +288,9 @@ def add_guide(registry: dict, argv: list[str]) -> int:
         return 1
 
     entry["raw_url"] = entry.get("raw_url") or derive_raw_url(entry["source_url"])
-    entry["cache_path"] = entry.get("cache_path") or derive_cache_path(entry["id"], entry["source_url"])
+    entry["cache_path"] = entry.get("cache_path") or derive_cache_path(
+        entry["id"], entry["source_url"]
+    )
 
     invalid_urls = [
         name
@@ -369,7 +375,9 @@ def fetch_guides(registry: dict, ids: list[str]) -> int:
         try:
             target = cache_abspath(guide)
         except ValueError as err:
-            print(f"[ERROR] Invalid cache_path for {guide['id']}: {err}", file=sys.stderr)
+            print(
+                f"[ERROR] Invalid cache_path for {guide['id']}: {err}", file=sys.stderr
+            )
             failed = 1
             continue
         try:
@@ -400,13 +408,18 @@ def clean_guides(registry: dict, ids: list[str]) -> int:
         try:
             target = cache_abspath(guide)
         except ValueError as err:
-            print(f"[WARN] Invalid cache_path for {guide['id']}: {err}", file=sys.stderr)
+            print(
+                f"[WARN] Invalid cache_path for {guide['id']}: {err}", file=sys.stderr
+            )
             continue
         if target.exists():
             try:
                 target.unlink()
             except OSError as err:
-                print(f"[WARN] Could not remove cache for {guide['id']}: {err}", file=sys.stderr)
+                print(
+                    f"[WARN] Could not remove cache for {guide['id']}: {err}",
+                    file=sys.stderr,
+                )
                 continue
             print(f"[OK] Removed cache for {guide['id']}: {guide['cache_path']}")
             removed += 1

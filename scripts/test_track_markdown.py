@@ -4,12 +4,11 @@ from __future__ import annotations
 
 import unittest
 
-from track_markdown import summarize_plan, render_plan
+from track_markdown import render_plan, summarize_plan
 from track_schema import (
     TrackMetadataV2,
     parse_metadata_v2,
 )
-
 
 # ================================================================
 # Checkbox normalization tests (legacy parser)
@@ -218,8 +217,12 @@ def _make_metadata_v2(
     sections: list[dict] | None = None,
     summary: list[str] | None = None,
 ) -> TrackMetadataV2:
-    t = tasks or [{"id": "T001", "description": "task one", "status": "todo", "commit_hash": None}]
-    s = sections or [{"id": "s1", "title": "Tasks", "description": [], "task_ids": ["T001"]}]
+    t = tasks or [
+        {"id": "T001", "description": "task one", "status": "todo", "commit_hash": None}
+    ]
+    s = sections or [
+        {"id": "s1", "title": "Tasks", "description": [], "task_ids": ["T001"]}
+    ]
     data = {
         "schema_version": 2,
         "id": "demo",
@@ -250,32 +253,68 @@ class TestRenderPlan(unittest.TestCase):
 
     def test_renders_todo_marker(self) -> None:
         meta = _make_metadata_v2(
-            tasks=[{"id": "T001", "description": "task", "status": "todo", "commit_hash": None}],
-            sections=[{"id": "s1", "title": "Tasks", "description": [], "task_ids": ["T001"]}],
+            tasks=[
+                {
+                    "id": "T001",
+                    "description": "task",
+                    "status": "todo",
+                    "commit_hash": None,
+                }
+            ],
+            sections=[
+                {"id": "s1", "title": "Tasks", "description": [], "task_ids": ["T001"]}
+            ],
         )
         result = render_plan(meta)
         self.assertIn("- [ ] task", result)
 
     def test_renders_in_progress_marker(self) -> None:
         meta = _make_metadata_v2(
-            tasks=[{"id": "T001", "description": "wip", "status": "in_progress", "commit_hash": None}],
-            sections=[{"id": "s1", "title": "Tasks", "description": [], "task_ids": ["T001"]}],
+            tasks=[
+                {
+                    "id": "T001",
+                    "description": "wip",
+                    "status": "in_progress",
+                    "commit_hash": None,
+                }
+            ],
+            sections=[
+                {"id": "s1", "title": "Tasks", "description": [], "task_ids": ["T001"]}
+            ],
         )
         result = render_plan(meta)
         self.assertIn("- [~] wip", result)
 
     def test_renders_done_marker_with_commit_hash(self) -> None:
         meta = _make_metadata_v2(
-            tasks=[{"id": "T001", "description": "done task", "status": "done", "commit_hash": "abc1234"}],
-            sections=[{"id": "s1", "title": "Tasks", "description": [], "task_ids": ["T001"]}],
+            tasks=[
+                {
+                    "id": "T001",
+                    "description": "done task",
+                    "status": "done",
+                    "commit_hash": "abc1234",
+                }
+            ],
+            sections=[
+                {"id": "s1", "title": "Tasks", "description": [], "task_ids": ["T001"]}
+            ],
         )
         result = render_plan(meta)
         self.assertIn("- [x] done task abc1234", result)
 
     def test_renders_done_marker_without_commit_hash(self) -> None:
         meta = _make_metadata_v2(
-            tasks=[{"id": "T001", "description": "done task", "status": "done", "commit_hash": None}],
-            sections=[{"id": "s1", "title": "Tasks", "description": [], "task_ids": ["T001"]}],
+            tasks=[
+                {
+                    "id": "T001",
+                    "description": "done task",
+                    "status": "done",
+                    "commit_hash": None,
+                }
+            ],
+            sections=[
+                {"id": "s1", "title": "Tasks", "description": [], "task_ids": ["T001"]}
+            ],
         )
         result = render_plan(meta)
         self.assertIn("- [x] done task", result)
@@ -283,8 +322,17 @@ class TestRenderPlan(unittest.TestCase):
 
     def test_renders_skipped_marker(self) -> None:
         meta = _make_metadata_v2(
-            tasks=[{"id": "T001", "description": "skipped task", "status": "skipped", "commit_hash": None}],
-            sections=[{"id": "s1", "title": "Tasks", "description": [], "task_ids": ["T001"]}],
+            tasks=[
+                {
+                    "id": "T001",
+                    "description": "skipped task",
+                    "status": "skipped",
+                    "commit_hash": None,
+                }
+            ],
+            sections=[
+                {"id": "s1", "title": "Tasks", "description": [], "task_ids": ["T001"]}
+            ],
         )
         result = render_plan(meta)
         self.assertIn("- [-] skipped task", result)
@@ -292,12 +340,32 @@ class TestRenderPlan(unittest.TestCase):
     def test_renders_multiple_sections(self) -> None:
         meta = _make_metadata_v2(
             tasks=[
-                {"id": "T001", "description": "design task", "status": "done", "commit_hash": None},
-                {"id": "T002", "description": "impl task", "status": "todo", "commit_hash": None},
+                {
+                    "id": "T001",
+                    "description": "design task",
+                    "status": "done",
+                    "commit_hash": None,
+                },
+                {
+                    "id": "T002",
+                    "description": "impl task",
+                    "status": "todo",
+                    "commit_hash": None,
+                },
             ],
             sections=[
-                {"id": "design", "title": "Design", "description": ["Design phase."], "task_ids": ["T001"]},
-                {"id": "impl", "title": "Implementation", "description": [], "task_ids": ["T002"]},
+                {
+                    "id": "design",
+                    "title": "Design",
+                    "description": ["Design phase."],
+                    "task_ids": ["T001"],
+                },
+                {
+                    "id": "impl",
+                    "title": "Implementation",
+                    "description": [],
+                    "task_ids": ["T002"],
+                },
             ],
         )
         result = render_plan(meta)
@@ -319,8 +387,22 @@ class TestRenderPlan(unittest.TestCase):
 
     def test_section_description_rendered(self) -> None:
         meta = _make_metadata_v2(
-            tasks=[{"id": "T001", "description": "task", "status": "todo", "commit_hash": None}],
-            sections=[{"id": "s1", "title": "Phase 1", "description": ["Core work here."], "task_ids": ["T001"]}],
+            tasks=[
+                {
+                    "id": "T001",
+                    "description": "task",
+                    "status": "todo",
+                    "commit_hash": None,
+                }
+            ],
+            sections=[
+                {
+                    "id": "s1",
+                    "title": "Phase 1",
+                    "description": ["Core work here."],
+                    "task_ids": ["T001"],
+                }
+            ],
         )
         result = render_plan(meta)
         self.assertIn("Core work here.", result)

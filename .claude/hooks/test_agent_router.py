@@ -30,11 +30,17 @@ class AgentRouterTest(unittest.TestCase):
     def with_profile(self, active_profile: str, mutator=None):
         temp_dir = tempfile.TemporaryDirectory()
         self.addCleanup(temp_dir.cleanup)
-        config_path = write_agent_profiles(Path(temp_dir.name) / "agent-profiles.json", active_profile, mutator)
-        return mock.patch.dict(os.environ, {"CLAUDE_AGENT_PROFILES_PATH": str(config_path)})
+        config_path = write_agent_profiles(
+            Path(temp_dir.name) / "agent-profiles.json", active_profile, mutator
+        )
+        return mock.patch.dict(
+            os.environ, {"CLAUDE_AGENT_PROFILES_PATH": str(config_path)}
+        )
 
     def test_workflow_trigger_wins_over_generic_review(self) -> None:
-        agent, trigger, is_multimodal = agent_router.detect_agent("/track:review current change")
+        agent, trigger, is_multimodal = agent_router.detect_agent(
+            "/track:review current change"
+        )
         self.assertEqual(agent, "workflow")
         self.assertEqual(trigger, "track")
         self.assertFalse(is_multimodal)
@@ -104,13 +110,17 @@ class AgentRouterTest(unittest.TestCase):
         self.assertTrue(is_multimodal)
 
     def test_architecture_customizer_always_routes_to_workflow(self) -> None:
-        agent, trigger, is_multimodal = agent_router.detect_agent("/architecture-customizer")
+        agent, trigger, is_multimodal = agent_router.detect_agent(
+            "/architecture-customizer"
+        )
         self.assertEqual(agent, "workflow")
         self.assertEqual(trigger, "/architecture-customizer")
         self.assertFalse(is_multimodal)
 
     def test_conventions_add_always_routes_to_workflow(self) -> None:
-        agent, trigger, is_multimodal = agent_router.detect_agent("/conventions:add api-design")
+        agent, trigger, is_multimodal = agent_router.detect_agent(
+            "/conventions:add api-design"
+        )
         self.assertEqual(agent, "workflow")
         self.assertEqual(trigger, "/conventions:add")
         self.assertFalse(is_multimodal)
@@ -167,7 +177,9 @@ class AgentRouterTest(unittest.TestCase):
         self.assertIn("schema review", message)
         self.assertIn("SQL conventions", message)
 
-    def test_build_user_prompt_context_combines_workflow_hint_and_external_guides(self) -> None:
+    def test_build_user_prompt_context_combines_workflow_hint_and_external_guides(
+        self,
+    ) -> None:
         with mock.patch.object(
             agent_router,
             "find_external_guide_matches",
@@ -182,7 +194,9 @@ class AgentRouterTest(unittest.TestCase):
                 )
             ],
         ):
-            context = agent_router.build_user_prompt_context("/track:plan postgres migration")
+            context = agent_router.build_user_prompt_context(
+                "/track:plan postgres migration"
+            )
 
         self.assertIsNotNone(context)
         self.assertIn(agent_router.WORKFLOW_PREFIX, context)
@@ -221,7 +235,9 @@ class AgentRouterTest(unittest.TestCase):
 
         self.assertNotIn("cache path:", message)
 
-    def test_external_guide_message_footer_uses_active_profile_researcher_label(self) -> None:
+    def test_external_guide_message_footer_uses_active_profile_researcher_label(
+        self,
+    ) -> None:
         with self.with_profile("default"):
             message_default = agent_router.build_external_guides_message(
                 [
@@ -254,7 +270,9 @@ class AgentRouterTest(unittest.TestCase):
         self.assertIn("Codex CLI", message_codex_heavy)
         self.assertNotIn("Gemini CLI", message_codex_heavy)
 
-    def test_external_guide_message_footer_discourages_full_read_and_suggests_grep(self) -> None:
+    def test_external_guide_message_footer_discourages_full_read_and_suggests_grep(
+        self,
+    ) -> None:
         message = agent_router.build_external_guides_message(
             [
                 (
@@ -273,24 +291,34 @@ class AgentRouterTest(unittest.TestCase):
         self.assertIn("Grep", message)
         self.assertIn("researcher", message)
 
-    def test_find_external_guide_matches_only_runs_for_track_execution_prompts(self) -> None:
+    def test_find_external_guide_matches_only_runs_for_track_execution_prompts(
+        self,
+    ) -> None:
         with mock.patch.object(
             agent_router.external_guides,
             "find_relevant_guides_for_track_workflow",
         ) as find_guides:
-            matches = agent_router.find_external_guide_matches("Please review postgres guidance")
+            matches = agent_router.find_external_guide_matches(
+                "Please review postgres guidance"
+            )
 
         self.assertEqual(matches, [])
         find_guides.assert_not_called()
 
-    def test_find_external_guide_matches_calls_external_guides_for_track_prompts(self) -> None:
-        expected = [({"id": "pg-guide", "summary": [], "project_usage": []}, "postgres")]
+    def test_find_external_guide_matches_calls_external_guides_for_track_prompts(
+        self,
+    ) -> None:
+        expected = [
+            ({"id": "pg-guide", "summary": [], "project_usage": []}, "postgres")
+        ]
         with mock.patch.object(
             agent_router.external_guides,
             "find_relevant_guides_for_track_workflow",
             return_value=expected,
         ) as find_guides:
-            matches = agent_router.find_external_guide_matches("/track:plan postgres migration")
+            matches = agent_router.find_external_guide_matches(
+                "/track:plan postgres migration"
+            )
 
         self.assertEqual(matches, expected)
         find_guides.assert_called_once_with("/track:plan postgres migration")
@@ -321,23 +349,33 @@ class AgentRouterTest(unittest.TestCase):
         agent, trigger, is_multimodal = agent_router.detect_agent(
             "spec を調べて設計方針を考えて"
         )
-        self.assertEqual((agent, trigger, is_multimodal), ("researcher", "調べて", False))
+        self.assertEqual(
+            (agent, trigger, is_multimodal), ("researcher", "調べて", False)
+        )
 
     def test_short_japanese_implement_prompt_routes_to_implementer(self) -> None:
         agent, trigger, is_multimodal = agent_router.detect_agent("実装")
-        self.assertEqual((agent, trigger, is_multimodal), ("implementer", "実装", False))
+        self.assertEqual(
+            (agent, trigger, is_multimodal), ("implementer", "実装", False)
+        )
 
     def test_short_japanese_test_prompt_routes_to_implementer(self) -> None:
         agent, trigger, is_multimodal = agent_router.detect_agent("テスト")
-        self.assertEqual((agent, trigger, is_multimodal), ("implementer", "テスト", False))
+        self.assertEqual(
+            (agent, trigger, is_multimodal), ("implementer", "テスト", False)
+        )
 
     def test_short_english_fix_test_prompt_routes_to_implementer(self) -> None:
         agent, trigger, is_multimodal = agent_router.detect_agent("fix test")
-        self.assertEqual((agent, trigger, is_multimodal), ("implementer", "test", False))
+        self.assertEqual(
+            (agent, trigger, is_multimodal), ("implementer", "test", False)
+        )
 
     def test_main_emits_context_for_short_workflow_prompt(self) -> None:
         stdout = io.StringIO()
-        with mock.patch.object(agent_router, "load_stdin_json", return_value={"prompt": "/guide:add"}):
+        with mock.patch.object(
+            agent_router, "load_stdin_json", return_value={"prompt": "/guide:add"}
+        ):
             with redirect_stdout(stdout):
                 with self.assertRaises(SystemExit) as exc:
                     agent_router.main()
@@ -409,9 +447,7 @@ class AgentRouterTest(unittest.TestCase):
         self.assertEqual(agent, "planner")
 
     def test_option_vs_result_routes_to_planner(self) -> None:
-        agent, _, _ = agent_router.detect_agent(
-            "option vs result for find_by_id?"
-        )
+        agent, _, _ = agent_router.detect_agent("option vs result for find_by_id?")
         self.assertEqual(agent, "planner")
 
     def test_method_signature_routes_to_planner(self) -> None:
@@ -489,7 +525,9 @@ class AgentRouterTest(unittest.TestCase):
 
     def test_kakunin_shite_hoshii_routes_to_reviewer(self) -> None:
         """'確認してほしい' = please check (casual review request)."""
-        agent, _, _ = agent_router.detect_agent("Rustパターンになってるか確認してほしい")
+        agent, _, _ = agent_router.detect_agent(
+            "Rustパターンになってるか確認してほしい"
+        )
         self.assertEqual(agent, "reviewer")
 
     def test_idiomatic_en_routes_to_reviewer(self) -> None:
@@ -642,16 +680,12 @@ class AgentRouterTest(unittest.TestCase):
 
     def test_e_code_pattern_does_not_match_version_like_strings(self) -> None:
         """e-code pattern should not match 'release2024'."""
-        agent, _, _ = agent_router.detect_agent(
-            "release2024 のデプロイ手順を教えて"
-        )
+        agent, _, _ = agent_router.detect_agent("release2024 のデプロイ手順を教えて")
         self.assertNotEqual(agent, "debugger")
 
     def test_e_code_pattern_does_not_match_embedded_digits(self) -> None:
         """'code5678' should NOT route to debugger."""
-        agent, _, _ = agent_router.detect_agent(
-            "code5678 is the internal identifier"
-        )
+        agent, _, _ = agent_router.detect_agent("code5678 is the internal identifier")
         self.assertNotEqual(agent, "debugger")
 
     def test_clone_vs_does_not_false_match_git_clone(self) -> None:
@@ -681,16 +715,12 @@ class AgentRouterTest(unittest.TestCase):
 
     def test_research_intent_beats_e_code(self) -> None:
         """Research about E-codes should route to researcher, not debugger."""
-        agent, _, _ = agent_router.detect_agent(
-            "E0382 について調べて"
-        )
+        agent, _, _ = agent_router.detect_agent("E0382 について調べて")
         self.assertEqual(agent, "researcher")
 
     def test_cannot_borrow_routes_to_debugger(self) -> None:
         """'cannot borrow' is a concrete borrow-checker error message."""
-        agent, _, _ = agent_router.detect_agent(
-            "error: cannot borrow self as mutable"
-        )
+        agent, _, _ = agent_router.detect_agent("error: cannot borrow self as mutable")
         self.assertEqual(agent, "debugger")
 
     def test_cannot_borrow_beats_planner_borrow(self) -> None:
@@ -709,9 +739,7 @@ class AgentRouterTest(unittest.TestCase):
 
     def test_explicit_review_ja_beats_planner_triggers(self) -> None:
         """Explicit 'レビュー' should beat planner's topic triggers."""
-        agent, _, _ = agent_router.detect_agent(
-            "return type の変更をレビューして"
-        )
+        agent, _, _ = agent_router.detect_agent("return type の変更をレビューして")
         self.assertEqual(agent, "reviewer")
 
     # ================================================================
@@ -720,23 +748,17 @@ class AgentRouterTest(unittest.TestCase):
 
     def test_explicit_review_beats_strong_debugger(self) -> None:
         """'review' intent should beat strong debugger 'cannot borrow'."""
-        agent, _, _ = agent_router.detect_agent(
-            "Please review this cannot borrow fix"
-        )
+        agent, _, _ = agent_router.detect_agent("Please review this cannot borrow fix")
         self.assertEqual(agent, "reviewer")
 
     def test_casual_mite_hoshii_beats_planner(self) -> None:
         """'見てほしい' should beat planner's 'method signature'."""
-        agent, _, _ = agent_router.detect_agent(
-            "method signature 見てほしい"
-        )
+        agent, _, _ = agent_router.detect_agent("method signature 見てほしい")
         self.assertEqual(agent, "reviewer")
 
     def test_casual_kakunin_shite_hoshii_beats_planner(self) -> None:
         """'確認してほしい' should beat planner's 'return type'."""
-        agent, _, _ = agent_router.detect_agent(
-            "return type が正しいか確認してほしい"
-        )
+        agent, _, _ = agent_router.detect_agent("return type が正しいか確認してほしい")
         self.assertEqual(agent, "reviewer")
 
     # ================================================================
@@ -759,9 +781,7 @@ class AgentRouterTest(unittest.TestCase):
 
     def test_latest_commit_review_routes_to_reviewer(self) -> None:
         """Explicit 'レビュー' beats researcher domain cue '最新'."""
-        agent, _, _ = agent_router.detect_agent(
-            "最新コミットをレビューして"
-        )
+        agent, _, _ = agent_router.detect_agent("最新コミットをレビューして")
         self.assertEqual(agent, "reviewer")
 
     def test_capability_trigger_order_constant_is_removed(self) -> None:
@@ -816,22 +836,46 @@ class AgentRouterTest(unittest.TestCase):
 
     def test_is_clear_true_when_margin_large(self) -> None:
         """is_clear returns True when top score has large margin."""
-        scores = {"planner": 4, "debugger": 0, "reviewer": 0, "implementer": 1, "researcher": 0}
+        scores = {
+            "planner": 4,
+            "debugger": 0,
+            "reviewer": 0,
+            "implementer": 1,
+            "researcher": 0,
+        }
         self.assertTrue(agent_router.is_clear(scores))
 
     def test_is_clear_false_when_tie(self) -> None:
         """is_clear returns False when top two scores are tied."""
-        scores = {"planner": 4, "debugger": 0, "reviewer": 0, "implementer": 4, "researcher": 0}
+        scores = {
+            "planner": 4,
+            "debugger": 0,
+            "reviewer": 0,
+            "implementer": 4,
+            "researcher": 0,
+        }
         self.assertFalse(agent_router.is_clear(scores))
 
     def test_is_clear_false_when_margin_small(self) -> None:
         """is_clear returns False when margin is less than 2."""
-        scores = {"planner": 3, "debugger": 0, "reviewer": 0, "implementer": 2, "researcher": 0}
+        scores = {
+            "planner": 3,
+            "debugger": 0,
+            "reviewer": 0,
+            "implementer": 2,
+            "researcher": 0,
+        }
         self.assertFalse(agent_router.is_clear(scores))
 
     def test_is_clear_false_when_no_strong_signal(self) -> None:
         """is_clear returns False when top score is too low."""
-        scores = {"planner": 1, "debugger": 0, "reviewer": 0, "implementer": 0, "researcher": 0}
+        scores = {
+            "planner": 1,
+            "debugger": 0,
+            "reviewer": 0,
+            "implementer": 0,
+            "researcher": 0,
+        }
         self.assertFalse(agent_router.is_clear(scores))
 
     # ================================================================
@@ -861,9 +905,7 @@ class AgentRouterTest(unittest.TestCase):
 
     def test_jissou_shite_beats_planner_domain(self) -> None:
         """'実装して' (implementer intent) beats 'domain layer' (planner domain)."""
-        agent, _, _ = agent_router.detect_agent(
-            "domain layer の変換を実装して"
-        )
+        agent, _, _ = agent_router.detect_agent("domain layer の変換を実装して")
         self.assertEqual(agent, "implementer")
 
     def test_write_tests_beats_planner_domain(self) -> None:
@@ -889,9 +931,7 @@ class AgentRouterTest(unittest.TestCase):
 
     def test_jissou_shite_ii_ka_kentou_routes_to_planner(self) -> None:
         """'検討して' (planner intent) beats '実装' (implementer domain) in interrogative."""
-        agent, _, _ = agent_router.detect_agent(
-            "実装していいか検討して"
-        )
+        agent, _, _ = agent_router.detect_agent("実装していいか検討して")
         self.assertEqual(agent, "planner")
 
     # ================================================================
@@ -900,30 +940,22 @@ class AgentRouterTest(unittest.TestCase):
 
     def test_how_should_debug_routes_to_debugger(self) -> None:
         """'debug' (debugger intent) beats 'how should' (interrogative)."""
-        agent, _, _ = agent_router.detect_agent(
-            "How should I debug this error?"
-        )
+        agent, _, _ = agent_router.detect_agent("How should I debug this error?")
         self.assertEqual(agent, "debugger")
 
     def test_implement_architecture_routes_to_implementer(self) -> None:
         """'implement' (implementer intent) beats 'architecture' (planner domain)."""
-        agent, _, _ = agent_router.detect_agent(
-            "Implement the architecture changes"
-        )
+        agent, _, _ = agent_router.detect_agent("Implement the architecture changes")
         self.assertEqual(agent, "implementer")
 
     def test_implement_design_routes_to_implementer(self) -> None:
         """'implement' (implementer intent) beats 'design' (planner domain)."""
-        agent, _, _ = agent_router.detect_agent(
-            "Implement the design changes"
-        )
+        agent, _, _ = agent_router.detect_agent("Implement the design changes")
         self.assertEqual(agent, "implementer")
 
     def test_refactor_architecture_routes_to_implementer(self) -> None:
         """'refactor' (implementer intent) beats 'architecture' (planner domain)."""
-        agent, _, _ = agent_router.detect_agent(
-            "Refactor architecture module"
-        )
+        agent, _, _ = agent_router.detect_agent("Refactor architecture module")
         self.assertEqual(agent, "implementer")
 
     def test_interrogative_weight_lower_than_intent(self) -> None:
@@ -936,23 +968,17 @@ class AgentRouterTest(unittest.TestCase):
 
     def test_refactor_idiomatic_routes_to_implementer(self) -> None:
         """'refactor' (implementer intent) beats 'idiomatic' (reviewer domain)."""
-        agent, _, _ = agent_router.detect_agent(
-            "Refactor this into idiomatic Rust"
-        )
+        agent, _, _ = agent_router.detect_agent("Refactor this into idiomatic Rust")
         self.assertEqual(agent, "implementer")
 
     def test_implement_idiomatic_routes_to_implementer(self) -> None:
         """'implement' (implementer intent) beats 'idiomatic' (reviewer domain)."""
-        agent, _, _ = agent_router.detect_agent(
-            "Implement an idiomatic Rust builder"
-        )
+        agent, _, _ = agent_router.detect_agent("Implement an idiomatic Rust builder")
         self.assertEqual(agent, "implementer")
 
     def test_bunseki_jissou_routes_to_implementer(self) -> None:
         """'実装して' (implementer intent) beats '分析して' (planner domain)."""
-        agent, _, _ = agent_router.detect_agent(
-            "このコードを分析して実装して"
-        )
+        agent, _, _ = agent_router.detect_agent("このコードを分析して実装して")
         self.assertEqual(agent, "implementer")
 
     def test_should_i_implement_arc_routes_to_planner(self) -> None:
@@ -964,9 +990,7 @@ class AgentRouterTest(unittest.TestCase):
 
     def test_could_we_refactor_return_type_routes_to_planner(self) -> None:
         """'Could we refactor' is a planning question."""
-        agent, _, _ = agent_router.detect_agent(
-            "Could we refactor this return type?"
-        )
+        agent, _, _ = agent_router.detect_agent("Could we refactor this return type?")
         self.assertEqual(agent, "planner")
 
     # ── Codex review round 3: RED tests ──
@@ -1003,9 +1027,7 @@ class AgentRouterTest(unittest.TestCase):
 
     def test_how_should_fix_e0505_routes_to_debugger(self) -> None:
         """'How should I fix E0505?' is a debugger question, not planner."""
-        agent, _, _ = agent_router.detect_agent(
-            "How should I fix E0505?"
-        )
+        agent, _, _ = agent_router.detect_agent("How should I fix E0505?")
         self.assertEqual(agent, "debugger")
 
     def test_could_i_resolve_borrow_conflict_routes_to_debugger(self) -> None:
@@ -1042,16 +1064,12 @@ class AgentRouterTest(unittest.TestCase):
 
     def test_e0505_dou_sekkei_routes_to_planner(self) -> None:
         """Planner intent '設計' beats strong debugger 'E0505'."""
-        agent, _, _ = agent_router.detect_agent(
-            "E0505 をどう設計すべき？"
-        )
+        agent, _, _ = agent_router.detect_agent("E0505 をどう設計すべき？")
         self.assertEqual(agent, "planner")
 
     def test_e0505_tradeoff_routes_to_planner(self) -> None:
         """Planner intent '検討して' beats strong debugger 'E0505'."""
-        agent, _, _ = agent_router.detect_agent(
-            "E0505 のトレードオフを検討して"
-        )
+        agent, _, _ = agent_router.detect_agent("E0505 のトレードオフを検討して")
         self.assertEqual(agent, "planner")
 
     def test_score_keywords_demotes_implementer_with_planner_intent_and_interrogative(
@@ -1068,9 +1086,7 @@ class AgentRouterTest(unittest.TestCase):
     def test_should_we_use_arc_avoid_e0505_routes_to_debugger(self) -> None:
         """Interrogative + E0505: no planner intent verb, so Phase 1 routes to debugger.
         Phase 2 LLM may reclassify to planner for design-choice prompts like this."""
-        agent, _, _ = agent_router.detect_agent(
-            "Should we use Arc to avoid E0505?"
-        )
+        agent, _, _ = agent_router.detect_agent("Should we use Arc to avoid E0505?")
         self.assertEqual(agent, "debugger")
 
     # ================================================================
@@ -1080,9 +1096,7 @@ class AgentRouterTest(unittest.TestCase):
 
     def test_explicit_review_beats_researcher_domain_latest(self) -> None:
         """'レビュー' (explicit review) beats '最新' (researcher domain)."""
-        agent, _, _ = agent_router.detect_agent(
-            "最新コミットをレビューして"
-        )
+        agent, _, _ = agent_router.detect_agent("最新コミットをレビューして")
         self.assertEqual(agent, "reviewer")
 
     def test_researcher_intent_still_beats_review(self) -> None:
@@ -1096,16 +1110,12 @@ class AgentRouterTest(unittest.TestCase):
 
     def test_researcher_intent_beats_strong_debugger(self) -> None:
         """Researcher intent '調べて' keeps researcher even with E-code."""
-        agent, _, _ = agent_router.detect_agent(
-            "E0382 について調べて"
-        )
+        agent, _, _ = agent_router.detect_agent("E0382 について調べて")
         self.assertEqual(agent, "researcher")
 
     def test_strong_debugger_beats_researcher_domain(self) -> None:
         """Strong debugger 'E0505' beats researcher domain '最新' (no intent)."""
-        agent, _, _ = agent_router.detect_agent(
-            "E0505 が出た、最新のRust情報を見たい"
-        )
+        agent, _, _ = agent_router.detect_agent("E0505 が出た、最新のRust情報を見たい")
         self.assertEqual(agent, "debugger")
 
     def test_researcher_domain_still_works_without_competing_signals(self) -> None:
@@ -1117,23 +1127,17 @@ class AgentRouterTest(unittest.TestCase):
 
     def test_explicit_review_beats_researcher_docs(self) -> None:
         """'review' beats researcher domain cue 'documentation'."""
-        agent, _, _ = agent_router.detect_agent(
-            "review the documentation changes"
-        )
+        agent, _, _ = agent_router.detect_agent("review the documentation changes")
         self.assertEqual(agent, "reviewer")
 
     def test_look_up_e_code_routes_to_researcher(self) -> None:
         """'look up' is researcher intent and beats strong debugger 'E0505'."""
-        agent, _, _ = agent_router.detect_agent(
-            "Please look up E0505 in Rust docs"
-        )
+        agent, _, _ = agent_router.detect_agent("Please look up E0505 in Rust docs")
         self.assertEqual(agent, "researcher")
 
     def test_find_out_e_code_routes_to_researcher(self) -> None:
         """'find out' is researcher intent and beats strong debugger."""
-        agent, _, _ = agent_router.detect_agent(
-            "find out about E0382 causes"
-        )
+        agent, _, _ = agent_router.detect_agent("find out about E0382 causes")
         self.assertEqual(agent, "researcher")
 
 

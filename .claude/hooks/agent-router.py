@@ -27,31 +27,45 @@ PROJECT_ROOT = HOOKS_DIR.parent.parent
 # to avoid shadowing stdlib modules for the rest of the process.
 _project_root_str = str(PROJECT_ROOT)
 sys.path.insert(0, _project_root_str)
-import scripts.external_guides as external_guides  # noqa: E402
+import scripts.external_guides as external_guides
+
 if _project_root_str in sys.path:
     sys.path.remove(_project_root_str)
 
 MULTIMODAL_EXTENSIONS = [
     ".pdf",
-    ".mp4", ".mov", ".avi", ".mkv", ".webm",
-    ".mp3", ".wav", ".m4a", ".flac", ".ogg",
-    ".png", ".jpg", ".jpeg", ".gif", ".webp", ".svg",
+    ".mp4",
+    ".mov",
+    ".avi",
+    ".mkv",
+    ".webm",
+    ".mp3",
+    ".wav",
+    ".m4a",
+    ".flac",
+    ".ogg",
+    ".png",
+    ".jpg",
+    ".jpeg",
+    ".gif",
+    ".webp",
+    ".svg",
 ]
 
 _MULTIMODAL_EXT_GROUP = "|".join(ext.lstrip(".") for ext in MULTIMODAL_EXTENSIONS)
 _MULTIMODAL_EXT_RE = r"\.(?:" + _MULTIMODAL_EXT_GROUP + r")"
 # Match file paths that may contain spaces when quoted or escaped.
 MULTIMODAL_PATTERN = re.compile(
-    r'(?:'
+    r"(?:"
     # Double-quoted path (may contain apostrophes): "Bob's Notes.pdf"
     r'"(?P<dqpath>[^"]+' + _MULTIMODAL_EXT_RE + r')"'
-    r'|'
+    r"|"
     # Single-quoted path (may contain double quotes): '/path/to/file.pdf'
     r"'(?P<sqpath>[^']+" + _MULTIMODAL_EXT_RE + r")'"
-    r'|'
+    r"|"
     # Unquoted path (no spaces): /path/to/file.pdf
-    r'(?P<upath>[\w./\\~-]+' + _MULTIMODAL_EXT_RE + r')'
-    r')(?:\s|$|[.,;:!?)])',
+    r"(?P<upath>[\w./\\~-]+" + _MULTIMODAL_EXT_RE + r")"
+    r")(?:\s|$|[.,;:!?)])",
     re.IGNORECASE,
 )
 
@@ -83,28 +97,63 @@ EXPLICIT_REVIEW_WORDS = re.compile(
 
 PLANNER_TRIGGERS = {
     "ja": [
-        "設計", "どう設計", "アーキテクチャ",
-        "計画", "計画を立てて", "実装計画",
-        "どちらがいい", "比較して", "トレードオフ", "検討して",
-        "考えて", "分析して", "深く", "迷ってる",
-        "所有権", "ライフタイム", "借用",
-        "トレイト設計", "ジェネリクス",
+        "設計",
+        "どう設計",
+        "アーキテクチャ",
+        "計画",
+        "計画を立てて",
+        "実装計画",
+        "どちらがいい",
+        "比較して",
+        "トレードオフ",
+        "検討して",
+        "考えて",
+        "分析して",
+        "深く",
+        "迷ってる",
+        "所有権",
+        "ライフタイム",
+        "借用",
+        "トレイト設計",
+        "ジェネリクス",
         "設計したい",
     ],
     "en": [
-        "design", "architecture", "architect",
-        "plan", "planning",
-        "compare", "trade-off", "tradeoff", "which is better",
-        "think", "analyze", "deeply",
-        "ownership", "lifetime", "borrow",
-        "trait design", "generics",
-        "tdd", "red green refactor",
-        "hexagonal", "domain layer", "usecase layer",
-        "ddd", "command pattern", "query pattern",
-        "arc vs", "box vs", "rc vs",
-        "async-trait vs", "rpitit",
-        "method signature", "return type",
-        "option vs", "clone vs borrow", "owned vs borrowed",
+        "design",
+        "architecture",
+        "architect",
+        "plan",
+        "planning",
+        "compare",
+        "trade-off",
+        "tradeoff",
+        "which is better",
+        "think",
+        "analyze",
+        "deeply",
+        "ownership",
+        "lifetime",
+        "borrow",
+        "trait design",
+        "generics",
+        "tdd",
+        "red green refactor",
+        "hexagonal",
+        "domain layer",
+        "usecase layer",
+        "ddd",
+        "command pattern",
+        "query pattern",
+        "arc vs",
+        "box vs",
+        "rc vs",
+        "async-trait vs",
+        "rpitit",
+        "method signature",
+        "return type",
+        "option vs",
+        "clone vs borrow",
+        "owned vs borrowed",
     ],
 }
 
@@ -112,22 +161,39 @@ PLANNER_TRIGGERS = {
 # so they still surface a debugger hint when the strong pre-scan is refactored.
 DEBUGGER_TRIGGERS = {
     "ja": [
-        "なぜ動かない", "エラー", "バグ", "デバッグ",
-        "コンパイル通らない", "コンパイルエラー",
+        "なぜ動かない",
+        "エラー",
+        "バグ",
+        "デバッグ",
+        "コンパイル通らない",
+        "コンパイルエラー",
     ],
     "en": [
-        "debug", "error", "bug", "not working", "fails",
-        "e0382", "e0505", "e0507", "e0277", "e0308",
-        "moved value", "borrow conflict", "compiler error",
+        "debug",
+        "error",
+        "bug",
+        "not working",
+        "fails",
+        "e0382",
+        "e0505",
+        "e0507",
+        "e0277",
+        "e0308",
+        "moved value",
+        "borrow conflict",
+        "compiler error",
         "lifetime mismatch",
     ],
 }
 
 REVIEWER_TRIGGERS = {
     "ja": [
-        "レビュー", "コードレビュー",
-        "イディオマティック", "正しさ",
-        "見てほしい", "確認してほしい",
+        "レビュー",
+        "コードレビュー",
+        "イディオマティック",
+        "正しさ",
+        "見てほしい",
+        "確認してほしい",
     ],
     "en": [
         "review",
@@ -138,34 +204,66 @@ REVIEWER_TRIGGERS = {
 
 IMPLEMENTER_TRIGGERS = {
     "ja": [
-        "実装", "実装して",
-        "テスト", "テストして",
-        "実装方法", "どう実装",
-        "リファクタリング", "リファクタ",
-        "最適化", "パフォーマンス",
+        "実装",
+        "実装して",
+        "テスト",
+        "テストして",
+        "実装方法",
+        "どう実装",
+        "リファクタリング",
+        "リファクタ",
+        "最適化",
+        "パフォーマンス",
     ],
     "en": [
-        "implement", "test", "write tests",
-        "how to implement", "implementation", "complex",
-        "refactor", "simplify",
-        "optimize", "performance",
+        "implement",
+        "test",
+        "write tests",
+        "how to implement",
+        "implementation",
+        "complex",
+        "refactor",
+        "simplify",
+        "optimize",
+        "performance",
     ],
 }
 
 RESEARCHER_TRIGGERS = {
     "ja": [
-        "調べて", "リサーチ", "調査", "サーベイ",
-        "最新", "ドキュメント",
-        "クレート", "ライブラリ", "パッケージ",
-        "コードベース", "リポジトリ", "全体構造",
-        "理解して", "把握して",
+        "調べて",
+        "リサーチ",
+        "調査",
+        "サーベイ",
+        "最新",
+        "ドキュメント",
+        "クレート",
+        "ライブラリ",
+        "パッケージ",
+        "コードベース",
+        "リポジトリ",
+        "全体構造",
+        "理解して",
+        "把握して",
     ],
     "en": [
-        "research", "investigate", "look up", "find out", "survey",
-        "latest", "documentation", "docs",
-        "crate", "library", "package", "framework",
-        "codebase", "repository", "project structure",
-        "understand", "analyze the code",
+        "research",
+        "investigate",
+        "look up",
+        "find out",
+        "survey",
+        "latest",
+        "documentation",
+        "docs",
+        "crate",
+        "library",
+        "package",
+        "framework",
+        "codebase",
+        "repository",
+        "project structure",
+        "understand",
+        "analyze the code",
     ],
 }
 
@@ -178,15 +276,22 @@ CAPABILITY_TRIGGERS = {
 }
 WORKFLOW_TRIGGERS = {
     "ja": [
-        "仕様", "スペック", "spec",
-        "takt", "ワークフロー実行",
-        "track", "トラック",
+        "仕様",
+        "スペック",
+        "spec",
+        "takt",
+        "ワークフロー実行",
+        "track",
+        "トラック",
     ],
     "en": [
-        "spec", "specification",
-        "takt", "workflow",
+        "spec",
+        "specification",
+        "takt",
+        "workflow",
         "track",
-        "new track", "newtrack",
+        "new track",
+        "newtrack",
     ],
 }
 
@@ -219,88 +324,183 @@ PLANNER_INTENT_PATTERNS = [
 SCORED_CUES: dict[str, dict[str, list[str]]] = {
     "planner": {
         "intent": [
-            "設計", "どう設計",
-            "計画", "計画を立てて", "計画して", "実装計画",
-            "どちらがいい", "比較して", "トレードオフ", "検討して",
-            "迷ってる", "設計したい",
-            "compare", "trade-off", "tradeoff", "which is better",
+            "設計",
+            "どう設計",
+            "計画",
+            "計画を立てて",
+            "計画して",
+            "実装計画",
+            "どちらがいい",
+            "比較して",
+            "トレードオフ",
+            "検討して",
+            "迷ってる",
+            "設計したい",
+            "compare",
+            "trade-off",
+            "tradeoff",
+            "which is better",
             "red green refactor",
         ],
         "domain": [
             "アーキテクチャ",
-            "深く", "所有権", "ライフタイム", "借用",
-            "トレイト設計", "ジェネリクス",
-            "design", "architecture", "architect",
-            "plan", "planning",
-            "ownership", "lifetime", "borrow",
-            "trait design", "generics",
+            "深く",
+            "所有権",
+            "ライフタイム",
+            "借用",
+            "トレイト設計",
+            "ジェネリクス",
+            "design",
+            "architecture",
+            "architect",
+            "plan",
+            "planning",
+            "ownership",
+            "lifetime",
+            "borrow",
+            "trait design",
+            "generics",
             "tdd",
-            "hexagonal", "domain layer", "usecase layer",
-            "ddd", "command pattern", "query pattern",
-            "arc vs", "box vs", "rc vs",
-            "async-trait vs", "rpitit",
-            "method signature", "return type",
-            "option vs", "clone vs borrow", "owned vs borrowed",
-            "deeply", "think", "analyze",
-            "考えて", "分析して",
+            "hexagonal",
+            "domain layer",
+            "usecase layer",
+            "ddd",
+            "command pattern",
+            "query pattern",
+            "arc vs",
+            "box vs",
+            "rc vs",
+            "async-trait vs",
+            "rpitit",
+            "method signature",
+            "return type",
+            "option vs",
+            "clone vs borrow",
+            "owned vs borrowed",
+            "deeply",
+            "think",
+            "analyze",
+            "考えて",
+            "分析して",
         ],
     },
     "implementer": {
         "intent": [
-            "実装して", "テストして", "どう実装",
-            "リファクタリング", "リファクタ",
-            "implement", "write tests", "how to implement",
-            "refactor", "simplify",
+            "実装して",
+            "テストして",
+            "どう実装",
+            "リファクタリング",
+            "リファクタ",
+            "implement",
+            "write tests",
+            "how to implement",
+            "refactor",
+            "simplify",
         ],
         "domain": [
-            "実装", "テスト", "実装方法", "パフォーマンス", "最適化",
-            "test", "implementation", "complex", "performance", "optimize",
+            "実装",
+            "テスト",
+            "実装方法",
+            "パフォーマンス",
+            "最適化",
+            "test",
+            "implementation",
+            "complex",
+            "performance",
+            "optimize",
         ],
     },
     "debugger": {
         "intent": [
-            "なぜ動かない", "デバッグ",
-            "debug", "not working",
+            "なぜ動かない",
+            "デバッグ",
+            "debug",
+            "not working",
         ],
         "domain": [
-            "エラー", "バグ",
-            "error", "bug", "fails",
-            "compile", "compiler error", "lifetime mismatch",
-            "コンパイル通らない", "コンパイルエラー", "コンパイル",
-            "e0382", "e0505", "e0507", "e0277", "e0308",
-            "moved value", "borrow conflict", "cannot borrow",
+            "エラー",
+            "バグ",
+            "error",
+            "bug",
+            "fails",
+            "compile",
+            "compiler error",
+            "lifetime mismatch",
+            "コンパイル通らない",
+            "コンパイルエラー",
+            "コンパイル",
+            "e0382",
+            "e0505",
+            "e0507",
+            "e0277",
+            "e0308",
+            "moved value",
+            "borrow conflict",
+            "cannot borrow",
         ],
     },
     "reviewer": {
         "intent": [
-            "レビュー", "コードレビュー", "見てほしい", "確認してほしい",
+            "レビュー",
+            "コードレビュー",
+            "見てほしい",
+            "確認してほしい",
             "review",
         ],
         "domain": [
             "正しさ",
             "rust patterns",
-            "イディオマティック", "idiomatic",
+            "イディオマティック",
+            "idiomatic",
         ],
     },
     "researcher": {
         "intent": [
-            "調べて", "リサーチ", "調査", "サーベイ",
-            "research", "investigate", "survey",
-            "look up", "find out",
+            "調べて",
+            "リサーチ",
+            "調査",
+            "サーベイ",
+            "research",
+            "investigate",
+            "survey",
+            "look up",
+            "find out",
         ],
         "domain": [
-            "最新", "ドキュメント", "クレート", "ライブラリ", "パッケージ",
-            "コードベース", "リポジトリ", "全体構造", "理解して", "把握して",
-            "latest", "documentation", "docs",
-            "crate", "library", "package", "framework",
-            "codebase", "repository", "project structure",
-            "understand", "analyze the code",
+            "最新",
+            "ドキュメント",
+            "クレート",
+            "ライブラリ",
+            "パッケージ",
+            "コードベース",
+            "リポジトリ",
+            "全体構造",
+            "理解して",
+            "把握して",
+            "latest",
+            "documentation",
+            "docs",
+            "crate",
+            "library",
+            "package",
+            "framework",
+            "codebase",
+            "repository",
+            "project structure",
+            "understand",
+            "analyze the code",
         ],
     },
 }
 
 # Priority order for tie-breaking: planner is the safest default.
-SCORING_TIEBREAK_ORDER = ("planner", "debugger", "reviewer", "implementer", "researcher")
+SCORING_TIEBREAK_ORDER = (
+    "planner",
+    "debugger",
+    "reviewer",
+    "implementer",
+    "researcher",
+)
 
 
 def _has_planner_interrogative(prompt_lower: str) -> bool:
@@ -588,10 +788,14 @@ def build_external_guides_message(matches: list[tuple[dict, str]]) -> str:
     if not matches:
         return ""
 
-    lines = [f"{EXTERNAL_GUIDES_PREFIX} Relevant guide summaries for this track workflow:"]
+    lines = [
+        f"{EXTERNAL_GUIDES_PREFIX} Relevant guide summaries for this track workflow:"
+    ]
     for guide, trigger in matches:
         summary = " ".join(guide.get("summary", [])) or "Summary not recorded."
-        usage = " ".join(guide.get("project_usage", [])) or "Project usage not recorded."
+        usage = (
+            " ".join(guide.get("project_usage", [])) or "Project usage not recorded."
+        )
         cache_path = guide.get("cache_path", "")
         lines.append(f"- {guide['id']} (trigger: {trigger}): {summary}")
         lines.append(f"  project usage: {usage}")

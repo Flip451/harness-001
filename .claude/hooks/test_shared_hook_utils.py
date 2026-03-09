@@ -2,7 +2,6 @@ import unittest
 
 from test_helpers import load_hook_module
 
-
 shared = load_hook_module("_shared")
 
 

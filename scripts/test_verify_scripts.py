@@ -7,7 +7,6 @@ import tempfile
 import unittest
 from pathlib import Path
 
-
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 RUSTFMT_CATALOG_SOURCE_RUST_VERSION = "1.93.1"
 RUSTFMT_CATALOG_SOURCE_RUSTFMT_VERSION = "1.8.0"
@@ -103,7 +102,9 @@ class VerifyScriptsTest(unittest.TestCase):
             scripts_dir = root / "scripts"
             scripts_dir.mkdir(parents=True, exist_ok=True)
             for source_path in (PROJECT_ROOT / "scripts").glob("*.py"):
-                (scripts_dir / source_path.name).write_text(source_path.read_text(encoding="utf-8"), encoding="utf-8")
+                (scripts_dir / source_path.name).write_text(
+                    source_path.read_text(encoding="utf-8"), encoding="utf-8"
+                )
             target_script = scripts_dir / script_name
             target_script.write_text(
                 (PROJECT_ROOT / "scripts" / script_name).read_text(encoding="utf-8"),
@@ -119,13 +120,17 @@ class VerifyScriptsTest(unittest.TestCase):
                 check=False,
             )
 
-    def run_python_script(self, script_name: str, setup) -> subprocess.CompletedProcess[str]:
+    def run_python_script(
+        self, script_name: str, setup
+    ) -> subprocess.CompletedProcess[str]:
         with tempfile.TemporaryDirectory() as tmp_dir:
             root = Path(tmp_dir)
             scripts_dir = root / "scripts"
             scripts_dir.mkdir(parents=True, exist_ok=True)
             for source_path in (PROJECT_ROOT / "scripts").glob("*.py"):
-                (scripts_dir / source_path.name).write_text(source_path.read_text(encoding="utf-8"), encoding="utf-8")
+                (scripts_dir / source_path.name).write_text(
+                    source_path.read_text(encoding="utf-8"), encoding="utf-8"
+                )
             target_script = scripts_dir / script_name
             target_script.write_text(
                 (PROJECT_ROOT / "scripts" / script_name).read_text(encoding="utf-8"),
@@ -142,79 +147,101 @@ class VerifyScriptsTest(unittest.TestCase):
             )
 
     def claude_workspace_map_fixture(self) -> str:
-        return "\n".join(
-            [
-                "project-docs/conventions/",
-                "",
-                "## 7. Workspace Map",
-                "",
-                "```text",
-                "Cargo.toml",
-                "apps/",
-                "├── api/",
-                "└── server/",
-                "libs/",
-                "├── domain/",
-                "├── usecase/",
-                "└── infrastructure/",
-                "project-docs/",
-                "└── conventions/",
-                "track/",
-                "└── items/<id>/",
-                "```",
-            ]
-        ) + "\n"
+        return (
+            "\n".join(
+                [
+                    "project-docs/conventions/",
+                    "",
+                    "## 7. Workspace Map",
+                    "",
+                    "```text",
+                    "Cargo.toml",
+                    "apps/",
+                    "├── api/",
+                    "└── server/",
+                    "libs/",
+                    "├── domain/",
+                    "├── usecase/",
+                    "└── infrastructure/",
+                    "project-docs/",
+                    "└── conventions/",
+                    "track/",
+                    "└── items/<id>/",
+                    "```",
+                ]
+            )
+            + "\n"
+        )
 
-    def setup_verify_orchestra_fixture(self, root: Path, *, minified: bool = False) -> None:
-        settings = json.loads((PROJECT_ROOT / ".claude" / "settings.json").read_text(encoding="utf-8"))
+    def setup_verify_orchestra_fixture(
+        self, root: Path, *, minified: bool = False
+    ) -> None:
+        settings = json.loads(
+            (PROJECT_ROOT / ".claude" / "settings.json").read_text(encoding="utf-8")
+        )
         settings_path = root / ".claude" / "settings.json"
         settings_path.parent.mkdir(parents=True, exist_ok=True)
-        serialized = json.dumps(settings, separators=(",", ":")) if minified else json.dumps(settings, indent=2)
+        serialized = (
+            json.dumps(settings, separators=(",", ":"))
+            if minified
+            else json.dumps(settings, indent=2)
+        )
         settings_path.write_text(serialized + "\n", encoding="utf-8")
 
         hooks_dir = root / ".claude" / "hooks"
         hooks_dir.mkdir(parents=True, exist_ok=True)
         for source_path in (PROJECT_ROOT / ".claude" / "hooks").glob("*.py"):
-            (hooks_dir / source_path.name).write_text(source_path.read_text(encoding="utf-8"), encoding="utf-8")
+            (hooks_dir / source_path.name).write_text(
+                source_path.read_text(encoding="utf-8"), encoding="utf-8"
+            )
 
         agents_dir = root / ".claude" / "agents"
         agents_dir.mkdir(parents=True, exist_ok=True)
         for source_path in (PROJECT_ROOT / ".claude" / "agents").glob("*.md"):
-            (agents_dir / source_path.name).write_text(source_path.read_text(encoding="utf-8"), encoding="utf-8")
+            (agents_dir / source_path.name).write_text(
+                source_path.read_text(encoding="utf-8"), encoding="utf-8"
+            )
 
     def styleguide_workspace_section_fixture(self) -> str:
-        return "\n".join(
-            [
-                "Use `docs/architecture-rules.json` as the source of truth for actual workspace member paths and dependency direction.",
-                "",
-                "Default layered layout example:",
-                "",
-                "```text",
-                "apps/",
-                "├── api/",
-                "└── server/",
-                "libs/",
-                "├── domain/",
-                "├── usecase/",
-                "└── infrastructure/",
-                "```",
-            ]
-        ) + "\n"
+        return (
+            "\n".join(
+                [
+                    "Use `docs/architecture-rules.json` as the source of truth for actual workspace member paths and dependency direction.",
+                    "",
+                    "Default layered layout example:",
+                    "",
+                    "```text",
+                    "apps/",
+                    "├── api/",
+                    "└── server/",
+                    "libs/",
+                    "├── domain/",
+                    "├── usecase/",
+                    "└── infrastructure/",
+                    "```",
+                ]
+            )
+            + "\n"
+        )
 
     def setup_verify_architecture_docs_fixture(self, root: Path) -> None:
         scripts_dir = root / "scripts"
         (scripts_dir / "convention_docs.py").write_text(
-            (PROJECT_ROOT / "scripts" / "convention_docs.py").read_text(encoding="utf-8"),
+            (PROJECT_ROOT / "scripts" / "convention_docs.py").read_text(
+                encoding="utf-8"
+            ),
             encoding="utf-8",
         )
         (scripts_dir / "architecture_rules.py").write_text(
-            (PROJECT_ROOT / "scripts" / "architecture_rules.py").read_text(encoding="utf-8"),
+            (PROJECT_ROOT / "scripts" / "architecture_rules.py").read_text(
+                encoding="utf-8"
+            ),
             encoding="utf-8",
         )
         (root / "Cargo.toml").write_text(
             "\n".join(
                 [
-                    '[workspace]',
+                    "[workspace]",
                     'members = ["libs/domain", "libs/usecase", "libs/infrastructure", "apps/api", "apps/server"]',
                 ]
             )
@@ -228,14 +255,39 @@ class VerifyScriptsTest(unittest.TestCase):
                 {
                     "version": 1,
                     "layers": [
-                        {"crate": "domain", "path": "libs/domain", "may_depend_on": [], "deny_reason": "domain"},
-                        {"crate": "usecase", "path": "libs/usecase", "may_depend_on": ["domain"], "deny_reason": "usecase"},
-                        {"crate": "infrastructure", "path": "libs/infrastructure", "may_depend_on": ["domain"], "deny_reason": "infra"},
-                        {"crate": "api", "path": "apps/api", "may_depend_on": ["usecase"], "deny_reason": "api"},
+                        {
+                            "crate": "domain",
+                            "path": "libs/domain",
+                            "may_depend_on": [],
+                            "deny_reason": "domain",
+                        },
+                        {
+                            "crate": "usecase",
+                            "path": "libs/usecase",
+                            "may_depend_on": ["domain"],
+                            "deny_reason": "usecase",
+                        },
+                        {
+                            "crate": "infrastructure",
+                            "path": "libs/infrastructure",
+                            "may_depend_on": ["domain"],
+                            "deny_reason": "infra",
+                        },
+                        {
+                            "crate": "api",
+                            "path": "apps/api",
+                            "may_depend_on": ["usecase"],
+                            "deny_reason": "api",
+                        },
                         {
                             "crate": "server",
                             "path": "apps/server",
-                            "may_depend_on": ["api", "domain", "infrastructure", "usecase"],
+                            "may_depend_on": [
+                                "api",
+                                "domain",
+                                "infrastructure",
+                                "usecase",
+                            ],
                             "deny_reason": "",
                         },
                     ],
@@ -262,7 +314,16 @@ class VerifyScriptsTest(unittest.TestCase):
         )
         (root / "track").mkdir(parents=True, exist_ok=True)
         (root / "track" / "tech-stack.md").write_text(
-            "\n".join(["libs/domain", "libs/usecase", "libs/infrastructure", "apps/api", "apps/server"]) + "\n",
+            "\n".join(
+                [
+                    "libs/domain",
+                    "libs/usecase",
+                    "libs/infrastructure",
+                    "apps/api",
+                    "apps/server",
+                ]
+            )
+            + "\n",
             encoding="utf-8",
         )
         (root / "track" / "workflow.md").write_text(
@@ -285,10 +346,16 @@ class VerifyScriptsTest(unittest.TestCase):
         )
         styleguide_dir = root / "track" / "code_styleguides"
         styleguide_dir.mkdir(parents=True, exist_ok=True)
-        (styleguide_dir / "rust.md").write_text(self.styleguide_workspace_section_fixture(), encoding="utf-8")
-        (root / "CLAUDE.md").write_text(self.claude_workspace_map_fixture(), encoding="utf-8")
+        (styleguide_dir / "rust.md").write_text(
+            self.styleguide_workspace_section_fixture(), encoding="utf-8"
+        )
+        (root / "CLAUDE.md").write_text(
+            self.claude_workspace_map_fixture(), encoding="utf-8"
+        )
         (root / ".codex").mkdir(parents=True, exist_ok=True)
-        (root / ".codex" / "instructions.md").write_text("base instructions\n", encoding="utf-8")
+        (root / ".codex" / "instructions.md").write_text(
+            "base instructions\n", encoding="utf-8"
+        )
         (docs_dir / "README.md").write_text("base docs\n", encoding="utf-8")
         (root / "DEVELOPER_AI_WORKFLOW.md").write_text(
             "\n".join(
@@ -321,12 +388,21 @@ class VerifyScriptsTest(unittest.TestCase):
 
     def test_verify_plan_progress_rejects_missing_schema_version(self) -> None:
         """Track without schema_version should be rejected (v2-only)."""
+
         def setup(root: Path) -> None:
             track_dir = root / "track" / "items" / "demo"
             track_dir.mkdir(parents=True, exist_ok=True)
             (track_dir / "metadata.json").write_text(
-                json.dumps({"id": "demo", "title": "Demo", "status": "planned",
-                    "created_at": "2026-03-02", "updated_at": "2026-03-02"}) + "\n",
+                json.dumps(
+                    {
+                        "id": "demo",
+                        "title": "Demo",
+                        "status": "planned",
+                        "created_at": "2026-03-02",
+                        "updated_at": "2026-03-02",
+                    }
+                )
+                + "\n",
                 encoding="utf-8",
             )
             (track_dir / "spec.md").write_text("# spec\n", encoding="utf-8")
@@ -353,6 +429,7 @@ class VerifyScriptsTest(unittest.TestCase):
 
     def test_verify_track_metadata_rejects_non_utf8_json(self) -> None:
         """Non-UTF8 metadata.json should produce a read error."""
+
         def setup(root: Path) -> None:
             track_dir = root / "track" / "items" / "demo"
             track_dir.mkdir(parents=True, exist_ok=True)
@@ -365,17 +442,21 @@ class VerifyScriptsTest(unittest.TestCase):
 
     def test_verify_track_metadata_rejects_missing_schema_version(self) -> None:
         """v1 metadata (no schema_version) should be rejected — v2 only."""
+
         def setup(root: Path) -> None:
             track_dir = root / "track" / "items" / "demo"
             track_dir.mkdir(parents=True, exist_ok=True)
             (track_dir / "metadata.json").write_text(
-                json.dumps({
-                    "id": "demo",
-                    "title": "Demo",
-                    "status": "planned",
-                    "created_at": "2026-03-02",
-                    "updated_at": "2026-03-02",
-                }) + "\n",
+                json.dumps(
+                    {
+                        "id": "demo",
+                        "title": "Demo",
+                        "status": "planned",
+                        "created_at": "2026-03-02",
+                        "updated_at": "2026-03-02",
+                    }
+                )
+                + "\n",
                 encoding="utf-8",
             )
 
@@ -391,17 +472,37 @@ class VerifyScriptsTest(unittest.TestCase):
             track_dir = root / "track" / "items" / "demo"
             track_dir.mkdir(parents=True, exist_ok=True)
             (track_dir / "metadata.json").write_text(
-                json.dumps({
-                    "schema_version": 2,
-                    "id": "demo",
-                    "title": "Demo Track",
-                    "status": "planned",
-                    "created_at": "2026-03-08T00:00:00Z",
-                    "updated_at": "2026-03-08T12:00:00Z",
-                    "status_override": None,
-                    "tasks": [{"id": "T001", "description": "task", "status": "todo", "commit_hash": None}],
-                    "plan": {"summary": [], "sections": [{"id": "s1", "title": "Section", "description": [], "task_ids": ["T001"]}]},
-                }) + "\n",
+                json.dumps(
+                    {
+                        "schema_version": 2,
+                        "id": "demo",
+                        "title": "Demo Track",
+                        "status": "planned",
+                        "created_at": "2026-03-08T00:00:00Z",
+                        "updated_at": "2026-03-08T12:00:00Z",
+                        "status_override": None,
+                        "tasks": [
+                            {
+                                "id": "T001",
+                                "description": "task",
+                                "status": "todo",
+                                "commit_hash": None,
+                            }
+                        ],
+                        "plan": {
+                            "summary": [],
+                            "sections": [
+                                {
+                                    "id": "s1",
+                                    "title": "Section",
+                                    "description": [],
+                                    "task_ids": ["T001"],
+                                }
+                            ],
+                        },
+                    }
+                )
+                + "\n",
                 encoding="utf-8",
             )
 
@@ -415,17 +516,37 @@ class VerifyScriptsTest(unittest.TestCase):
             track_dir = root / "track" / "items" / "demo"
             track_dir.mkdir(parents=True, exist_ok=True)
             (track_dir / "metadata.json").write_text(
-                json.dumps({
-                    "schema_version": 2,
-                    "id": "demo",
-                    "title": "Demo Track",
-                    "status": "done",
-                    "created_at": "2026-03-08T00:00:00Z",
-                    "updated_at": "2026-03-08T12:00:00Z",
-                    "status_override": None,
-                    "tasks": [{"id": "T001", "description": "task", "status": "todo", "commit_hash": None}],
-                    "plan": {"summary": [], "sections": [{"id": "s1", "title": "Section", "description": [], "task_ids": ["T001"]}]},
-                }) + "\n",
+                json.dumps(
+                    {
+                        "schema_version": 2,
+                        "id": "demo",
+                        "title": "Demo Track",
+                        "status": "done",
+                        "created_at": "2026-03-08T00:00:00Z",
+                        "updated_at": "2026-03-08T12:00:00Z",
+                        "status_override": None,
+                        "tasks": [
+                            {
+                                "id": "T001",
+                                "description": "task",
+                                "status": "todo",
+                                "commit_hash": None,
+                            }
+                        ],
+                        "plan": {
+                            "summary": [],
+                            "sections": [
+                                {
+                                    "id": "s1",
+                                    "title": "Section",
+                                    "description": [],
+                                    "task_ids": ["T001"],
+                                }
+                            ],
+                        },
+                    }
+                )
+                + "\n",
                 encoding="utf-8",
             )
 
@@ -436,11 +557,13 @@ class VerifyScriptsTest(unittest.TestCase):
 
     def test_verify_plan_progress_v2_plan_in_sync(self) -> None:
         """v2 track with plan.md matching metadata.json should pass."""
+
         def setup(root: Path) -> None:
             import sys
+
             sys.path.insert(0, str(PROJECT_ROOT / "scripts"))
-            from track_schema import parse_metadata_v2
             from track_markdown import render_plan
+            from track_schema import parse_metadata_v2
 
             track_dir = root / "track" / "items" / "demo"
             track_dir.mkdir(parents=True, exist_ok=True)
@@ -452,10 +575,29 @@ class VerifyScriptsTest(unittest.TestCase):
                 "created_at": "2026-03-08T00:00:00Z",
                 "updated_at": "2026-03-08T12:00:00Z",
                 "status_override": None,
-                "tasks": [{"id": "T001", "description": "task", "status": "todo", "commit_hash": None}],
-                "plan": {"summary": [], "sections": [{"id": "s1", "title": "Section", "description": [], "task_ids": ["T001"]}]},
+                "tasks": [
+                    {
+                        "id": "T001",
+                        "description": "task",
+                        "status": "todo",
+                        "commit_hash": None,
+                    }
+                ],
+                "plan": {
+                    "summary": [],
+                    "sections": [
+                        {
+                            "id": "s1",
+                            "title": "Section",
+                            "description": [],
+                            "task_ids": ["T001"],
+                        }
+                    ],
+                },
             }
-            (track_dir / "metadata.json").write_text(json.dumps(data) + "\n", encoding="utf-8")
+            (track_dir / "metadata.json").write_text(
+                json.dumps(data) + "\n", encoding="utf-8"
+            )
             (track_dir / "spec.md").write_text("# spec\n", encoding="utf-8")
             meta = parse_metadata_v2(data)
             (track_dir / "plan.md").write_text(render_plan(meta), encoding="utf-8")
@@ -467,6 +609,7 @@ class VerifyScriptsTest(unittest.TestCase):
 
     def test_verify_plan_progress_v2_plan_out_of_sync(self) -> None:
         """v2 track with stale plan.md should fail."""
+
         def setup(root: Path) -> None:
             track_dir = root / "track" / "items" / "demo"
             track_dir.mkdir(parents=True, exist_ok=True)
@@ -478,12 +621,33 @@ class VerifyScriptsTest(unittest.TestCase):
                 "created_at": "2026-03-08T00:00:00Z",
                 "updated_at": "2026-03-08T12:00:00Z",
                 "status_override": None,
-                "tasks": [{"id": "T001", "description": "task", "status": "todo", "commit_hash": None}],
-                "plan": {"summary": [], "sections": [{"id": "s1", "title": "Section", "description": [], "task_ids": ["T001"]}]},
+                "tasks": [
+                    {
+                        "id": "T001",
+                        "description": "task",
+                        "status": "todo",
+                        "commit_hash": None,
+                    }
+                ],
+                "plan": {
+                    "summary": [],
+                    "sections": [
+                        {
+                            "id": "s1",
+                            "title": "Section",
+                            "description": [],
+                            "task_ids": ["T001"],
+                        }
+                    ],
+                },
             }
-            (track_dir / "metadata.json").write_text(json.dumps(data) + "\n", encoding="utf-8")
+            (track_dir / "metadata.json").write_text(
+                json.dumps(data) + "\n", encoding="utf-8"
+            )
             (track_dir / "spec.md").write_text("# spec\n", encoding="utf-8")
-            (track_dir / "plan.md").write_text("# stale plan content\n", encoding="utf-8")
+            (track_dir / "plan.md").write_text(
+                "# stale plan content\n", encoding="utf-8"
+            )
 
         result = self.run_python_script("verify_plan_progress.py", setup)
 
@@ -495,6 +659,7 @@ class VerifyScriptsTest(unittest.TestCase):
 
     def test_verify_track_metadata_rejects_unsupported_schema_version(self) -> None:
         """schema_version other than 2 should be rejected."""
+
         def setup(root: Path) -> None:
             track_dir = root / "track" / "items" / "demo"
             track_dir.mkdir(parents=True, exist_ok=True)
@@ -510,6 +675,7 @@ class VerifyScriptsTest(unittest.TestCase):
 
     def test_verify_track_metadata_rejects_non_dict_json(self) -> None:
         """metadata.json with array root should be rejected."""
+
         def setup(root: Path) -> None:
             track_dir = root / "track" / "items" / "demo"
             track_dir.mkdir(parents=True, exist_ok=True)
@@ -522,6 +688,7 @@ class VerifyScriptsTest(unittest.TestCase):
 
     def test_verify_plan_progress_rejects_unsupported_schema_version(self) -> None:
         """schema_version=3 should produce an error, not fall through to v1."""
+
         def setup(root: Path) -> None:
             track_dir = root / "track" / "items" / "demo"
             track_dir.mkdir(parents=True, exist_ok=True)
@@ -539,6 +706,7 @@ class VerifyScriptsTest(unittest.TestCase):
 
     def test_verify_plan_progress_rejects_non_dict_json(self) -> None:
         """metadata.json with array root should produce an error."""
+
         def setup(root: Path) -> None:
             track_dir = root / "track" / "items" / "demo"
             track_dir.mkdir(parents=True, exist_ok=True)
@@ -553,10 +721,13 @@ class VerifyScriptsTest(unittest.TestCase):
 
     def test_verify_plan_progress_rejects_corrupt_json(self) -> None:
         """Corrupt metadata.json should produce an error, not fall through to v1."""
+
         def setup(root: Path) -> None:
             track_dir = root / "track" / "items" / "demo"
             track_dir.mkdir(parents=True, exist_ok=True)
-            (track_dir / "metadata.json").write_text("{invalid json\n", encoding="utf-8")
+            (track_dir / "metadata.json").write_text(
+                "{invalid json\n", encoding="utf-8"
+            )
             (track_dir / "spec.md").write_text("# spec\n", encoding="utf-8")
             (track_dir / "plan.md").write_text("- [x] done\n", encoding="utf-8")
 
@@ -567,6 +738,7 @@ class VerifyScriptsTest(unittest.TestCase):
 
     def test_verify_plan_progress_rejects_non_utf8_metadata(self) -> None:
         """Non-UTF8 metadata.json should produce a read error in plan progress."""
+
         def setup(root: Path) -> None:
             track_dir = root / "track" / "items" / "demo"
             track_dir.mkdir(parents=True, exist_ok=True)
@@ -580,6 +752,7 @@ class VerifyScriptsTest(unittest.TestCase):
 
     def test_verify_plan_progress_convention_path_extraction(self) -> None:
         from verify_plan_progress import extract_convention_paths
+
         plan_text = """# Plan
 
 ## Related Conventions (Required Reading)
@@ -590,13 +763,17 @@ class VerifyScriptsTest(unittest.TestCase):
 ## Task List
 """
         paths = extract_convention_paths(plan_text)
-        self.assertEqual(paths, [
-            "project-docs/conventions/api-design.md",
-            "project-docs/conventions/error-handling.md",
-        ])
+        self.assertEqual(
+            paths,
+            [
+                "project-docs/conventions/api-design.md",
+                "project-docs/conventions/error-handling.md",
+            ],
+        )
 
     def test_verify_plan_progress_convention_path_none_listed(self) -> None:
         from verify_plan_progress import extract_convention_paths
+
         plan_text = """# Plan
 
 ## Related Conventions (Required Reading)
@@ -610,6 +787,7 @@ class VerifyScriptsTest(unittest.TestCase):
 
     def test_verify_plan_progress_convention_path_missing_file(self) -> None:
         from verify_plan_progress import validate_convention_paths
+
         plan_text = """## Related Conventions (Required Reading)
 
 - `project-docs/conventions/nonexistent.md`
@@ -622,6 +800,7 @@ class VerifyScriptsTest(unittest.TestCase):
 
     def test_verify_plan_progress_convention_path_traversal_rejected(self) -> None:
         from verify_plan_progress import validate_convention_paths
+
         plan_text = """## Related Conventions (Required Reading)
 
 - `project-docs/conventions/../../CLAUDE.md`
@@ -634,6 +813,7 @@ class VerifyScriptsTest(unittest.TestCase):
 
     def test_verify_plan_progress_convention_path_existing_file(self) -> None:
         from verify_plan_progress import validate_convention_paths
+
         plan_text = """## Related Conventions (Required Reading)
 
 - `project-docs/conventions/api-design.md`
@@ -680,9 +860,14 @@ class VerifyScriptsTest(unittest.TestCase):
         result = self.run_python_script("verify_latest_track_files.py", setup)
 
         self.assertEqual(result.returncode, 1)
-        self.assertIn("Latest track is missing verification.md: track/items/new/verification.md", result.stdout)
+        self.assertIn(
+            "Latest track is missing verification.md: track/items/new/verification.md",
+            result.stdout,
+        )
 
-    def test_verify_latest_track_uses_metadata_updated_at_instead_of_file_mtime(self) -> None:
+    def test_verify_latest_track_uses_metadata_updated_at_instead_of_file_mtime(
+        self,
+    ) -> None:
         def setup(root: Path) -> None:
             older = root / "track" / "items" / "old"
             newer = root / "track" / "items" / "new"
@@ -719,9 +904,14 @@ class VerifyScriptsTest(unittest.TestCase):
         result = self.run_python_script("verify_latest_track_files.py", setup)
 
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-        self.assertIn("Latest track has complete spec.md, plan.md, and verification.md: track/items/new", result.stdout)
+        self.assertIn(
+            "Latest track has complete spec.md, plan.md, and verification.md: track/items/new",
+            result.stdout,
+        )
 
-    def test_verify_latest_track_ignores_auxiliary_file_mtime_and_uses_metadata(self) -> None:
+    def test_verify_latest_track_ignores_auxiliary_file_mtime_and_uses_metadata(
+        self,
+    ) -> None:
         def setup(root: Path) -> None:
             older = root / "track" / "items" / "old"
             newer = root / "track" / "items" / "new"
@@ -761,7 +951,10 @@ class VerifyScriptsTest(unittest.TestCase):
         result = self.run_python_script("verify_latest_track_files.py", setup)
 
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-        self.assertIn("Latest track has complete spec.md, plan.md, and verification.md: track/items/new", result.stdout)
+        self.assertIn(
+            "Latest track has complete spec.md, plan.md, and verification.md: track/items/new",
+            result.stdout,
+        )
 
     def test_verify_latest_track_rejects_placeholder_content(self) -> None:
         def setup(root: Path) -> None:
@@ -772,8 +965,12 @@ class VerifyScriptsTest(unittest.TestCase):
                 encoding="utf-8",
             )
             (track_dir / "spec.md").write_text("TODO: fill spec\n", encoding="utf-8")
-            (track_dir / "plan.md").write_text("- [ ] implement feature\n", encoding="utf-8")
-            (track_dir / "verification.md").write_text("Verified manually.\n", encoding="utf-8")
+            (track_dir / "plan.md").write_text(
+                "- [ ] implement feature\n", encoding="utf-8"
+            )
+            (track_dir / "verification.md").write_text(
+                "Verified manually.\n", encoding="utf-8"
+            )
 
         result = self.run_python_script("verify_latest_track_files.py", setup)
 
@@ -789,7 +986,9 @@ class VerifyScriptsTest(unittest.TestCase):
                 encoding="utf-8",
             )
             (track_dir / "spec.md").write_text("実装対象の概要\n", encoding="utf-8")
-            (track_dir / "plan.md").write_text("- [ ] implement feature\n", encoding="utf-8")
+            (track_dir / "plan.md").write_text(
+                "- [ ] implement feature\n", encoding="utf-8"
+            )
             (track_dir / "verification.md").write_text(
                 "# scope verified\n# manual verification steps\n# result / open issues\n# verified_at\n",
                 encoding="utf-8",
@@ -798,7 +997,9 @@ class VerifyScriptsTest(unittest.TestCase):
         result = self.run_python_script("verify_latest_track_files.py", setup)
 
         self.assertEqual(result.returncode, 1)
-        self.assertIn("verification.md lacks substantive content beyond headings", result.stdout)
+        self.assertIn(
+            "verification.md lacks substantive content beyond headings", result.stdout
+        )
 
     def test_verify_latest_track_accepts_multiline_plan_with_task_items(self) -> None:
         def setup(root: Path) -> None:
@@ -813,14 +1014,21 @@ class VerifyScriptsTest(unittest.TestCase):
                 "作業計画\n\n- [ ] first task\n- [x] second task\n",
                 encoding="utf-8",
             )
-            (track_dir / "verification.md").write_text("Verified manually.\n", encoding="utf-8")
+            (track_dir / "verification.md").write_text(
+                "Verified manually.\n", encoding="utf-8"
+            )
 
         result = self.run_python_script("verify_latest_track_files.py", setup)
 
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-        self.assertIn("Latest track has complete spec.md, plan.md, and verification.md", result.stdout)
+        self.assertIn(
+            "Latest track has complete spec.md, plan.md, and verification.md",
+            result.stdout,
+        )
 
-    def test_verify_latest_track_rejects_scaffold_only_verification_bullets(self) -> None:
+    def test_verify_latest_track_rejects_scaffold_only_verification_bullets(
+        self,
+    ) -> None:
         def setup(root: Path) -> None:
             track_dir = root / "track" / "items" / "demo"
             track_dir.mkdir(parents=True, exist_ok=True)
@@ -829,7 +1037,9 @@ class VerifyScriptsTest(unittest.TestCase):
                 encoding="utf-8",
             )
             (track_dir / "spec.md").write_text("実装対象の概要\n", encoding="utf-8")
-            (track_dir / "plan.md").write_text("- [ ] implement feature\n", encoding="utf-8")
+            (track_dir / "plan.md").write_text(
+                "- [ ] implement feature\n", encoding="utf-8"
+            )
             (track_dir / "verification.md").write_text(
                 "- scope verified\n- manual verification steps\n- result / open issues\n- verified_at\n",
                 encoding="utf-8",
@@ -838,9 +1048,13 @@ class VerifyScriptsTest(unittest.TestCase):
         result = self.run_python_script("verify_latest_track_files.py", setup)
 
         self.assertEqual(result.returncode, 1)
-        self.assertIn("verification.md still contains scaffold placeholders", result.stdout)
+        self.assertIn(
+            "verification.md still contains scaffold placeholders", result.stdout
+        )
 
-    def test_verify_latest_track_rejects_verification_with_mixed_scaffold_and_real_content(self) -> None:
+    def test_verify_latest_track_rejects_verification_with_mixed_scaffold_and_real_content(
+        self,
+    ) -> None:
         def setup(root: Path) -> None:
             track_dir = root / "track" / "items" / "demo"
             track_dir.mkdir(parents=True, exist_ok=True)
@@ -849,7 +1063,9 @@ class VerifyScriptsTest(unittest.TestCase):
                 encoding="utf-8",
             )
             (track_dir / "spec.md").write_text("実装対象の概要\n", encoding="utf-8")
-            (track_dir / "plan.md").write_text("- [ ] implement feature\n", encoding="utf-8")
+            (track_dir / "plan.md").write_text(
+                "- [ ] implement feature\n", encoding="utf-8"
+            )
             (track_dir / "verification.md").write_text(
                 "\n".join(
                     [
@@ -867,7 +1083,9 @@ class VerifyScriptsTest(unittest.TestCase):
         result = self.run_python_script("verify_latest_track_files.py", setup)
 
         self.assertEqual(result.returncode, 1)
-        self.assertIn("verification.md still contains scaffold placeholders", result.stdout)
+        self.assertIn(
+            "verification.md still contains scaffold placeholders", result.stdout
+        )
         self.assertIn("1:- scope verified", result.stdout)
 
     def test_verify_latest_track_skips_archived_tracks(self) -> None:
@@ -875,22 +1093,30 @@ class VerifyScriptsTest(unittest.TestCase):
             archived_dir = root / "track" / "items" / "archived-feat"
             archived_dir.mkdir(parents=True, exist_ok=True)
             (archived_dir / "metadata.json").write_text(
-                json.dumps({"updated_at": "2026-03-08T00:00:00Z", "status": "archived"}) + "\n",
+                json.dumps({"updated_at": "2026-03-08T00:00:00Z", "status": "archived"})
+                + "\n",
                 encoding="utf-8",
             )
             (archived_dir / "spec.md").write_text("done spec\n", encoding="utf-8")
             (archived_dir / "plan.md").write_text("- [x] done task\n", encoding="utf-8")
-            (archived_dir / "verification.md").write_text("verified\n", encoding="utf-8")
+            (archived_dir / "verification.md").write_text(
+                "verified\n", encoding="utf-8"
+            )
 
             active_dir = root / "track" / "items" / "active-feat"
             active_dir.mkdir(parents=True, exist_ok=True)
             (active_dir / "metadata.json").write_text(
-                json.dumps({"updated_at": "2026-03-07T00:00:00Z", "status": "in_progress"}) + "\n",
+                json.dumps(
+                    {"updated_at": "2026-03-07T00:00:00Z", "status": "in_progress"}
+                )
+                + "\n",
                 encoding="utf-8",
             )
             (active_dir / "spec.md").write_text("active spec\n", encoding="utf-8")
             (active_dir / "plan.md").write_text("- [ ] active task\n", encoding="utf-8")
-            (active_dir / "verification.md").write_text("pending verification\n", encoding="utf-8")
+            (active_dir / "verification.md").write_text(
+                "pending verification\n", encoding="utf-8"
+            )
 
         result = self.run_python_script("verify_latest_track_files.py", setup)
 
@@ -903,7 +1129,8 @@ class VerifyScriptsTest(unittest.TestCase):
             archived_dir = root / "track" / "items" / "old-feat"
             archived_dir.mkdir(parents=True, exist_ok=True)
             (archived_dir / "metadata.json").write_text(
-                json.dumps({"updated_at": "2026-03-08T00:00:00Z", "status": "archived"}) + "\n",
+                json.dumps({"updated_at": "2026-03-08T00:00:00Z", "status": "archived"})
+                + "\n",
                 encoding="utf-8",
             )
 
@@ -917,7 +1144,13 @@ class VerifyScriptsTest(unittest.TestCase):
             track_dir = root / "track" / "items" / "bad-status"
             track_dir.mkdir(parents=True, exist_ok=True)
             (track_dir / "metadata.json").write_text(
-                json.dumps({"updated_at": "2026-03-08T00:00:00Z", "status": ["not", "a", "string"]}) + "\n",
+                json.dumps(
+                    {
+                        "updated_at": "2026-03-08T00:00:00Z",
+                        "status": ["not", "a", "string"],
+                    }
+                )
+                + "\n",
                 encoding="utf-8",
             )
             (track_dir / "spec.md").write_text("spec content\n", encoding="utf-8")
@@ -933,18 +1166,26 @@ class VerifyScriptsTest(unittest.TestCase):
         def setup(root: Path) -> None:
             track_dir = root / "track"
             track_dir.mkdir(parents=True, exist_ok=True)
-            (track_dir / "tech-stack.md").write_text("- **DB**: `TODO: PostgreSQL / SQLite / MySQL / なし`\n", encoding="utf-8")
+            (track_dir / "tech-stack.md").write_text(
+                "- **DB**: `TODO: PostgreSQL / SQLite / MySQL / なし`\n",
+                encoding="utf-8",
+            )
 
         result = self.run_python_script("verify_tech_stack_ready.py", setup)
 
         self.assertEqual(result.returncode, 1)
         self.assertIn("Unresolved tech stack TODOs found", result.stdout)
 
-    def test_verify_tech_stack_enforces_todos_even_with_marker_when_tracks_exist(self) -> None:
+    def test_verify_tech_stack_enforces_todos_even_with_marker_when_tracks_exist(
+        self,
+    ) -> None:
         def setup(root: Path) -> None:
             track_dir = root / "track"
             track_dir.mkdir(parents=True, exist_ok=True)
-            (track_dir / "tech-stack.md").write_text("- **DB**: `TODO: PostgreSQL / SQLite / MySQL / なし`\n", encoding="utf-8")
+            (track_dir / "tech-stack.md").write_text(
+                "- **DB**: `TODO: PostgreSQL / SQLite / MySQL / なし`\n",
+                encoding="utf-8",
+            )
             (root / ".track-template-dev").write_text("", encoding="utf-8")
             (root / "track" / "items" / "a").mkdir(parents=True, exist_ok=True)
             (root / "track" / "items" / "b").mkdir(parents=True, exist_ok=True)
@@ -958,7 +1199,10 @@ class VerifyScriptsTest(unittest.TestCase):
         def setup(root: Path) -> None:
             track_dir = root / "track"
             track_dir.mkdir(parents=True, exist_ok=True)
-            (track_dir / "tech-stack.md").write_text("- **DB**: `TODO: PostgreSQL / SQLite / MySQL / なし`\n", encoding="utf-8")
+            (track_dir / "tech-stack.md").write_text(
+                "- **DB**: `TODO: PostgreSQL / SQLite / MySQL / なし`\n",
+                encoding="utf-8",
+            )
             (root / ".track-template-dev").write_text("", encoding="utf-8")
 
         result = self.run_python_script("verify_tech_stack_ready.py", setup)
@@ -1010,9 +1254,7 @@ class VerifyScriptsTest(unittest.TestCase):
             track_dir = root / "track"
             track_dir.mkdir(parents=True, exist_ok=True)
             (track_dir / "tech-stack.md").write_text(
-                "- **DB**: PostgreSQL\n"
-                "- **Framework**: axum 0.8\n"
-                "理由: 実績と安定性\n",
+                "- **DB**: PostgreSQL\n- **Framework**: axum 0.8\n理由: 実績と安定性\n",
                 encoding="utf-8",
             )
 
@@ -1021,11 +1263,16 @@ class VerifyScriptsTest(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertIn("no blocking TODO", result.stdout)
 
-    def test_verify_tech_stack_skips_in_template_dev_mode_from_env_without_tracks(self) -> None:
+    def test_verify_tech_stack_skips_in_template_dev_mode_from_env_without_tracks(
+        self,
+    ) -> None:
         def setup(root: Path) -> None:
             track_dir = root / "track"
             track_dir.mkdir(parents=True, exist_ok=True)
-            (track_dir / "tech-stack.md").write_text("- **DB**: `TODO: PostgreSQL / SQLite / MySQL / なし`\n", encoding="utf-8")
+            (track_dir / "tech-stack.md").write_text(
+                "- **DB**: `TODO: PostgreSQL / SQLite / MySQL / なし`\n",
+                encoding="utf-8",
+            )
 
         with tempfile.TemporaryDirectory() as tmp_dir:
             root = Path(tmp_dir)
@@ -1033,7 +1280,9 @@ class VerifyScriptsTest(unittest.TestCase):
             scripts_dir.mkdir(parents=True, exist_ok=True)
             target_script = scripts_dir / "verify_tech_stack_ready.py"
             target_script.write_text(
-                (PROJECT_ROOT / "scripts" / "verify_tech_stack_ready.py").read_text(encoding="utf-8"),
+                (PROJECT_ROOT / "scripts" / "verify_tech_stack_ready.py").read_text(
+                    encoding="utf-8"
+                ),
                 encoding="utf-8",
             )
             setup(root)
@@ -1063,10 +1312,12 @@ class VerifyScriptsTest(unittest.TestCase):
 
         compose_dev = (PROJECT_ROOT / "compose.dev.yml").read_text(encoding="utf-8")
         self.assertIn(
-            'command: bash -c \'exec /usr/local/cargo/bin/bacon "$${BACON_JOB:-run}" --headless\'',
+            "command: bash -c 'exec /usr/local/cargo/bin/bacon \"$${BACON_JOB:-run}\" --headless'",
             compose_dev,
         )
-        self.assertNotIn('command: bash -lc "bacon ${BACON_JOB} --headless"', compose_dev)
+        self.assertNotIn(
+            'command: bash -lc "bacon ${BACON_JOB} --headless"', compose_dev
+        )
 
         gitignore = (PROJECT_ROOT / ".gitignore").read_text(encoding="utf-8")
         self.assertIn(".cache/cargo/", gitignore)
@@ -1075,7 +1326,9 @@ class VerifyScriptsTest(unittest.TestCase):
         self.assertIn(".cache/sccache/", gitignore)
 
     def test_ci_uses_host_uid_gid_without_forcing_track_template_dev(self) -> None:
-        workflow = (PROJECT_ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
+        workflow = (PROJECT_ROOT / ".github" / "workflows" / "ci.yml").read_text(
+            encoding="utf-8"
+        )
         self.assertIn('echo "HOST_UID=$(id -u)" >> "$GITHUB_ENV"', workflow)
         self.assertIn('echo "HOST_GID=$(id -g)" >> "$GITHUB_ENV"', workflow)
         self.assertIn(
@@ -1085,7 +1338,9 @@ class VerifyScriptsTest(unittest.TestCase):
         self.assertIn("docker exec ci-runner cargo make ci-local", workflow)
         self.assertNotIn("TRACK_TEMPLATE_DEV=1", workflow)
 
-    def test_verify_architecture_docs_skips_conventions_checks_when_not_bootstrapped(self) -> None:
+    def test_verify_architecture_docs_skips_conventions_checks_when_not_bootstrapped(
+        self,
+    ) -> None:
         def setup(root: Path) -> None:
             self.setup_verify_architecture_docs_fixture(root)
 
@@ -1095,12 +1350,16 @@ class VerifyScriptsTest(unittest.TestCase):
         self.assertIn("project conventions not bootstrapped", result.stdout)
         self.assertIn("verify_architecture_docs PASSED", result.stdout)
 
-    def test_verify_architecture_docs_rejects_partially_bootstrapped_conventions(self) -> None:
+    def test_verify_architecture_docs_rejects_partially_bootstrapped_conventions(
+        self,
+    ) -> None:
         def setup(root: Path) -> None:
             self.setup_verify_architecture_docs_fixture(root)
             conventions_dir = root / "project-docs" / "conventions"
             conventions_dir.mkdir(parents=True, exist_ok=True)
-            (conventions_dir / "api-design.md").write_text("# API Design\n", encoding="utf-8")
+            (conventions_dir / "api-design.md").write_text(
+                "# API Design\n", encoding="utf-8"
+            )
 
         result = self.run_python_script("verify_architecture_docs.py", setup)
 
@@ -1129,7 +1388,9 @@ class VerifyScriptsTest(unittest.TestCase):
         self.assertIn("deny.toml layer policy mismatch", result.stdout + result.stderr)
         self.assertIn("verify_architecture_docs FAILED", result.stdout)
 
-    def test_verify_architecture_docs_rejects_missing_claude_workspace_member(self) -> None:
+    def test_verify_architecture_docs_rejects_missing_claude_workspace_member(
+        self,
+    ) -> None:
         def setup(root: Path) -> None:
             self.setup_verify_architecture_docs_fixture(root)
             claude_path = root / "CLAUDE.md"
@@ -1141,11 +1402,15 @@ class VerifyScriptsTest(unittest.TestCase):
         result = self.run_python_script("verify_architecture_docs.py", setup)
 
         self.assertEqual(result.returncode, 1)
-        self.assertIn("Workspace Map is missing workspace members", result.stdout + result.stderr)
+        self.assertIn(
+            "Workspace Map is missing workspace members", result.stdout + result.stderr
+        )
         self.assertIn("apps/server", result.stdout + result.stderr)
         self.assertIn("verify_architecture_docs FAILED", result.stdout)
 
-    def test_verify_architecture_docs_accepts_fully_bootstrapped_conventions(self) -> None:
+    def test_verify_architecture_docs_accepts_fully_bootstrapped_conventions(
+        self,
+    ) -> None:
         def setup(root: Path) -> None:
             self.setup_verify_architecture_docs_fixture(root)
             conventions_dir = root / "project-docs" / "conventions"
@@ -1163,9 +1428,15 @@ class VerifyScriptsTest(unittest.TestCase):
                 ),
                 encoding="utf-8",
             )
-            (conventions_dir / "api-design.md").write_text("# API Design\n", encoding="utf-8")
-            (root / ".codex" / "instructions.md").write_text("project-docs/conventions/\n", encoding="utf-8")
-            (root / "docs" / "README.md").write_text("project-docs/conventions/\n", encoding="utf-8")
+            (conventions_dir / "api-design.md").write_text(
+                "# API Design\n", encoding="utf-8"
+            )
+            (root / ".codex" / "instructions.md").write_text(
+                "project-docs/conventions/\n", encoding="utf-8"
+            )
+            (root / "docs" / "README.md").write_text(
+                "project-docs/conventions/\n", encoding="utf-8"
+            )
             (root / "DEVELOPER_AI_WORKFLOW.md").write_text(
                 "\n".join(
                     [
@@ -1209,12 +1480,16 @@ class VerifyScriptsTest(unittest.TestCase):
             settings_path = root / ".claude" / "settings.json"
             settings = json.loads(settings_path.read_text(encoding="utf-8"))
             settings["permissions"]["allow"].remove("Bash(codex:*)")
-            settings_path.write_text(json.dumps(settings, separators=(",", ":")) + "\n", encoding="utf-8")
+            settings_path.write_text(
+                json.dumps(settings, separators=(",", ":")) + "\n", encoding="utf-8"
+            )
 
         result = self.run_python_script("verify_orchestra_guardrails.py", setup)
 
         self.assertEqual(result.returncode, 1)
-        self.assertIn("Missing in .claude/settings.json: codex permission", result.stdout)
+        self.assertIn(
+            "Missing in .claude/settings.json: codex permission", result.stdout
+        )
         self.assertIn("verify_orchestra_guardrails FAILED", result.stdout)
 
     def test_verify_orchestra_guardrails_rejects_missing_cache_deny_entry(self) -> None:
@@ -1223,55 +1498,83 @@ class VerifyScriptsTest(unittest.TestCase):
             settings_path = root / ".claude" / "settings.json"
             settings = json.loads(settings_path.read_text(encoding="utf-8"))
             settings["permissions"]["deny"].remove("Read(./.cache/cargo/**)")
-            settings_path.write_text(json.dumps(settings, separators=(",", ":")) + "\n", encoding="utf-8")
+            settings_path.write_text(
+                json.dumps(settings, separators=(",", ":")) + "\n", encoding="utf-8"
+            )
 
         result = self.run_python_script("verify_orchestra_guardrails.py", setup)
 
         self.assertEqual(result.returncode, 1)
-        self.assertIn("Missing in .claude/settings.json: cargo cache read deny rule", result.stdout)
+        self.assertIn(
+            "Missing in .claude/settings.json: cargo cache read deny rule",
+            result.stdout,
+        )
         self.assertIn("verify_orchestra_guardrails FAILED", result.stdout)
 
-    def test_verify_orchestra_guardrails_rejects_direct_script_permission_with_custom_interpreter(self) -> None:
+    def test_verify_orchestra_guardrails_rejects_direct_script_permission_with_custom_interpreter(
+        self,
+    ) -> None:
         def setup(root: Path) -> None:
             self.setup_verify_orchestra_fixture(root, minified=True)
             settings_path = root / ".claude" / "settings.json"
             settings = json.loads(settings_path.read_text(encoding="utf-8"))
-            settings["permissions"]["allow"].append("Bash(/opt/python/bin/python3 scripts/architecture_rules.py:*)")
-            settings_path.write_text(json.dumps(settings, separators=(",", ":")) + "\n", encoding="utf-8")
+            settings["permissions"]["allow"].append(
+                "Bash(/opt/python/bin/python3 scripts/architecture_rules.py:*)"
+            )
+            settings_path.write_text(
+                json.dumps(settings, separators=(",", ":")) + "\n", encoding="utf-8"
+            )
 
         result = self.run_python_script("verify_orchestra_guardrails.py", setup)
 
         self.assertEqual(result.returncode, 1)
-        self.assertIn("direct repo scripts must be routed through cargo make wrappers", result.stdout)
+        self.assertIn(
+            "direct repo scripts must be routed through cargo make wrappers",
+            result.stdout,
+        )
         self.assertIn("verify_orchestra_guardrails FAILED", result.stdout)
 
-    def test_verify_orchestra_guardrails_rejects_extra_project_allow_entry_without_extension_registry(self) -> None:
+    def test_verify_orchestra_guardrails_rejects_extra_project_allow_entry_without_extension_registry(
+        self,
+    ) -> None:
         def setup(root: Path) -> None:
             self.setup_verify_orchestra_fixture(root, minified=True)
             settings_path = root / ".claude" / "settings.json"
             settings = json.loads(settings_path.read_text(encoding="utf-8"))
             settings["permissions"]["allow"].append("Bash(cargo make project-custom:*)")
-            settings_path.write_text(json.dumps(settings, separators=(",", ":")) + "\n", encoding="utf-8")
+            settings_path.write_text(
+                json.dumps(settings, separators=(",", ":")) + "\n", encoding="utf-8"
+            )
 
         result = self.run_python_script("verify_orchestra_guardrails.py", setup)
 
         self.assertEqual(result.returncode, 1)
-        self.assertIn("contains unexpected allow entry: Bash(cargo make project-custom:*)", result.stdout)
+        self.assertIn(
+            "contains unexpected allow entry: Bash(cargo make project-custom:*)",
+            result.stdout,
+        )
         self.assertIn("permission-extensions.json", result.stdout)
         self.assertIn("verify_orchestra_guardrails FAILED", result.stdout)
 
-    def test_verify_orchestra_guardrails_rejects_approval_gated_clean_permission(self) -> None:
+    def test_verify_orchestra_guardrails_rejects_approval_gated_clean_permission(
+        self,
+    ) -> None:
         def setup(root: Path) -> None:
             self.setup_verify_orchestra_fixture(root, minified=True)
             settings_path = root / ".claude" / "settings.json"
             settings = json.loads(settings_path.read_text(encoding="utf-8"))
             settings["permissions"]["allow"].append("Bash(cargo make clean)")
-            settings_path.write_text(json.dumps(settings, separators=(",", ":")) + "\n", encoding="utf-8")
+            settings_path.write_text(
+                json.dumps(settings, separators=(",", ":")) + "\n", encoding="utf-8"
+            )
 
         result = self.run_python_script("verify_orchestra_guardrails.py", setup)
 
         self.assertEqual(result.returncode, 1)
-        self.assertIn("contains Bash(cargo make clean) - direct access would be silently allowed", result.stdout)
+        self.assertIn(
+            "contains Bash(cargo make clean) - direct access would be silently allowed",
+            result.stdout,
+        )
         self.assertIn("verify_orchestra_guardrails FAILED", result.stdout)
 
     def test_verify_orchestra_guardrails_rejects_missing_env_deny_entry(self) -> None:
@@ -1280,12 +1583,16 @@ class VerifyScriptsTest(unittest.TestCase):
             settings_path = root / ".claude" / "settings.json"
             settings = json.loads(settings_path.read_text(encoding="utf-8"))
             settings["permissions"]["deny"].remove("Read(./.env)")
-            settings_path.write_text(json.dumps(settings, separators=(",", ":")) + "\n", encoding="utf-8")
+            settings_path.write_text(
+                json.dumps(settings, separators=(",", ":")) + "\n", encoding="utf-8"
+            )
 
         result = self.run_python_script("verify_orchestra_guardrails.py", setup)
 
         self.assertEqual(result.returncode, 1)
-        self.assertIn("Missing in .claude/settings.json: env file read deny rule", result.stdout)
+        self.assertIn(
+            "Missing in .claude/settings.json: env file read deny rule", result.stdout
+        )
         self.assertIn("verify_orchestra_guardrails FAILED", result.stdout)
 
     def test_verify_orchestra_guardrails_accepts_extra_deny_entry(self) -> None:
@@ -1294,36 +1601,48 @@ class VerifyScriptsTest(unittest.TestCase):
             settings_path = root / ".claude" / "settings.json"
             settings = json.loads(settings_path.read_text(encoding="utf-8"))
             settings["permissions"]["deny"].append("Grep(./.env)")
-            settings_path.write_text(json.dumps(settings, separators=(",", ":")) + "\n", encoding="utf-8")
+            settings_path.write_text(
+                json.dumps(settings, separators=(",", ":")) + "\n", encoding="utf-8"
+            )
 
         result = self.run_python_script("verify_orchestra_guardrails.py", setup)
 
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertIn("verify_orchestra_guardrails PASSED", result.stdout)
 
-    def test_verify_orchestra_guardrails_rejects_extra_readonly_git_allow_entry_without_extension_registry(self) -> None:
+    def test_verify_orchestra_guardrails_rejects_extra_readonly_git_allow_entry_without_extension_registry(
+        self,
+    ) -> None:
         def setup(root: Path) -> None:
             self.setup_verify_orchestra_fixture(root, minified=True)
             settings_path = root / ".claude" / "settings.json"
             settings = json.loads(settings_path.read_text(encoding="utf-8"))
             settings["permissions"]["allow"].append("Bash(git merge-base:*)")
-            settings_path.write_text(json.dumps(settings, separators=(",", ":")) + "\n", encoding="utf-8")
+            settings_path.write_text(
+                json.dumps(settings, separators=(",", ":")) + "\n", encoding="utf-8"
+            )
 
         result = self.run_python_script("verify_orchestra_guardrails.py", setup)
 
         self.assertEqual(result.returncode, 1)
-        self.assertIn("contains unexpected allow entry: Bash(git merge-base:*)", result.stdout)
+        self.assertIn(
+            "contains unexpected allow entry: Bash(git merge-base:*)", result.stdout
+        )
         self.assertIn("permission-extensions.json", result.stdout)
         self.assertIn("verify_orchestra_guardrails FAILED", result.stdout)
 
-    def test_verify_orchestra_guardrails_accepts_extra_allow_entry_with_extension_registry(self) -> None:
+    def test_verify_orchestra_guardrails_accepts_extra_allow_entry_with_extension_registry(
+        self,
+    ) -> None:
         def setup(root: Path) -> None:
             self.setup_verify_orchestra_fixture(root, minified=True)
             settings_path = root / ".claude" / "settings.json"
             settings = json.loads(settings_path.read_text(encoding="utf-8"))
             settings["permissions"]["allow"].append("Bash(cargo make project-custom:*)")
             settings["permissions"]["allow"].append("Bash(git merge-base:*)")
-            settings_path.write_text(json.dumps(settings, separators=(",", ":")) + "\n", encoding="utf-8")
+            settings_path.write_text(
+                json.dumps(settings, separators=(",", ":")) + "\n", encoding="utf-8"
+            )
             extension_path = root / ".claude" / "permission-extensions.json"
             extension_path.write_text(
                 json.dumps(
@@ -1344,7 +1663,9 @@ class VerifyScriptsTest(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertIn("verify_orchestra_guardrails PASSED", result.stdout)
 
-    def test_verify_orchestra_guardrails_rejects_unsupported_extension_registry_entries(self) -> None:
+    def test_verify_orchestra_guardrails_rejects_unsupported_extension_registry_entries(
+        self,
+    ) -> None:
         unsupported_entries = [
             "Read(/etc/**)",
             "WebSearch(*)",
@@ -1357,10 +1678,13 @@ class VerifyScriptsTest(unittest.TestCase):
             settings_path = root / ".claude" / "settings.json"
             settings = json.loads(settings_path.read_text(encoding="utf-8"))
             settings["permissions"]["allow"].extend(unsupported_entries)
-            settings_path.write_text(json.dumps(settings, separators=(",", ":")) + "\n", encoding="utf-8")
+            settings_path.write_text(
+                json.dumps(settings, separators=(",", ":")) + "\n", encoding="utf-8"
+            )
             extension_path = root / ".claude" / "permission-extensions.json"
             extension_path.write_text(
-                json.dumps({"extra_allow": unsupported_entries}, separators=(",", ":")) + "\n",
+                json.dumps({"extra_allow": unsupported_entries}, separators=(",", ":"))
+                + "\n",
                 encoding="utf-8",
             )
 
@@ -1385,7 +1709,9 @@ class VerifyScriptsTest(unittest.TestCase):
         )
         self.assertIn("verify_orchestra_guardrails FAILED", result.stdout)
 
-    def test_verify_orchestra_guardrails_rejects_wildcard_bypass_of_guarded_cargo_make_tasks(self) -> None:
+    def test_verify_orchestra_guardrails_rejects_wildcard_bypass_of_guarded_cargo_make_tasks(
+        self,
+    ) -> None:
         bypass_entries = [
             "Bash(cargo make clean:*)",
             "Bash(cargo make add-all:*)",
@@ -1396,10 +1722,13 @@ class VerifyScriptsTest(unittest.TestCase):
             settings_path = root / ".claude" / "settings.json"
             settings = json.loads(settings_path.read_text(encoding="utf-8"))
             settings["permissions"]["allow"].extend(bypass_entries)
-            settings_path.write_text(json.dumps(settings, separators=(",", ":")) + "\n", encoding="utf-8")
+            settings_path.write_text(
+                json.dumps(settings, separators=(",", ":")) + "\n", encoding="utf-8"
+            )
             extension_path = root / ".claude" / "permission-extensions.json"
             extension_path.write_text(
-                json.dumps({"extra_allow": bypass_entries}, separators=(",", ":")) + "\n",
+                json.dumps({"extra_allow": bypass_entries}, separators=(",", ":"))
+                + "\n",
                 encoding="utf-8",
             )
 
@@ -1416,7 +1745,9 @@ class VerifyScriptsTest(unittest.TestCase):
         )
         self.assertIn("verify_orchestra_guardrails FAILED", result.stdout)
 
-    def test_verify_orchestra_guardrails_rejects_latent_extension_registry_entry(self) -> None:
+    def test_verify_orchestra_guardrails_rejects_latent_extension_registry_entry(
+        self,
+    ) -> None:
         def setup(root: Path) -> None:
             self.setup_verify_orchestra_fixture(root, minified=True)
             extension_path = root / ".claude" / "permission-extensions.json"
@@ -1439,13 +1770,19 @@ class VerifyScriptsTest(unittest.TestCase):
         )
         self.assertIn("verify_orchestra_guardrails FAILED", result.stdout)
 
-    def test_verify_orchestra_guardrails_rejects_direct_script_permission_even_with_extension_registry(self) -> None:
+    def test_verify_orchestra_guardrails_rejects_direct_script_permission_even_with_extension_registry(
+        self,
+    ) -> None:
         def setup(root: Path) -> None:
             self.setup_verify_orchestra_fixture(root, minified=True)
             settings_path = root / ".claude" / "settings.json"
             settings = json.loads(settings_path.read_text(encoding="utf-8"))
-            settings["permissions"]["allow"].append("Bash(/opt/python/bin/python3 scripts/architecture_rules.py:*)")
-            settings_path.write_text(json.dumps(settings, separators=(",", ":")) + "\n", encoding="utf-8")
+            settings["permissions"]["allow"].append(
+                "Bash(/opt/python/bin/python3 scripts/architecture_rules.py:*)"
+            )
+            settings_path.write_text(
+                json.dumps(settings, separators=(",", ":")) + "\n", encoding="utf-8"
+            )
             extension_path = root / ".claude" / "permission-extensions.json"
             extension_path.write_text(
                 json.dumps(
@@ -1463,7 +1800,10 @@ class VerifyScriptsTest(unittest.TestCase):
         result = self.run_python_script("verify_orchestra_guardrails.py", setup)
 
         self.assertEqual(result.returncode, 1)
-        self.assertIn("direct repo scripts must be routed through cargo make wrappers", result.stdout)
+        self.assertIn(
+            "direct repo scripts must be routed through cargo make wrappers",
+            result.stdout,
+        )
         self.assertIn("verify_orchestra_guardrails FAILED", result.stdout)
 
     def test_verify_orchestra_guardrails_rejects_extra_git_allow_entry(self) -> None:
@@ -1472,7 +1812,9 @@ class VerifyScriptsTest(unittest.TestCase):
             settings_path = root / ".claude" / "settings.json"
             settings = json.loads(settings_path.read_text(encoding="utf-8"))
             settings["permissions"]["allow"].append("Bash(git fetch:*)")
-            settings_path.write_text(json.dumps(settings, separators=(",", ":")) + "\n", encoding="utf-8")
+            settings_path.write_text(
+                json.dumps(settings, separators=(",", ":")) + "\n", encoding="utf-8"
+            )
 
         result = self.run_python_script("verify_orchestra_guardrails.py", setup)
 
@@ -1483,35 +1825,51 @@ class VerifyScriptsTest(unittest.TestCase):
         )
         self.assertIn("verify_orchestra_guardrails FAILED", result.stdout)
 
-    def test_verify_orchestra_guardrails_rejects_missing_private_dir_deny_entry(self) -> None:
+    def test_verify_orchestra_guardrails_rejects_missing_private_dir_deny_entry(
+        self,
+    ) -> None:
         def setup(root: Path) -> None:
             self.setup_verify_orchestra_fixture(root, minified=True)
             settings_path = root / ".claude" / "settings.json"
             settings = json.loads(settings_path.read_text(encoding="utf-8"))
             settings["permissions"]["deny"].remove("Read(./private/**)")
-            settings_path.write_text(json.dumps(settings, separators=(",", ":")) + "\n", encoding="utf-8")
+            settings_path.write_text(
+                json.dumps(settings, separators=(",", ":")) + "\n", encoding="utf-8"
+            )
 
         result = self.run_python_script("verify_orchestra_guardrails.py", setup)
 
         self.assertEqual(result.returncode, 1)
-        self.assertIn("Missing in .claude/settings.json: private dir read deny rule", result.stdout)
+        self.assertIn(
+            "Missing in .claude/settings.json: private dir read deny rule",
+            result.stdout,
+        )
         self.assertIn("verify_orchestra_guardrails FAILED", result.stdout)
 
-    def test_verify_orchestra_guardrails_rejects_missing_config_secrets_dir_deny_entry(self) -> None:
+    def test_verify_orchestra_guardrails_rejects_missing_config_secrets_dir_deny_entry(
+        self,
+    ) -> None:
         def setup(root: Path) -> None:
             self.setup_verify_orchestra_fixture(root, minified=True)
             settings_path = root / ".claude" / "settings.json"
             settings = json.loads(settings_path.read_text(encoding="utf-8"))
             settings["permissions"]["deny"].remove("Read(./config/secrets/**)")
-            settings_path.write_text(json.dumps(settings, separators=(",", ":")) + "\n", encoding="utf-8")
+            settings_path.write_text(
+                json.dumps(settings, separators=(",", ":")) + "\n", encoding="utf-8"
+            )
 
         result = self.run_python_script("verify_orchestra_guardrails.py", setup)
 
         self.assertEqual(result.returncode, 1)
-        self.assertIn("Missing in .claude/settings.json: config secrets read deny rule", result.stdout)
+        self.assertIn(
+            "Missing in .claude/settings.json: config secrets read deny rule",
+            result.stdout,
+        )
         self.assertIn("verify_orchestra_guardrails FAILED", result.stdout)
 
-    def test_verify_orchestra_guardrails_rejects_missing_parent_dir_instruction_in_teammate_idle(self) -> None:
+    def test_verify_orchestra_guardrails_rejects_missing_parent_dir_instruction_in_teammate_idle(
+        self,
+    ) -> None:
         def setup(root: Path) -> None:
             self.setup_verify_orchestra_fixture(root, minified=True)
             settings_path = root / ".claude" / "settings.json"
@@ -1520,15 +1878,21 @@ class VerifyScriptsTest(unittest.TestCase):
             for binding in settings["hooks"]["TeammateIdle"]:
                 for hook in binding["hooks"]:
                     hook["command"] = hook["command"].replace("parent directory", "")
-            settings_path.write_text(json.dumps(settings, separators=(",", ":")) + "\n", encoding="utf-8")
+            settings_path.write_text(
+                json.dumps(settings, separators=(",", ":")) + "\n", encoding="utf-8"
+            )
 
         result = self.run_python_script("verify_orchestra_guardrails.py", setup)
 
         self.assertEqual(result.returncode, 1)
-        self.assertIn("TeammateIdle feedback instructs creating parent directory", result.stdout)
+        self.assertIn(
+            "TeammateIdle feedback instructs creating parent directory", result.stdout
+        )
         self.assertIn("verify_orchestra_guardrails FAILED", result.stdout)
 
-    def test_verify_orchestra_guardrails_rejects_missing_agent_teams_dir_in_teammate_idle(self) -> None:
+    def test_verify_orchestra_guardrails_rejects_missing_agent_teams_dir_in_teammate_idle(
+        self,
+    ) -> None:
         def setup(root: Path) -> None:
             self.setup_verify_orchestra_fixture(root, minified=True)
             settings_path = root / ".claude" / "settings.json"
@@ -1537,15 +1901,21 @@ class VerifyScriptsTest(unittest.TestCase):
             for binding in settings["hooks"]["TeammateIdle"]:
                 for hook in binding["hooks"]:
                     hook["command"] = hook["command"].replace("agent-teams", "")
-            settings_path.write_text(json.dumps(settings, separators=(",", ":")) + "\n", encoding="utf-8")
+            settings_path.write_text(
+                json.dumps(settings, separators=(",", ":")) + "\n", encoding="utf-8"
+            )
 
         result = self.run_python_script("verify_orchestra_guardrails.py", setup)
 
         self.assertEqual(result.returncode, 1)
-        self.assertIn("TeammateIdle feedback references agent-teams log directory", result.stdout)
+        self.assertIn(
+            "TeammateIdle feedback references agent-teams log directory", result.stdout
+        )
         self.assertIn("verify_orchestra_guardrails FAILED", result.stdout)
 
-    def test_verify_orchestra_guardrails_rejects_readme_only_without_real_agent_files(self) -> None:
+    def test_verify_orchestra_guardrails_rejects_readme_only_without_real_agent_files(
+        self,
+    ) -> None:
         def setup(root: Path) -> None:
             self.setup_verify_orchestra_fixture(root, minified=True)
             agents_dir = root / ".claude" / "agents"
@@ -1562,13 +1932,17 @@ class VerifyScriptsTest(unittest.TestCase):
         self.assertIn("rust-implementation-lead.md", result.stdout)
         self.assertIn("verify_orchestra_guardrails FAILED", result.stdout)
 
-    def test_verify_orchestra_guardrails_rejects_readme_plus_one_real_agent_file(self) -> None:
+    def test_verify_orchestra_guardrails_rejects_readme_plus_one_real_agent_file(
+        self,
+    ) -> None:
         def setup(root: Path) -> None:
             self.setup_verify_orchestra_fixture(root, minified=True)
             agents_dir = root / ".claude" / "agents"
             # Remove one required agent file; README.md + one real file = not enough
             target = agents_dir / "rust-implementation-lead.md"
-            self.assertTrue(target.exists(), "Fixture must contain rust-implementation-lead.md")
+            self.assertTrue(
+                target.exists(), "Fixture must contain rust-implementation-lead.md"
+            )
             target.unlink()
 
         result = self.run_python_script("verify_orchestra_guardrails.py", setup)
@@ -1578,7 +1952,9 @@ class VerifyScriptsTest(unittest.TestCase):
         self.assertIn("rust-implementation-lead.md", result.stdout)
         self.assertIn("verify_orchestra_guardrails FAILED", result.stdout)
 
-    def test_verify_orchestra_guardrails_accepts_readme_plus_two_required_agent_files(self) -> None:
+    def test_verify_orchestra_guardrails_accepts_readme_plus_two_required_agent_files(
+        self,
+    ) -> None:
         def setup(root: Path) -> None:
             self.setup_verify_orchestra_fixture(root, minified=True)
             # The fixture already copies all .md files including README.md and both agent files
@@ -1587,40 +1963,94 @@ class VerifyScriptsTest(unittest.TestCase):
 
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertIn("orchestrator.md: agent definition exists", result.stdout)
-        self.assertIn("rust-implementation-lead.md: agent definition exists", result.stdout)
+        self.assertIn(
+            "rust-implementation-lead.md: agent definition exists", result.stdout
+        )
         self.assertIn("verify_orchestra_guardrails PASSED", result.stdout)
 
-    def test_verify_orchestra_guardrails_detects_tracked_settings_local_json(self) -> None:
+    def test_verify_orchestra_guardrails_detects_tracked_settings_local_json(
+        self,
+    ) -> None:
         """If settings.local.json is tracked by git, verify_orchestra should fail."""
+
         def setup(root: Path) -> None:
             self.setup_verify_orchestra_fixture(root, minified=True)
             # Initialize a git repo so git ls-files works
             subprocess.run(["git", "init"], cwd=root, check=True, capture_output=True)
-            subprocess.run(["git", "config", "user.email", "test@example.com"], cwd=root, check=True, capture_output=True)
-            subprocess.run(["git", "config", "user.name", "Test"], cwd=root, check=True, capture_output=True)
-            subprocess.run(["git", "add", "-A"], cwd=root, check=True, capture_output=True)
-            subprocess.run(["git", "commit", "-m", "init"], cwd=root, check=True, capture_output=True)
+            subprocess.run(
+                ["git", "config", "user.email", "test@example.com"],
+                cwd=root,
+                check=True,
+                capture_output=True,
+            )
+            subprocess.run(
+                ["git", "config", "user.name", "Test"],
+                cwd=root,
+                check=True,
+                capture_output=True,
+            )
+            subprocess.run(
+                ["git", "add", "-A"], cwd=root, check=True, capture_output=True
+            )
+            subprocess.run(
+                ["git", "commit", "-m", "init"],
+                cwd=root,
+                check=True,
+                capture_output=True,
+            )
             # Create and force-track settings.local.json (bypassing .gitignore)
             local_settings = root / ".claude" / "settings.local.json"
-            local_settings.write_text('{"permissions":{"allow":["Bash(python3:*)"]}}\n', encoding="utf-8")
-            subprocess.run(["git", "add", "-f", str(local_settings)], cwd=root, check=True, capture_output=True)
-            subprocess.run(["git", "commit", "-m", "add local settings"], cwd=root, check=True, capture_output=True)
+            local_settings.write_text(
+                '{"permissions":{"allow":["Bash(python3:*)"]}}\n', encoding="utf-8"
+            )
+            subprocess.run(
+                ["git", "add", "-f", str(local_settings)],
+                cwd=root,
+                check=True,
+                capture_output=True,
+            )
+            subprocess.run(
+                ["git", "commit", "-m", "add local settings"],
+                cwd=root,
+                check=True,
+                capture_output=True,
+            )
 
         result = self.run_python_script("verify_orchestra_guardrails.py", setup)
 
         self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
         self.assertIn("settings.local.json is tracked by git", result.stdout)
 
-    def test_verify_orchestra_guardrails_accepts_absent_settings_local_json(self) -> None:
+    def test_verify_orchestra_guardrails_accepts_absent_settings_local_json(
+        self,
+    ) -> None:
         """When settings.local.json doesn't exist, verify_orchestra should pass."""
+
         def setup(root: Path) -> None:
             self.setup_verify_orchestra_fixture(root, minified=True)
             # Initialize a git repo so git ls-files works
             subprocess.run(["git", "init"], cwd=root, check=True, capture_output=True)
-            subprocess.run(["git", "config", "user.email", "test@example.com"], cwd=root, check=True, capture_output=True)
-            subprocess.run(["git", "config", "user.name", "Test"], cwd=root, check=True, capture_output=True)
-            subprocess.run(["git", "add", "-A"], cwd=root, check=True, capture_output=True)
-            subprocess.run(["git", "commit", "-m", "init"], cwd=root, check=True, capture_output=True)
+            subprocess.run(
+                ["git", "config", "user.email", "test@example.com"],
+                cwd=root,
+                check=True,
+                capture_output=True,
+            )
+            subprocess.run(
+                ["git", "config", "user.name", "Test"],
+                cwd=root,
+                check=True,
+                capture_output=True,
+            )
+            subprocess.run(
+                ["git", "add", "-A"], cwd=root, check=True, capture_output=True
+            )
+            subprocess.run(
+                ["git", "commit", "-m", "init"],
+                cwd=root,
+                check=True,
+                capture_output=True,
+            )
 
         result = self.run_python_script("verify_orchestra_guardrails.py", setup)
 
@@ -1629,13 +2059,31 @@ class VerifyScriptsTest(unittest.TestCase):
 
     def test_verify_orchestra_guardrails_fails_on_git_fatal_inside_repo(self) -> None:
         """A git fatal error (not 'no repo') inside a real repo should fail the check."""
+
         def setup(root: Path) -> None:
             self.setup_verify_orchestra_fixture(root, minified=True)
             subprocess.run(["git", "init"], cwd=root, check=True, capture_output=True)
-            subprocess.run(["git", "config", "user.email", "test@example.com"], cwd=root, check=True, capture_output=True)
-            subprocess.run(["git", "config", "user.name", "Test"], cwd=root, check=True, capture_output=True)
-            subprocess.run(["git", "add", "-A"], cwd=root, check=True, capture_output=True)
-            subprocess.run(["git", "commit", "-m", "init"], cwd=root, check=True, capture_output=True)
+            subprocess.run(
+                ["git", "config", "user.email", "test@example.com"],
+                cwd=root,
+                check=True,
+                capture_output=True,
+            )
+            subprocess.run(
+                ["git", "config", "user.name", "Test"],
+                cwd=root,
+                check=True,
+                capture_output=True,
+            )
+            subprocess.run(
+                ["git", "add", "-A"], cwd=root, check=True, capture_output=True
+            )
+            subprocess.run(
+                ["git", "commit", "-m", "init"],
+                cwd=root,
+                check=True,
+                capture_output=True,
+            )
             # Corrupt the git index to force a fatal exit 128 that is NOT "not a git repo"
             (root / ".git" / "index").write_bytes(b"\x00\x00\x00")
 
@@ -1657,14 +2105,17 @@ class VerifyScriptsTest(unittest.TestCase):
             "verify-track-registry, verify-tech-stack, verify-orchestra, verify-latest-track)"
         )
 
-        for rel_path in (".takt/pieces/spec-to-impl.yaml", ".takt/pieces/full-cycle.yaml"):
+        for rel_path in (
+            ".takt/pieces/spec-to-impl.yaml",
+            ".takt/pieces/full-cycle.yaml",
+        ):
             content = (PROJECT_ROOT / rel_path).read_text(encoding="utf-8")
             self.assertIn(expected_condition, content)
             self.assertNotIn(stale_condition, content)
 
-        quality_checker = (PROJECT_ROOT / ".takt" / "personas" / "quality-checker.md").read_text(
-            encoding="utf-8"
-        )
+        quality_checker = (
+            PROJECT_ROOT / ".takt" / "personas" / "quality-checker.md"
+        ).read_text(encoding="utf-8")
         self.assertNotIn("- `check`", quality_checker)
         self.assertIn("- `scripts-selftest`", quality_checker)
         self.assertIn("- `hooks-selftest`", quality_checker)
@@ -1699,32 +2150,79 @@ class VerifyScriptsTest(unittest.TestCase):
         ):
             self.assertIn(f"[tasks.{task_name}]", makefile)
         self.assertIn("TAKT_PYTHON", makefile)
-        self.assertIn('.venv/bin/python', makefile)
+        self.assertIn(".venv/bin/python", makefile)
         self.assertIn('exec "$TAKT_PYTHON" scripts/takt_profile.py run-queue', makefile)
-        self.assertIn('exec "$TAKT_PYTHON" scripts/takt_profile.py render-personas', makefile)
-        self.assertIn('exec "$TAKT_PYTHON" scripts/takt_profile.py add-task "$CARGO_MAKE_TASK_ARGS"', makefile)
-        self.assertIn('exec "$TAKT_PYTHON" scripts/takt_profile.py run-piece full-cycle "$CARGO_MAKE_TASK_ARGS"', makefile)
-        self.assertIn('scripts/takt_profile.py', makefile)
+        self.assertIn(
+            'exec "$TAKT_PYTHON" scripts/takt_profile.py render-personas', makefile
+        )
+        self.assertIn(
+            'exec "$TAKT_PYTHON" scripts/takt_profile.py add-task "$CARGO_MAKE_TASK_ARGS"',
+            makefile,
+        )
+        self.assertIn(
+            'exec "$TAKT_PYTHON" scripts/takt_profile.py run-piece full-cycle "$CARGO_MAKE_TASK_ARGS"',
+            makefile,
+        )
+        self.assertIn("scripts/takt_profile.py", makefile)
         self.assertNotIn("scripts/run-python.sh", makefile)
         self.assertNotIn('command = "/usr/bin/python3"', makefile)
 
-        for rel_path in ("LOCAL_DEVELOPMENT.md", "DEVELOPER_AI_WORKFLOW.md", "track/workflow.md"):
+        for rel_path in (
+            "LOCAL_DEVELOPMENT.md",
+            "DEVELOPER_AI_WORKFLOW.md",
+            "track/workflow.md",
+        ):
             content = (PROJECT_ROOT / rel_path).read_text(encoding="utf-8")
             self.assertIn("profile-aware", content)
             self.assertIn("wrapper", content)
             self.assertNotIn("`takt prompt` を直接使う場合だけ", content)
-        self.assertIn("Python 3.11+", (PROJECT_ROOT / "LOCAL_DEVELOPMENT.md").read_text(encoding="utf-8"))
-        self.assertIn("Python 3.11+", (PROJECT_ROOT / "DEVELOPER_AI_WORKFLOW.md").read_text(encoding="utf-8"))
-        self.assertIn(".tool-versions", (PROJECT_ROOT / "LOCAL_DEVELOPMENT.md").read_text(encoding="utf-8"))
-        self.assertIn(".tool-versions", (PROJECT_ROOT / "DEVELOPER_AI_WORKFLOW.md").read_text(encoding="utf-8"))
-        self.assertIn("PYTHON_BIN", (PROJECT_ROOT / "LOCAL_DEVELOPMENT.md").read_text(encoding="utf-8"))
-        self.assertIn("PYTHON_BIN", (PROJECT_ROOT / "DEVELOPER_AI_WORKFLOW.md").read_text(encoding="utf-8"))
-        self.assertIn("requirements-python.txt", (PROJECT_ROOT / "LOCAL_DEVELOPMENT.md").read_text(encoding="utf-8"))
-        self.assertIn("requirements-python.txt", (PROJECT_ROOT / "DEVELOPER_AI_WORKFLOW.md").read_text(encoding="utf-8"))
-        self.assertIn("uv", (PROJECT_ROOT / "LOCAL_DEVELOPMENT.md").read_text(encoding="utf-8"))
-        self.assertIn("uv", (PROJECT_ROOT / "DEVELOPER_AI_WORKFLOW.md").read_text(encoding="utf-8"))
-        self.assertIn(".venv/bin/python", (PROJECT_ROOT / "LOCAL_DEVELOPMENT.md").read_text(encoding="utf-8"))
-        self.assertIn(".venv/bin/python", (PROJECT_ROOT / "DEVELOPER_AI_WORKFLOW.md").read_text(encoding="utf-8"))
+        self.assertIn(
+            "Python 3.11+",
+            (PROJECT_ROOT / "LOCAL_DEVELOPMENT.md").read_text(encoding="utf-8"),
+        )
+        self.assertIn(
+            "Python 3.11+",
+            (PROJECT_ROOT / "DEVELOPER_AI_WORKFLOW.md").read_text(encoding="utf-8"),
+        )
+        self.assertIn(
+            ".tool-versions",
+            (PROJECT_ROOT / "LOCAL_DEVELOPMENT.md").read_text(encoding="utf-8"),
+        )
+        self.assertIn(
+            ".tool-versions",
+            (PROJECT_ROOT / "DEVELOPER_AI_WORKFLOW.md").read_text(encoding="utf-8"),
+        )
+        self.assertIn(
+            "PYTHON_BIN",
+            (PROJECT_ROOT / "LOCAL_DEVELOPMENT.md").read_text(encoding="utf-8"),
+        )
+        self.assertIn(
+            "PYTHON_BIN",
+            (PROJECT_ROOT / "DEVELOPER_AI_WORKFLOW.md").read_text(encoding="utf-8"),
+        )
+        self.assertIn(
+            "requirements-python.txt",
+            (PROJECT_ROOT / "LOCAL_DEVELOPMENT.md").read_text(encoding="utf-8"),
+        )
+        self.assertIn(
+            "requirements-python.txt",
+            (PROJECT_ROOT / "DEVELOPER_AI_WORKFLOW.md").read_text(encoding="utf-8"),
+        )
+        self.assertIn(
+            "uv", (PROJECT_ROOT / "LOCAL_DEVELOPMENT.md").read_text(encoding="utf-8")
+        )
+        self.assertIn(
+            "uv",
+            (PROJECT_ROOT / "DEVELOPER_AI_WORKFLOW.md").read_text(encoding="utf-8"),
+        )
+        self.assertIn(
+            ".venv/bin/python",
+            (PROJECT_ROOT / "LOCAL_DEVELOPMENT.md").read_text(encoding="utf-8"),
+        )
+        self.assertIn(
+            ".venv/bin/python",
+            (PROJECT_ROOT / "DEVELOPER_AI_WORKFLOW.md").read_text(encoding="utf-8"),
+        )
 
     def test_human_onboarding_doc_exists_and_is_wired(self) -> None:
         onboarding = (PROJECT_ROOT / "START_HERE_HUMAN.md").read_text(encoding="utf-8")
@@ -1765,12 +2263,18 @@ class VerifyScriptsTest(unittest.TestCase):
         self.assertGreater(rustfmt_idx, conditional_idx)
         self.assertLess(rustfmt_idx, no_manual_edit_idx)
 
-        for rel_path in ("DEVELOPER_AI_WORKFLOW.md", "LOCAL_DEVELOPMENT.md", "track/workflow.md"):
+        for rel_path in (
+            "DEVELOPER_AI_WORKFLOW.md",
+            "LOCAL_DEVELOPMENT.md",
+            "track/workflow.md",
+        ):
             content = (PROJECT_ROOT / rel_path).read_text(encoding="utf-8")
             self.assertIn("START_HERE_HUMAN.md", content)
 
     def test_track_command_docs_cover_priority_guardrails(self) -> None:
-        commit_doc = (PROJECT_ROOT / ".claude" / "commands" / "track" / "commit.md").read_text(encoding="utf-8")
+        commit_doc = (
+            PROJECT_ROOT / ".claude" / "commands" / "track" / "commit.md"
+        ).read_text(encoding="utf-8")
         self.assertIn("git diff --cached --stat", commit_doc)
         self.assertIn("track/registry.md", commit_doc)
         self.assertIn("tmp/track-commit/commit-message.txt", commit_doc)
@@ -1780,34 +2284,38 @@ class VerifyScriptsTest(unittest.TestCase):
         self.assertIn("cargo make note-pending", commit_doc)
 
         # /track:plan now owns track artifact creation (Option C merge)
-        plan_doc = (PROJECT_ROOT / ".claude" / "commands" / "track" / "plan.md").read_text(encoding="utf-8")
+        plan_doc = (
+            PROJECT_ROOT / ".claude" / "commands" / "track" / "plan.md"
+        ).read_text(encoding="utf-8")
         self.assertIn("schema_version", plan_doc)
         self.assertIn("match the created track directory name", plan_doc)
         self.assertIn("render_plan()", plan_doc)
         self.assertIn("read-only view", plan_doc)
 
-        implement_doc = (PROJECT_ROOT / ".claude" / "commands" / "track" / "implement.md").read_text(
-            encoding="utf-8"
-        )
+        implement_doc = (
+            PROJECT_ROOT / ".claude" / "commands" / "track" / "implement.md"
+        ).read_text(encoding="utf-8")
         self.assertIn("cargo make tools-up", implement_doc)
         self.assertIn("Cargo.lock", implement_doc)
         self.assertIn("cargo make track-transition", implement_doc)
         self.assertIn("metadata.json", implement_doc)
 
-        conventions_doc = (PROJECT_ROOT / ".claude" / "commands" / "conventions" / "add.md").read_text(
-            encoding="utf-8"
-        )
+        conventions_doc = (
+            PROJECT_ROOT / ".claude" / "commands" / "conventions" / "add.md"
+        ).read_text(encoding="utf-8")
         self.assertIn("TODO:", conventions_doc)
         self.assertIn("follow-up", conventions_doc)
         self.assertIn("Do not stop right after file creation", conventions_doc)
 
-        workflow_doc = (PROJECT_ROOT / ".claude" / "docs" / "WORKFLOW.md").read_text(encoding="utf-8")
+        workflow_doc = (PROJECT_ROOT / ".claude" / "docs" / "WORKFLOW.md").read_text(
+            encoding="utf-8"
+        )
         self.assertIn("cargo make tools-up", workflow_doc)
         self.assertIn("Cargo.lock", workflow_doc)
 
-        orchestrator_doc = (PROJECT_ROOT / ".claude" / "agents" / "orchestrator.md").read_text(
-            encoding="utf-8"
-        )
+        orchestrator_doc = (
+            PROJECT_ROOT / ".claude" / "agents" / "orchestrator.md"
+        ).read_text(encoding="utf-8")
         self.assertIn("cargo make tools-up", orchestrator_doc)
         self.assertIn("Cargo.lock", orchestrator_doc)
 
@@ -1827,7 +2335,9 @@ class VerifyScriptsTest(unittest.TestCase):
                 in_catalog = True
                 continue
             if in_catalog:
-                self.assertTrue(line.startswith("# "), f"catalog line must stay commented: {line!r}")
+                self.assertTrue(
+                    line.startswith("# "), f"catalog line must stay commented: {line!r}"
+                )
                 catalog_lines.append(line[2:])
                 continue
             if line.startswith("#") or not line.strip():
@@ -1839,13 +2349,15 @@ class VerifyScriptsTest(unittest.TestCase):
             [
                 'edition = "2024"',
                 'style_edition = "2024"',
-                'max_width = 100',
+                "max_width = 100",
                 'use_small_heuristics = "Max"',
             ],
         )
 
         # Keep this test independent from whatever rustfmt happens to be on the host PATH.
-        self.assertEqual(catalog_lines, RUSTFMT_PRINT_CONFIG_DEFAULT_SNAPSHOT.splitlines())
+        self.assertEqual(
+            catalog_lines, RUSTFMT_PRINT_CONFIG_DEFAULT_SNAPSHOT.splitlines()
+        )
 
         dockerfile = (PROJECT_ROOT / "Dockerfile").read_text(encoding="utf-8")
         docker_match = re.search(r"^ARG RUST_VERSION=(.+)$", dockerfile, re.MULTILINE)
@@ -1867,40 +2379,55 @@ class VerifyScriptsTest(unittest.TestCase):
             end = content.index("\n```", start)
             return content[start:end].splitlines()
 
-        styleguide_lines = extract_first_toml_block(PROJECT_ROOT / "track" / "code_styleguides" / "rust.md")
+        styleguide_lines = extract_first_toml_block(
+            PROJECT_ROOT / "track" / "code_styleguides" / "rust.md"
+        )
         self.assertEqual(styleguide_lines, active_overrides)
 
-        dev_env_lines = extract_first_toml_block(PROJECT_ROOT / ".claude" / "rules" / "07-dev-environment.md")
+        dev_env_lines = extract_first_toml_block(
+            PROJECT_ROOT / ".claude" / "rules" / "07-dev-environment.md"
+        )
         self.assertEqual(dev_env_lines, active_overrides)
 
-        styleguide = (PROJECT_ROOT / "track" / "code_styleguides" / "rust.md").read_text(encoding="utf-8")
+        styleguide = (
+            PROJECT_ROOT / "track" / "code_styleguides" / "rust.md"
+        ).read_text(encoding="utf-8")
         self.assertIn("full catalog", styleguide)
         self.assertIn("warning", styleguide)
 
-        dev_env = (PROJECT_ROOT / ".claude" / "rules" / "07-dev-environment.md").read_text(encoding="utf-8")
+        dev_env = (
+            PROJECT_ROOT / ".claude" / "rules" / "07-dev-environment.md"
+        ).read_text(encoding="utf-8")
         self.assertIn("full catalog", dev_env)
         self.assertIn("warning", dev_env)
 
     def test_plan_language_and_diagram_policy_are_aligned(self) -> None:
-        plan_doc = (PROJECT_ROOT / ".claude" / "commands" / "track" / "plan.md").read_text(encoding="utf-8")
+        plan_doc = (
+            PROJECT_ROOT / ".claude" / "commands" / "track" / "plan.md"
+        ).read_text(encoding="utf-8")
         self.assertIn("Japanese", plan_doc)
         self.assertIn("flowchart TD", plan_doc)
         self.assertIn("DESIGN.md", plan_doc)
 
-        design_doc = (PROJECT_ROOT / ".claude" / "docs" / "DESIGN.md").read_text(encoding="utf-8")
+        design_doc = (PROJECT_ROOT / ".claude" / "docs" / "DESIGN.md").read_text(
+            encoding="utf-8"
+        )
         self.assertIn("plan.md", design_doc)
         self.assertIn("flowchart TD", design_doc)
         self.assertIn("English", design_doc)
 
-        takt_config = (PROJECT_ROOT / ".takt" / "config.yaml").read_text(encoding="utf-8")
+        takt_config = (PROJECT_ROOT / ".takt" / "config.yaml").read_text(
+            encoding="utf-8"
+        )
         self.assertIn("language: ja", takt_config)
         self.assertIn("plan.md", takt_config)
         self.assertIn("flowchart TD", takt_config)
 
-        planner_template = (PROJECT_ROOT / ".takt" / "personas" / "rust-planner.md").read_text(encoding="utf-8")
+        planner_template = (
+            PROJECT_ROOT / ".takt" / "personas" / "rust-planner.md"
+        ).read_text(encoding="utf-8")
         self.assertIn("# Implementation Plan:", planner_template)
         self.assertIn("flowchart TD", planner_template)
-
 
     # --- async-trait drift prevention ---
 
@@ -1911,21 +2438,30 @@ class VerifyScriptsTest(unittest.TestCase):
 
     def test_rules_04_uses_sync_trait_baseline(self) -> None:
         """04-coding-principles.md should use sync trait examples by default."""
-        content = (PROJECT_ROOT / ".claude" / "rules" / "04-coding-principles.md").read_text(encoding="utf-8")
+        content = (
+            PROJECT_ROOT / ".claude" / "rules" / "04-coding-principles.md"
+        ).read_text(encoding="utf-8")
         self.assertNotIn("#[async_trait]", content)
         # Async note should point to tech-stack decision
         self.assertIn("track/tech-stack.md", content)
 
     def test_rules_05_uses_sync_mock_baseline(self) -> None:
         """05-testing.md should use sync mock examples by default."""
-        content = (PROJECT_ROOT / ".claude" / "rules" / "05-testing.md").read_text(encoding="utf-8")
+        content = (PROJECT_ROOT / ".claude" / "rules" / "05-testing.md").read_text(
+            encoding="utf-8"
+        )
         # Code blocks should not contain async-trait attribute or tokio test macro.
         # Note: conditional notes in blockquotes (> ...) may mention these for guidance,
         # so we check that they don't appear as actual code (preceded by newline, not >).
         import re
+
         # No #[async_trait] as actual code (not inside a > blockquote line)
-        async_attr_in_code = re.findall(r"^(?!>).*#\[async_trait\]", content, re.MULTILINE)
-        self.assertEqual(async_attr_in_code, [], "async_trait attribute found in code blocks")
+        async_attr_in_code = re.findall(
+            r"^(?!>).*#\[async_trait\]", content, re.MULTILINE
+        )
+        self.assertEqual(
+            async_attr_in_code, [], "async_trait attribute found in code blocks"
+        )
         # No #[tokio::test] as actual code
         tokio_in_code = re.findall(r"^(?!>).*#\[tokio::test\]", content, re.MULTILINE)
         self.assertEqual(tokio_in_code, [], "tokio::test macro found in code blocks")
@@ -1935,11 +2471,12 @@ class VerifyScriptsTest(unittest.TestCase):
 
     def test_styleguide_uses_sync_trait_baseline(self) -> None:
         """code_styleguides/rust.md should use sync trait baseline by default."""
-        content = (PROJECT_ROOT / "track" / "code_styleguides" / "rust.md").read_text(encoding="utf-8")
+        content = (PROJECT_ROOT / "track" / "code_styleguides" / "rust.md").read_text(
+            encoding="utf-8"
+        )
         self.assertNotIn("use async_trait::async_trait;", content)
         self.assertNotIn("#[async_trait]", content)
         self.assertIn("track/tech-stack.md", content)
-
 
     # --- Gemini multimodal docs drift prevention ---
     # Multimodal examples should use path-in-prompt, not stdin redirect.
@@ -1951,7 +2488,9 @@ class VerifyScriptsTest(unittest.TestCase):
 
     def test_gemini_delegation_uses_path_in_prompt(self) -> None:
         """03-gemini-delegation.md multimodal example should use path-in-prompt, not stdin redirect."""
-        content = (PROJECT_ROOT / ".claude" / "rules" / "03-gemini-delegation.md").read_text(encoding="utf-8")
+        content = (
+            PROJECT_ROOT / ".claude" / "rules" / "03-gemini-delegation.md"
+        ).read_text(encoding="utf-8")
         # No stdin redirect for multimodal files
         hits = self._MULTIMODAL_REDIRECT_RE.findall(content)
         self.assertEqual(hits, [], "stdin redirect found for multimodal files")
@@ -1962,7 +2501,9 @@ class VerifyScriptsTest(unittest.TestCase):
 
     def test_gemini_skill_uses_path_in_prompt(self) -> None:
         """gemini-system SKILL.md multimodal examples should use path-in-prompt."""
-        content = (PROJECT_ROOT / ".claude" / "skills" / "gemini-system" / "SKILL.md").read_text(encoding="utf-8")
+        content = (
+            PROJECT_ROOT / ".claude" / "skills" / "gemini-system" / "SKILL.md"
+        ).read_text(encoding="utf-8")
         # No stdin redirect for multimodal files
         hits = self._MULTIMODAL_REDIRECT_RE.findall(content)
         self.assertEqual(hits, [], "stdin redirect found for multimodal files")
@@ -1970,20 +2511,23 @@ class VerifyScriptsTest(unittest.TestCase):
         self.assertIn("File-Based Briefing Pattern", content)
         self.assertIn("tmp/gemini-briefing.md", content)
 
-
     def test_lint_on_save_delegates_edition_to_rustfmt_toml(self) -> None:
         """lint-on-save.py should not hardcode --edition; rustfmt.toml is the source of truth."""
-        content = (PROJECT_ROOT / ".claude" / "hooks" / "lint-on-save.py").read_text(encoding="utf-8")
+        content = (PROJECT_ROOT / ".claude" / "hooks" / "lint-on-save.py").read_text(
+            encoding="utf-8"
+        )
         self.assertNotIn("--edition", content)
 
     def test_lint_on_save_clippy_uses_all_targets(self) -> None:
         """lint-on-save.py clippy should use --all-targets to match CI scope."""
-        content = (PROJECT_ROOT / ".claude" / "hooks" / "lint-on-save.py").read_text(encoding="utf-8")
+        content = (PROJECT_ROOT / ".claude" / "hooks" / "lint-on-save.py").read_text(
+            encoding="utf-8"
+        )
         self.assertIn("--all-targets", content)
 
     def test_handoff_uses_per_task_files_not_single_overwrite(self) -> None:
         """takt_profile should use per-task handoff files in .takt/handoffs/ directory."""
-        from scripts import takt_profile, git_ops
+        from scripts import git_ops, takt_profile
 
         # handoff_path should return a path under .takt/handoffs/
         self.assertEqual(takt_profile.HANDOFFS_DIR, "handoffs")

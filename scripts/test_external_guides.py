@@ -95,13 +95,19 @@ class ExternalGuidesTest(unittest.TestCase):
 
         self.assertEqual(matches, [])
 
-    def test_find_relevant_guides_for_track_workflow_reads_latest_track_context(self) -> None:
+    def test_find_relevant_guides_for_track_workflow_reads_latest_track_context(
+        self,
+    ) -> None:
         with tempfile.TemporaryDirectory() as tmp_dir:
             root = Path(tmp_dir)
             track_dir = root / "track" / "items" / "demo"
             track_dir.mkdir(parents=True, exist_ok=True)
-            (track_dir / "spec.md").write_text("Schema work touches alpha tables.\n", encoding="utf-8")
-            (track_dir / "plan.md").write_text("Review migration ordering.\n", encoding="utf-8")
+            (track_dir / "spec.md").write_text(
+                "Schema work touches alpha tables.\n", encoding="utf-8"
+            )
+            (track_dir / "plan.md").write_text(
+                "Review migration ordering.\n", encoding="utf-8"
+            )
             (track_dir / "verification.md").write_text("pending\n", encoding="utf-8")
 
             matches = external_guides.find_relevant_guides_for_track_workflow(
@@ -153,7 +159,9 @@ class ExternalGuidesTest(unittest.TestCase):
 
             self.assertEqual(external_guides.latest_track_dir(root), with_meta)
 
-    def test_latest_track_dir_falls_back_to_epoch_when_metadata_invalid_json(self) -> None:
+    def test_latest_track_dir_falls_back_to_epoch_when_metadata_invalid_json(
+        self,
+    ) -> None:
         with tempfile.TemporaryDirectory() as tmp_dir:
             root = Path(tmp_dir)
             bad_json = root / "track" / "items" / "zzz-bad"
@@ -168,7 +176,9 @@ class ExternalGuidesTest(unittest.TestCase):
 
             self.assertEqual(external_guides.latest_track_dir(root), with_meta)
 
-    def test_latest_track_dir_falls_back_to_epoch_when_metadata_not_a_dict(self) -> None:
+    def test_latest_track_dir_falls_back_to_epoch_when_metadata_not_a_dict(
+        self,
+    ) -> None:
         with tempfile.TemporaryDirectory() as tmp_dir:
             root = Path(tmp_dir)
             bad_type = root / "track" / "items" / "zzz-bad-type"
@@ -183,7 +193,9 @@ class ExternalGuidesTest(unittest.TestCase):
 
             self.assertEqual(external_guides.latest_track_dir(root), with_meta)
 
-    def test_latest_track_dir_falls_back_to_epoch_on_extreme_offset_overflow(self) -> None:
+    def test_latest_track_dir_falls_back_to_epoch_on_extreme_offset_overflow(
+        self,
+    ) -> None:
         with tempfile.TemporaryDirectory() as tmp_dir:
             root = Path(tmp_dir)
             overflow = root / "track" / "items" / "zzz-overflow"
@@ -193,7 +205,8 @@ class ExternalGuidesTest(unittest.TestCase):
 
             # UTC conversion of year-1 with +14:00 offset overflows datetime range
             (overflow / "metadata.json").write_text(
-                json.dumps({"updated_at": "0001-01-01T00:00:00+14:00"}), encoding="utf-8"
+                json.dumps({"updated_at": "0001-01-01T00:00:00+14:00"}),
+                encoding="utf-8",
             )
             (with_meta / "metadata.json").write_text(
                 json.dumps({"updated_at": "2025-04-01"}), encoding="utf-8"
@@ -219,7 +232,9 @@ class ExternalGuidesTest(unittest.TestCase):
 
             self.assertEqual(external_guides.latest_track_context(root), "spec only\n")
 
-    def test_find_relevant_guides_for_track_workflow_uses_prompt_only_when_context_empty(self) -> None:
+    def test_find_relevant_guides_for_track_workflow_uses_prompt_only_when_context_empty(
+        self,
+    ) -> None:
         matches = external_guides.find_relevant_guides_for_track_workflow(
             "/track:plan beta rollout",
             self.registry,
@@ -233,7 +248,9 @@ class ExternalGuidesTest(unittest.TestCase):
 
     def test_main_dispatches_help(self) -> None:
         stdout = io.StringIO()
-        with mock.patch.object(external_guides, "load_registry", return_value=self.registry):
+        with mock.patch.object(
+            external_guides, "load_registry", return_value=self.registry
+        ):
             with redirect_stdout(stdout):
                 code = external_guides.main(["external_guides.py", "help"])
 
@@ -243,7 +260,11 @@ class ExternalGuidesTest(unittest.TestCase):
 
     def test_main_help_does_not_require_registry(self) -> None:
         stdout = io.StringIO()
-        with mock.patch.object(external_guides, "load_registry", side_effect=AssertionError("should not load")):
+        with mock.patch.object(
+            external_guides,
+            "load_registry",
+            side_effect=AssertionError("should not load"),
+        ):
             with redirect_stdout(stdout):
                 code = external_guides.main(["external_guides.py", "--help"])
 
@@ -257,7 +278,9 @@ class ExternalGuidesTest(unittest.TestCase):
             docs_dir = root / "docs"
             docs_dir.mkdir(parents=True, exist_ok=True)
             registry_file = docs_dir / "external-guides.json"
-            registry_file.write_text(json.dumps(registry, ensure_ascii=False, indent=2), encoding="utf-8")
+            registry_file.write_text(
+                json.dumps(registry, ensure_ascii=False, indent=2), encoding="utf-8"
+            )
 
             with mock.patch.object(external_guides, "project_root", return_value=root):
                 stdout = io.StringIO()
@@ -288,7 +311,10 @@ class ExternalGuidesTest(unittest.TestCase):
         self.assertEqual(code, 0)
         self.assertIn("[OK] Added guide entry: new-guide", stdout.getvalue())
         added = next(guide for guide in updated["guides"] if guide["id"] == "new-guide")
-        self.assertEqual(added["raw_url"], "https://raw.githubusercontent.com/example/repo/main/docs/guide.md")
+        self.assertEqual(
+            added["raw_url"],
+            "https://raw.githubusercontent.com/example/repo/main/docs/guide.md",
+        )
         self.assertEqual(added["cache_path"], ".cache/external-guides/new-guide.md")
         self.assertEqual(added["trigger_keywords"], ["sql"])
 
@@ -299,7 +325,9 @@ class ExternalGuidesTest(unittest.TestCase):
             docs_dir = root / "docs"
             docs_dir.mkdir(parents=True, exist_ok=True)
             registry_file = docs_dir / "external-guides.json"
-            registry_file.write_text(json.dumps(registry, ensure_ascii=False, indent=2), encoding="utf-8")
+            registry_file.write_text(
+                json.dumps(registry, ensure_ascii=False, indent=2), encoding="utf-8"
+            )
 
             with mock.patch.object(external_guides, "project_root", return_value=root):
                 code = external_guides.main(
@@ -321,7 +349,9 @@ class ExternalGuidesTest(unittest.TestCase):
             updated = json.loads(registry_file.read_text(encoding="utf-8"))
 
         self.assertEqual(code, 0)
-        self.assertTrue(any(guide["id"] == "separator-guide" for guide in updated["guides"]))
+        self.assertTrue(
+            any(guide["id"] == "separator-guide" for guide in updated["guides"])
+        )
 
     def test_add_guide_rejects_duplicate_id(self) -> None:
         registry = json.loads(json.dumps(self.registry))
@@ -496,49 +526,82 @@ class DeriveRawUrlTest(unittest.TestCase):
 class FetchWithRetryTest(unittest.TestCase):
     def test_succeeds_after_transient_failure(self) -> None:
         responses = [
-            urllib.error.HTTPError("https://example.com", 503, "Service Unavailable", {}, None),
-            mock.MagicMock(read=mock.MagicMock(return_value=b"ok"), __enter__=mock.MagicMock(), __exit__=mock.MagicMock()),
+            urllib.error.HTTPError(
+                "https://example.com", 503, "Service Unavailable", {}, None
+            ),
+            mock.MagicMock(
+                read=mock.MagicMock(return_value=b"ok"),
+                __enter__=mock.MagicMock(),
+                __exit__=mock.MagicMock(),
+            ),
         ]
         responses[1].__enter__.return_value = responses[1]
 
-        with mock.patch("scripts.external_guides.urllib.request.urlopen", side_effect=responses):
+        with mock.patch(
+            "scripts.external_guides.urllib.request.urlopen", side_effect=responses
+        ):
             with mock.patch("scripts.external_guides.time_mod.sleep"):
-                body = external_guides.fetch_with_retry("https://example.com/guide.md", max_retries=3, backoff_base=0.01)
+                body = external_guides.fetch_with_retry(
+                    "https://example.com/guide.md", max_retries=3, backoff_base=0.01
+                )
         self.assertEqual(body, b"ok")
 
     def test_raises_after_max_retries(self) -> None:
-        err = urllib.error.HTTPError("https://example.com", 503, "Service Unavailable", {}, None)
+        err = urllib.error.HTTPError(
+            "https://example.com", 503, "Service Unavailable", {}, None
+        )
 
-        with mock.patch("scripts.external_guides.urllib.request.urlopen", side_effect=[err, err, err]):
+        with mock.patch(
+            "scripts.external_guides.urllib.request.urlopen",
+            side_effect=[err, err, err],
+        ):
             with mock.patch("scripts.external_guides.time_mod.sleep"):
                 with self.assertRaises(urllib.error.HTTPError):
-                    external_guides.fetch_with_retry("https://example.com/guide.md", max_retries=3, backoff_base=0.01)
+                    external_guides.fetch_with_retry(
+                        "https://example.com/guide.md", max_retries=3, backoff_base=0.01
+                    )
 
     def test_does_not_retry_on_4xx(self) -> None:
         err = urllib.error.HTTPError("https://example.com", 404, "Not Found", {}, None)
 
-        with mock.patch("scripts.external_guides.urllib.request.urlopen", side_effect=err) as mock_open:
+        with mock.patch(
+            "scripts.external_guides.urllib.request.urlopen", side_effect=err
+        ) as mock_open:
             with mock.patch("scripts.external_guides.time_mod.sleep"):
                 with self.assertRaises(urllib.error.HTTPError):
-                    external_guides.fetch_with_retry("https://example.com/guide.md", max_retries=3, backoff_base=0.01)
+                    external_guides.fetch_with_retry(
+                        "https://example.com/guide.md", max_retries=3, backoff_base=0.01
+                    )
         mock_open.assert_called_once()
 
     def test_raises_value_error_when_max_retries_zero(self) -> None:
         with self.assertRaises(ValueError):
-            external_guides.fetch_with_retry("https://example.com/guide.md", max_retries=0)
+            external_guides.fetch_with_retry(
+                "https://example.com/guide.md", max_retries=0
+            )
 
     def test_raises_value_error_when_max_retries_negative(self) -> None:
         with self.assertRaises(ValueError):
-            external_guides.fetch_with_retry("https://example.com/guide.md", max_retries=-1)
+            external_guides.fetch_with_retry(
+                "https://example.com/guide.md", max_retries=-1
+            )
 
     def test_sends_user_agent_header(self) -> None:
-        resp = mock.MagicMock(read=mock.MagicMock(return_value=b"ok"), __enter__=mock.MagicMock(), __exit__=mock.MagicMock())
+        resp = mock.MagicMock(
+            read=mock.MagicMock(return_value=b"ok"),
+            __enter__=mock.MagicMock(),
+            __exit__=mock.MagicMock(),
+        )
         resp.__enter__.return_value = resp
 
-        with mock.patch("scripts.external_guides.urllib.request.urlopen", return_value=resp) as mock_open:
+        with mock.patch(
+            "scripts.external_guides.urllib.request.urlopen", return_value=resp
+        ) as mock_open:
             external_guides.fetch_with_retry("https://example.com/guide.md")
         request_arg = mock_open.call_args[0][0]
-        self.assertEqual(request_arg.get_header("User-agent"), external_guides.USER_AGENT)
+        self.assertEqual(
+            request_arg.get_header("User-agent"), external_guides.USER_AGENT
+        )
 
 
 class CleanGuidesTest(unittest.TestCase):

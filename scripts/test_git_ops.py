@@ -39,16 +39,26 @@ class GitOpsTest(unittest.TestCase):
         (self.root / "new.txt").write_text("new\n", encoding="utf-8")
         pending_dir = self.root / ".takt"
         pending_dir.mkdir(parents=True, exist_ok=True)
-        (pending_dir / "pending-add-paths.txt").write_text("tracked.txt\n", encoding="utf-8")
+        (pending_dir / "pending-add-paths.txt").write_text(
+            "tracked.txt\n", encoding="utf-8"
+        )
         (pending_dir / "pending-note.md").write_text("note\n", encoding="utf-8")
-        (pending_dir / "pending-commit-message.txt").write_text("message\n", encoding="utf-8")
+        (pending_dir / "pending-commit-message.txt").write_text(
+            "message\n", encoding="utf-8"
+        )
         handoffs_dir = pending_dir / "handoffs"
         handoffs_dir.mkdir(parents=True, exist_ok=True)
-        (handoffs_dir / "handoff-my-task-20260308T120000Z.md").write_text("handoff\n", encoding="utf-8")
+        (handoffs_dir / "handoff-my-task-20260308T120000Z.md").write_text(
+            "handoff\n", encoding="utf-8"
+        )
         track_commit_dir = self.root / "tmp" / "track-commit"
         track_commit_dir.mkdir(parents=True, exist_ok=True)
-        (track_commit_dir / "add-paths.txt").write_text("tracked.txt\n", encoding="utf-8")
-        (track_commit_dir / "commit-message.txt").write_text("track commit message\n", encoding="utf-8")
+        (track_commit_dir / "add-paths.txt").write_text(
+            "tracked.txt\n", encoding="utf-8"
+        )
+        (track_commit_dir / "commit-message.txt").write_text(
+            "track commit message\n", encoding="utf-8"
+        )
         (track_commit_dir / "note.md").write_text("track note\n", encoding="utf-8")
 
         code = git_ops.main(["add-all"])
@@ -92,7 +102,9 @@ class GitOpsTest(unittest.TestCase):
 
         track_commit_dir = self.root / "tmp" / "track-commit"
         track_commit_dir.mkdir(parents=True, exist_ok=True)
-        (track_commit_dir / "commit-message.txt").write_text("message\n", encoding="utf-8")
+        (track_commit_dir / "commit-message.txt").write_text(
+            "message\n", encoding="utf-8"
+        )
         (track_commit_dir / "note.md").write_text("note\n", encoding="utf-8")
         stage_list = track_commit_dir / "add-paths.txt"
         stage_list.write_text("tmp/track-commit\n", encoding="utf-8")
@@ -107,7 +119,9 @@ class GitOpsTest(unittest.TestCase):
     def test_add_from_file_rejects_transient_automation_dir_contents(self) -> None:
         stage_list = self.root / "tmp" / "track-commit" / "add-paths.txt"
         stage_list.parent.mkdir(parents=True, exist_ok=True)
-        stage_list.write_text(".takt/handoffs/handoff-task-20260308T120000Z.md\n", encoding="utf-8")
+        stage_list.write_text(
+            ".takt/handoffs/handoff-task-20260308T120000Z.md\n", encoding="utf-8"
+        )
 
         code = git_ops.main(["add-from-file", str(stage_list)])
 
@@ -130,7 +144,9 @@ class GitOpsTest(unittest.TestCase):
         (self.root / "new.txt").write_text("new\n", encoding="utf-8")
         track_commit_dir = self.root / "tmp" / "track-commit"
         track_commit_dir.mkdir(parents=True, exist_ok=True)
-        (track_commit_dir / "commit-message.txt").write_text("message\n", encoding="utf-8")
+        (track_commit_dir / "commit-message.txt").write_text(
+            "message\n", encoding="utf-8"
+        )
         (track_commit_dir / "note.md").write_text("note\n", encoding="utf-8")
         stage_list = track_commit_dir / "add-paths.txt"
 
@@ -142,7 +158,9 @@ class GitOpsTest(unittest.TestCase):
 
                 self.assertEqual(code, 1)
                 self.assertTrue(stage_list.exists())
-                staged = set(self.run_git("diff", "--cached", "--name-only").splitlines())
+                staged = set(
+                    self.run_git("diff", "--cached", "--name-only").splitlines()
+                )
                 self.assertEqual(staged, set())
 
     def test_add_from_file_rejects_glob_patterns(self) -> None:
@@ -183,7 +201,9 @@ class GitOpsTest(unittest.TestCase):
 
         self.assertEqual(code, 0)
         self.assertFalse(message_path.exists())
-        self.assertEqual(self.run_git("log", "-1", "--pretty=%s").strip(), "Commit from file")
+        self.assertEqual(
+            self.run_git("log", "-1", "--pretty=%s").strip(), "Commit from file"
+        )
 
     def test_note_from_file_uses_contents_and_cleans_up(self) -> None:
         (self.root / "tracked.txt").write_text("base\n", encoding="utf-8")
@@ -198,7 +218,9 @@ class GitOpsTest(unittest.TestCase):
 
         self.assertEqual(code, 0)
         self.assertFalse(note_path.exists())
-        self.assertEqual(self.run_git("notes", "show", "HEAD"), "note line 1\nnote line 2\n")
+        self.assertEqual(
+            self.run_git("notes", "show", "HEAD"), "note line 1\nnote line 2\n"
+        )
 
     def test_commit_from_file_rejects_missing_file(self) -> None:
         code = git_ops.main(["commit-from-file", ".takt/missing-message.txt"])

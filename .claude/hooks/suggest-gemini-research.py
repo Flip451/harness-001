@@ -14,7 +14,7 @@ RESEARCH_SUGGESTION_PREFIX = "[Research Suggestion]"
 RESEARCH_SUGGESTION_TEMPLATE = (
     "{prefix} For '{query}', "
     "consider using the `{capability}` capability via {provider_label} instead of WebSearch/WebFetch. "
-    'Example: `{provider_example}` '
+    "Example: `{provider_example}` "
     "Save research results to .claude/docs/research/."
 )
 

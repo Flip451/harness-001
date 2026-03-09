@@ -8,7 +8,7 @@ from __future__ import annotations
 import json
 import re
 import sys
-from datetime import datetime, time, timezone
+from datetime import UTC, datetime, time
 from pathlib import Path
 
 PLACEHOLDER_LINE_RE = re.compile(r"TODO:|TEMPLATE STUB", re.IGNORECASE)
@@ -51,10 +51,12 @@ def parse_updated_at(raw_value: str) -> datetime:
     try:
         parsed = datetime.fromisoformat(value)
     except ValueError:
-        parsed = datetime.combine(datetime.fromisoformat(value + "T00:00:00").date(), time.min)
+        parsed = datetime.combine(
+            datetime.fromisoformat(value + "T00:00:00").date(), time.min
+        )
     if parsed.tzinfo is None:
-        return parsed.replace(tzinfo=timezone.utc)
-    return parsed.astimezone(timezone.utc)
+        return parsed.replace(tzinfo=UTC)
+    return parsed.astimezone(UTC)
 
 
 # Statuses that should be excluded from "latest track" selection.
@@ -62,33 +64,51 @@ def parse_updated_at(raw_value: str) -> datetime:
 _SKIP_STATUSES = {"archived"}
 
 
-def load_track_metadata(track_dir: Path, root: Path | None = None) -> tuple[datetime, str, list[str]]:
+def load_track_metadata(
+    track_dir: Path, root: Path | None = None
+) -> tuple[datetime, str, list[str]]:
     """Load track metadata and return (updated_at, status, errors)."""
     metadata_file = track_dir / "metadata.json"
     if not metadata_file.is_file():
-        return datetime.min.replace(tzinfo=timezone.utc), "", [
-            f"[ERROR] Cannot determine latest track because metadata.json is missing: {display_path(metadata_file, root)}"
-        ]
+        return (
+            datetime.min.replace(tzinfo=UTC),
+            "",
+            [
+                f"[ERROR] Cannot determine latest track because metadata.json is missing: {display_path(metadata_file, root)}"
+            ],
+        )
 
     try:
         data = json.loads(metadata_file.read_text(encoding="utf-8"))
     except json.JSONDecodeError as err:
-        return datetime.min.replace(tzinfo=timezone.utc), "", [
-            f"[ERROR] Cannot determine latest track because metadata.json is invalid: {display_path(metadata_file, root)} ({err})"
-        ]
+        return (
+            datetime.min.replace(tzinfo=UTC),
+            "",
+            [
+                f"[ERROR] Cannot determine latest track because metadata.json is invalid: {display_path(metadata_file, root)} ({err})"
+            ],
+        )
 
     updated_at = data.get("updated_at")
     if not isinstance(updated_at, str):
-        return datetime.min.replace(tzinfo=timezone.utc), "", [
-            f"[ERROR] Cannot determine latest track because updated_at is missing or invalid: {display_path(metadata_file, root)}"
-        ]
+        return (
+            datetime.min.replace(tzinfo=UTC),
+            "",
+            [
+                f"[ERROR] Cannot determine latest track because updated_at is missing or invalid: {display_path(metadata_file, root)}"
+            ],
+        )
 
     try:
         parsed = parse_updated_at(updated_at)
     except ValueError as err:
-        return datetime.min.replace(tzinfo=timezone.utc), "", [
-            f"[ERROR] Cannot determine latest track because updated_at is invalid: {display_path(metadata_file, root)} ({err})"
-        ]
+        return (
+            datetime.min.replace(tzinfo=UTC),
+            "",
+            [
+                f"[ERROR] Cannot determine latest track because updated_at is invalid: {display_path(metadata_file, root)} ({err})"
+            ],
+        )
     raw_status = data.get("status", "")
     status = raw_status if isinstance(raw_status, str) else ""
     return parsed, status, []
@@ -100,7 +120,7 @@ def latest_track_dir(root: Path | None = None) -> tuple[Path | None, list[str]]:
         return None, []
 
     latest_dir: Path | None = None
-    latest_updated_at = datetime.min.replace(tzinfo=timezone.utc)
+    latest_updated_at = datetime.min.replace(tzinfo=UTC)
     errors: list[str] = []
     for dir_path in dirs:
         updated_at, status, track_errors = load_track_metadata(dir_path, root)
@@ -109,7 +129,10 @@ def latest_track_dir(root: Path | None = None) -> tuple[Path | None, list[str]]:
             continue
         if status in _SKIP_STATUSES:
             continue
-        if latest_dir is None or (updated_at, dir_path.name) > (latest_updated_at, latest_dir.name):
+        if latest_dir is None or (updated_at, dir_path.name) > (
+            latest_updated_at,
+            latest_dir.name,
+        ):
             latest_dir = dir_path
             latest_updated_at = updated_at
 
@@ -170,7 +193,9 @@ def validate_spec_file(path: Path, root: Path | None = None) -> list[str]:
         return [f"[ERROR] Latest track spec.md is empty: {display_path(path, root)}"]
     placeholders = placeholder_lines(text)
     if placeholders:
-        errors.append(f"[ERROR] Latest track spec.md still contains placeholders: {display_path(path, root)}")
+        errors.append(
+            f"[ERROR] Latest track spec.md still contains placeholders: {display_path(path, root)}"
+        )
         errors.extend(f"  {line_number}:{line}" for line_number, line in placeholders)
     if not meaningful_non_heading_lines(text):
         errors.append(
@@ -186,11 +211,15 @@ def validate_plan_file(path: Path, root: Path | None = None) -> list[str]:
         return [f"[ERROR] Latest track plan.md is empty: {display_path(path, root)}"]
     placeholders = placeholder_lines(text)
     if placeholders:
-        errors.append(f"[ERROR] Latest track plan.md still contains placeholders: {display_path(path, root)}")
+        errors.append(
+            f"[ERROR] Latest track plan.md still contains placeholders: {display_path(path, root)}"
+        )
         errors.extend(f"  {line_number}:{line}" for line_number, line in placeholders)
     # Task state validation is handled by verify_plan_progress (metadata.json SSoT sync)
     if not has_task_items(text):
-        errors.append(f"[ERROR] Latest track plan.md does not contain any task items: {display_path(path, root)}")
+        errors.append(
+            f"[ERROR] Latest track plan.md does not contain any task items: {display_path(path, root)}"
+        )
     return errors
 
 
@@ -198,7 +227,9 @@ def validate_verification_file(path: Path, root: Path | None = None) -> list[str
     text = path.read_text(encoding="utf-8")
     errors: list[str] = []
     if not text.strip():
-        return [f"[ERROR] Latest track verification.md is empty: {display_path(path, root)}"]
+        return [
+            f"[ERROR] Latest track verification.md is empty: {display_path(path, root)}"
+        ]
     placeholders = placeholder_lines(text)
     if placeholders:
         errors.append(

@@ -10,7 +10,6 @@ import re
 from pathlib import Path
 from typing import Any
 
-
 SETTINGS_PATH = Path(".claude/settings.json")
 SETTINGS_LOCAL_PATH = Path(".claude/settings.local.json")
 PERMISSION_EXTENSIONS_PATH = Path(".claude/permission-extensions.json")
@@ -22,9 +21,7 @@ REQUIRED_AGENT_FILES = {"orchestrator.md", "rust-implementation-lead.md"}
 EXTRA_CARGO_MAKE_ALLOW_RE = re.compile(
     r"^Bash\(cargo make (?P<task>[A-Za-z0-9][A-Za-z0-9_-]*)(?::\*)?\)$"
 )
-EXTRA_GIT_ALLOW_RE = re.compile(
-    r"^Bash\(git (?P<subcommand>[a-z][a-z-]*)(?::\*)?\)$"
-)
+EXTRA_GIT_ALLOW_RE = re.compile(r"^Bash\(git (?P<subcommand>[a-z][a-z-]*)(?::\*)?\)$")
 ALLOWED_EXTRA_GIT_SUBCOMMANDS = {
     "cat-file",
     "describe",
@@ -225,6 +222,7 @@ def git_subcommand_name(entry: str) -> str | None:
         return None
     return match.group("subcommand")
 
+
 # Baseline allow entries and forbidden entries both reserve task names so
 # extra_allow cannot re-approve them via a wider wildcard form.
 KNOWN_CARGO_MAKE_TASKS = {
@@ -319,7 +317,9 @@ def load_permission_extensions(path: Path) -> set[str]:
         raise ValueError(f"{path} must decode to a JSON object")
 
     entries = data.get("extra_allow", [])
-    if not isinstance(entries, list) or any(not isinstance(item, str) for item in entries):
+    if not isinstance(entries, list) or any(
+        not isinstance(item, str) for item in entries
+    ):
         raise ValueError(f"{path} field 'extra_allow' must be an array of strings")
     return set(entries)
 
@@ -368,7 +368,9 @@ def validate_permission_extensions(extra_allow: set[str], allow: set[str]) -> bo
                 )
                 failed = True
                 continue
-            emit_ok(f"{PERMISSION_EXTENSIONS_PATH}: allowed project cargo make extension: {entry}")
+            emit_ok(
+                f"{PERMISSION_EXTENSIONS_PATH}: allowed project cargo make extension: {entry}"
+            )
             continue
 
         subcommand = git_subcommand_name(entry)
@@ -380,7 +382,9 @@ def validate_permission_extensions(extra_allow: set[str], allow: set[str]) -> bo
                 )
                 failed = True
                 continue
-            emit_ok(f"{PERMISSION_EXTENSIONS_PATH}: allowed read-only git extension: {entry}")
+            emit_ok(
+                f"{PERMISSION_EXTENSIONS_PATH}: allowed read-only git extension: {entry}"
+            )
             continue
 
         emit_error(
@@ -425,7 +429,9 @@ def permission_set(settings: dict[str, Any], key: str) -> set[str]:
     if not isinstance(values, list):
         raise ValueError(f".claude/settings.json permissions.{key} must be an array")
     if any(not isinstance(item, str) for item in values):
-        raise ValueError(f".claude/settings.json permissions.{key} entries must be strings")
+        raise ValueError(
+            f".claude/settings.json permissions.{key} entries must be strings"
+        )
     return set(values)
 
 
@@ -465,7 +471,9 @@ def verify_allowlist(allow: set[str], extra_allow: set[str]) -> bool:
 
     for entry in sorted(FORBIDDEN_ALLOW):
         if entry in allow:
-            emit_error(f"{SETTINGS_PATH} contains {entry} - direct access would be silently allowed")
+            emit_error(
+                f"{SETTINGS_PATH} contains {entry} - direct access would be silently allowed"
+            )
             failed = True
         else:
             emit_ok(f"{SETTINGS_PATH}: {entry} absent")
@@ -475,7 +483,9 @@ def verify_allowlist(allow: set[str], extra_allow: set[str]) -> bool:
             continue
 
         if entry.startswith("Bash(") and "scripts/" in entry:
-            emit_error(f"{SETTINGS_PATH} contains {entry} - direct repo scripts must be routed through cargo make wrappers")
+            emit_error(
+                f"{SETTINGS_PATH} contains {entry} - direct repo scripts must be routed through cargo make wrappers"
+            )
             failed = True
             continue
 
@@ -586,9 +596,7 @@ def verify_no_local_settings_committed() -> bool:
         return False
 
     if result.returncode != 1:
-        emit_error(
-            f"git ls-files failed (exit {result.returncode}): {stderr_text}"
-        )
+        emit_error(f"git ls-files failed (exit {result.returncode}): {stderr_text}")
         return True
 
     if SETTINGS_LOCAL_PATH.is_file():

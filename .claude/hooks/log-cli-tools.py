@@ -11,7 +11,7 @@ import json
 import os
 import shlex
 import sys
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from typing import Any
 
 try:
@@ -153,7 +153,7 @@ def build_log_record(data: dict[str, Any]) -> dict[str, Any] | None:
 
     output_preview = truncate_preview(tool_response_output(data))
     record: dict[str, Any] = {
-        "timestamp": datetime.now(timezone.utc).isoformat(),
+        "timestamp": datetime.now(UTC).isoformat(),
         "tool": "Bash",
         "provider": provider,
         "command": command,
@@ -165,7 +165,9 @@ def build_log_record(data: dict[str, Any]) -> dict[str, Any] | None:
     return record
 
 
-def rotate_log_if_needed(log_path: str, max_generations: int = MAX_LOG_GENERATIONS) -> None:
+def rotate_log_if_needed(
+    log_path: str, max_generations: int = MAX_LOG_GENERATIONS
+) -> None:
     if not os.path.exists(log_path) or os.path.getsize(log_path) <= MAX_LOG_SIZE:
         return
     # Shift existing generations: .3 → delete, .2 → .3, .1 → .2, current → .1
@@ -202,7 +204,7 @@ def main() -> None:
                 fd = os.open(lock_path, os.O_WRONLY | os.O_CREAT | os.O_NOFOLLOW, 0o644)
                 lock_fd = os.fdopen(fd, "w")
                 fcntl.flock(lock_fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
-            except (OSError, IOError):
+            except OSError:
                 if lock_fd:
                     lock_fd.close()
                 sys.exit(0)

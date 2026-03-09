@@ -10,15 +10,22 @@ from _agent_profiles import provider_label, render_provider_example
 from _shared import load_stdin_json, print_hook_error, tool_input, tool_response_text
 
 PLAN_INPUT_KEYWORDS = [
-    "plan", "architecture", "spec",
-    "track:plan", "track",
-    "計画", "設計", "仕様",
+    "plan",
+    "architecture",
+    "spec",
+    "track:plan",
+    "track",
+    "計画",
+    "設計",
+    "仕様",
 ]
 
 PLAN_OUTPUT_KEYWORDS = [
-    "plan.md", "spec.md",
+    "plan.md",
+    "spec.md",
     "implementation plan",
-    "計画", "仕様",
+    "計画",
+    "仕様",
 ]
 
 EXCLUDED_SUBAGENT_TYPES = {"explore"}
@@ -38,7 +45,9 @@ def looks_like_plan_task(task_input: dict, tool_response: dict) -> bool:
     if subagent_type in EXCLUDED_SUBAGENT_TYPES:
         return False
 
-    combined_input = ((task_input.get("prompt") or "") + " " + (task_input.get("description") or "")).lower()
+    combined_input = (
+        (task_input.get("prompt") or "") + " " + (task_input.get("description") or "")
+    ).lower()
     response_text = tool_response_text(tool_response).lower()
 
     input_match = any(keyword in combined_input for keyword in PLAN_INPUT_KEYWORDS)

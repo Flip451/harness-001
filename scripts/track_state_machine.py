@@ -8,9 +8,11 @@ from __future__ import annotations
 
 import json
 import sys
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
+from track_markdown import render_plan
+from track_registry import collect_track_metadata, render_registry
 from track_schema import (
     COMMIT_HASH_RE,
     VALID_OVERRIDE_STATUSES,
@@ -19,8 +21,6 @@ from track_schema import (
     effective_track_status,
     parse_metadata_v2,
 )
-from track_markdown import render_plan
-from track_registry import collect_track_metadata, render_registry
 
 
 class TransitionError(Exception):
@@ -46,14 +46,16 @@ def _load_metadata(track_dir: Path) -> dict:
 
 def _save_metadata(track_dir: Path, data: dict, *, now: datetime | None = None) -> None:
     if now is None:
-        now = datetime.now(timezone.utc)
+        now = datetime.now(UTC)
     data["updated_at"] = now.isoformat()
 
     # Auto-clear override if all tasks are resolved (override incompatible with done)
     resolved = {"done", "skipped"}
     tasks = _as_list(data.get("tasks"))
-    if data.get("status_override") and tasks and all(
-        isinstance(t, dict) and t.get("status") in resolved for t in tasks
+    if (
+        data.get("status_override")
+        and tasks
+        and all(isinstance(t, dict) and t.get("status") in resolved for t in tasks)
     ):
         data["status_override"] = None
 
@@ -62,12 +64,16 @@ def _save_metadata(track_dir: Path, data: dict, *, now: datetime | None = None) 
     data["status"] = effective_track_status(meta)
 
     metadata_file = track_dir / "metadata.json"
-    metadata_file.write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    metadata_file.write_text(
+        json.dumps(data, indent=2, ensure_ascii=False) + "\n", encoding="utf-8"
+    )
 
 
 def _next_task_id(data: dict) -> str:
     """Generate the next sequential task ID."""
-    existing = [t.get("id", "") for t in _as_list(data.get("tasks")) if isinstance(t, dict)]
+    existing = [
+        t.get("id", "") for t in _as_list(data.get("tasks")) if isinstance(t, dict)
+    ]
     max_num = 0
     for tid in existing:
         if isinstance(tid, str) and tid.startswith("T") and tid[1:].isdigit():
@@ -178,7 +184,9 @@ def transition_task(
 
     # Validate commit_hash type and format before mutation
     if commit_hash is not None and not isinstance(commit_hash, str):
-        raise TransitionError(f"commit_hash must be a string, got {type(commit_hash).__name__}")
+        raise TransitionError(
+            f"commit_hash must be a string, got {type(commit_hash).__name__}"
+        )
     if commit_hash is not None and not COMMIT_HASH_RE.match(commit_hash):
         raise TransitionError(f"Invalid commit_hash format: '{commit_hash}'")
 
@@ -277,7 +285,11 @@ def sync_rendered_views(
     if track_id:
         dirs = [track_root / track_id]
     else:
-        dirs = sorted(p for p in track_root.iterdir() if p.is_dir()) if track_root.exists() else []
+        dirs = (
+            sorted(p for p in track_root.iterdir() if p.is_dir())
+            if track_root.exists()
+            else []
+        )
 
     for track_dir in dirs:
         metadata_file = track_dir / "metadata.json"
@@ -301,7 +313,9 @@ def sync_rendered_views(
     registry_content = render_registry(tracks)
     registry_path = root / "track" / "registry.md"
     registry_path.parent.mkdir(parents=True, exist_ok=True)
-    old_content = registry_path.read_text(encoding="utf-8") if registry_path.exists() else None
+    old_content = (
+        registry_path.read_text(encoding="utf-8") if registry_path.exists() else None
+    )
     if old_content != registry_content:
         registry_path.write_text(registry_content, encoding="utf-8")
         changed.append(registry_path)
@@ -323,14 +337,20 @@ def main(argv: list[str] | None = None) -> int:
 
     # transition subcommand
     tr = sub.add_parser("transition", help="Transition a task to a new status")
-    tr.add_argument("track_dir", help="Path to track directory (e.g. track/items/my-feature)")
+    tr.add_argument(
+        "track_dir", help="Path to track directory (e.g. track/items/my-feature)"
+    )
     tr.add_argument("task_id", help="Task ID (e.g. T001)")
     tr.add_argument("status", help="New status (todo, in_progress, done, skipped)")
     tr.add_argument("--commit-hash", default=None, help="Commit hash (for done status)")
 
     # sync-views subcommand
-    sv = sub.add_parser("sync-views", help="Render plan.md and registry.md from metadata.json")
-    sv.add_argument("--track-id", default=None, help="Sync only this track (default: all)")
+    sv = sub.add_parser(
+        "sync-views", help="Render plan.md and registry.md from metadata.json"
+    )
+    sv.add_argument(
+        "--track-id", default=None, help="Sync only this track (default: all)"
+    )
 
     args = parser.parse_args(argv)
 
@@ -340,7 +360,9 @@ def main(argv: list[str] | None = None) -> int:
             print(f"[ERROR] Track directory not found: {track_dir}", file=sys.stderr)
             return 1
         try:
-            transition_task(track_dir, args.task_id, args.status, commit_hash=args.commit_hash)
+            transition_task(
+                track_dir, args.task_id, args.status, commit_hash=args.commit_hash
+            )
         except TransitionError as e:
             print(f"[ERROR] {e}", file=sys.stderr)
             return 1

@@ -10,7 +10,6 @@ import subprocess
 import sys
 from pathlib import Path, PurePosixPath
 
-
 TRANSIENT_AUTOMATION_FILES = (
     ".takt/pending-add-paths.txt",
     ".takt/pending-note.md",
@@ -63,13 +62,22 @@ def load_stage_paths(path: Path) -> tuple[int, list[str] | None]:
 
         entry_path = PurePosixPath(entry)
         if entry_path.is_absolute():
-            print(f"[ERROR] Stage path list must use repo-relative paths: {entry}", file=sys.stderr)
+            print(
+                f"[ERROR] Stage path list must use repo-relative paths: {entry}",
+                file=sys.stderr,
+            )
             return 1, None
         if ".." in entry_path.parts:
-            print(f"[ERROR] Stage path list cannot escape the repo root: {entry}", file=sys.stderr)
+            print(
+                f"[ERROR] Stage path list cannot escape the repo root: {entry}",
+                file=sys.stderr,
+            )
             return 1, None
         if entry in {".", "./"}:
-            print(f"[ERROR] Stage path list cannot use whole-worktree pathspecs: {entry}", file=sys.stderr)
+            print(
+                f"[ERROR] Stage path list cannot use whole-worktree pathspecs: {entry}",
+                file=sys.stderr,
+            )
             return 1, None
         if entry.startswith(":"):
             print(
@@ -78,16 +86,25 @@ def load_stage_paths(path: Path) -> tuple[int, list[str] | None]:
             )
             return 1, None
         if any(char in entry for char in GLOB_MAGIC_CHARS):
-            print(f"[ERROR] Stage path list cannot use glob patterns: {entry}", file=sys.stderr)
+            print(
+                f"[ERROR] Stage path list cannot use glob patterns: {entry}",
+                file=sys.stderr,
+            )
             return 1, None
-        if any(transient_path == entry_path or entry_path in transient_path.parents for transient_path in transient_paths):
+        if any(
+            transient_path == entry_path or entry_path in transient_path.parents
+            for transient_path in transient_paths
+        ):
             print(
                 "[ERROR] Stage path list cannot include transient automation files or their parent directories: "
                 f"{entry}",
                 file=sys.stderr,
             )
             return 1, None
-        if any(entry_path == td or td in entry_path.parents or entry_path in td.parents for td in transient_dirs):
+        if any(
+            entry_path == td or td in entry_path.parents or entry_path in td.parents
+            for td in transient_dirs
+        ):
             print(
                 "[ERROR] Stage path list cannot include transient automation directories or their contents: "
                 f"{entry}",
@@ -99,7 +116,10 @@ def load_stage_paths(path: Path) -> tuple[int, list[str] | None]:
         stage_paths.append(entry)
 
     if not stage_paths:
-        print(f"[ERROR] Stage path list file has no usable entries: {path}", file=sys.stderr)
+        print(
+            f"[ERROR] Stage path list file has no usable entries: {path}",
+            file=sys.stderr,
+        )
         return 1, None
 
     return 0, stage_paths
@@ -146,7 +166,9 @@ def note_from_file(path: Path, *, cleanup: bool) -> int:
 
 
 def build_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(description="Git wrapper helpers for cargo-make exact tasks.")
+    parser = argparse.ArgumentParser(
+        description="Git wrapper helpers for cargo-make exact tasks."
+    )
     subparsers = parser.add_subparsers(dest="command", required=True)
 
     subparsers.add_parser(

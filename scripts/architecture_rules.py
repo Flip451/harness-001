@@ -75,7 +75,9 @@ def layer_rules(rules: dict) -> list[dict]:
             raise ValueError("layer 'crate' must be a non-empty string")
         if not isinstance(path, str) or not path:
             raise ValueError(f"layer '{crate}' must define a non-empty 'path'")
-        if not isinstance(may_depend_on, list) or any(not isinstance(item, str) or not item for item in may_depend_on):
+        if not isinstance(may_depend_on, list) or any(
+            not isinstance(item, str) or not item for item in may_depend_on
+        ):
             raise ValueError(f"layer '{crate}' has invalid 'may_depend_on' entries")
         if not isinstance(deny_reason, str):
             raise ValueError(f"layer '{crate}' has invalid 'deny_reason'")
@@ -96,7 +98,9 @@ def layer_rules(rules: dict) -> list[dict]:
 
     known_crates = {layer["crate"] for layer in normalized}
     for layer in normalized:
-        unknown = [crate for crate in layer["may_depend_on"] if crate not in known_crates]
+        unknown = [
+            crate for crate in layer["may_depend_on"] if crate not in known_crates
+        ]
         if unknown:
             raise ValueError(
                 f"layer '{layer['crate']}' references unknown dependencies: {', '.join(sorted(unknown))}"
@@ -132,7 +136,9 @@ def expected_deny_rules(rules: dict) -> list[dict]:
                 raise ValueError(
                     f"layer '{crate}' must define a non-empty 'deny_reason' when it has dependents"
                 )
-            derived.append({"crate": crate, "wrappers": wrappers, "reason": layer["deny_reason"]})
+            derived.append(
+                {"crate": crate, "wrappers": wrappers, "reason": layer["deny_reason"]}
+            )
     return derived
 
 
@@ -160,8 +166,12 @@ def parse_workspace_members(cargo_text: str) -> list[str]:
     members = workspace.get("members")
     if members is None:
         return []
-    if not isinstance(members, list) or any(not isinstance(item, str) or not item for item in members):
-        raise ValueError("Cargo.toml workspace.members must be an array of non-empty strings")
+    if not isinstance(members, list) or any(
+        not isinstance(item, str) or not item for item in members
+    ):
+        raise ValueError(
+            "Cargo.toml workspace.members must be an array of non-empty strings"
+        )
     return list(members)
 
 
@@ -191,8 +201,12 @@ def parse_deny_rules(deny_text: str) -> list[dict]:
         wrappers = entry.get("wrappers")
         reason = entry.get("reason")
         if not isinstance(crate, str) or not crate:
-            raise ValueError("deny.toml deny entry is missing required string field 'crate'")
-        if not isinstance(wrappers, list) or any(not isinstance(item, str) or not item for item in wrappers):
+            raise ValueError(
+                "deny.toml deny entry is missing required string field 'crate'"
+            )
+        if not isinstance(wrappers, list) or any(
+            not isinstance(item, str) or not item for item in wrappers
+        ):
             raise ValueError(f"deny.toml deny entry '{crate}' has invalid 'wrappers'")
         if not isinstance(reason, str):
             raise ValueError(f"deny.toml deny entry '{crate}' has invalid 'reason'")
@@ -228,7 +242,9 @@ def extract_workspace_map_block(claude_text: str) -> list[str]:
     if not in_section:
         raise ValueError("CLAUDE.md is missing the '## 7. Workspace Map' section")
     if not in_code_block:
-        raise ValueError("CLAUDE.md Workspace Map section is missing a ```text code block")
+        raise ValueError(
+            "CLAUDE.md Workspace Map section is missing a ```text code block"
+        )
     raise ValueError("CLAUDE.md Workspace Map code block is not closed")
 
 
@@ -299,7 +315,9 @@ def verify_claude_workspace_map(root: Path | None = None) -> list[str]:
     except ValueError as err:
         return [str(err)]
 
-    missing = [member for member in expected_members if member not in workspace_map_paths]
+    missing = [
+        member for member in expected_members if member not in workspace_map_paths
+    ]
     if missing:
         errors.append(
             "CLAUDE.md Workspace Map is missing workspace members: "
@@ -348,11 +366,15 @@ def verify_sync(root: Path | None = None) -> list[str]:
             )
 
     try:
-        actual_deny = sorted(parse_deny_rules(deny_text), key=lambda item: item["crate"])
+        actual_deny = sorted(
+            parse_deny_rules(deny_text), key=lambda item: item["crate"]
+        )
     except ValueError as err:
         errors.append(f"Failed to parse deny.toml: {err}")
     else:
-        expected_deny = sorted(expected_deny_rules(rules), key=lambda item: item["crate"])
+        expected_deny = sorted(
+            expected_deny_rules(rules), key=lambda item: item["crate"]
+        )
         if actual_deny != expected_deny:
             errors.append(
                 "deny.toml layer policy mismatch: "

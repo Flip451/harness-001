@@ -1,13 +1,11 @@
+import io
 import os
 import tempfile
 import unittest
 from contextlib import redirect_stdout
-import io
-
 from unittest import mock
 
 from test_helpers import load_hook_module, write_agent_profiles
-
 
 shared = load_hook_module("_shared")
 check_codex_before_write = load_hook_module("check-codex-before-write")
@@ -18,8 +16,12 @@ class PreToolHooksTest(unittest.TestCase):
     def with_profile(self, active_profile: str, mutator=None):
         temp_dir = tempfile.TemporaryDirectory()
         self.addCleanup(temp_dir.cleanup)
-        config_path = write_agent_profiles(temp_dir.name + "/agent-profiles.json", active_profile, mutator)
-        return mock.patch.dict(os.environ, {"CLAUDE_AGENT_PROFILES_PATH": str(config_path)})
+        config_path = write_agent_profiles(
+            temp_dir.name + "/agent-profiles.json", active_profile, mutator
+        )
+        return mock.patch.dict(
+            os.environ, {"CLAUDE_AGENT_PROFILES_PATH": str(config_path)}
+        )
 
     def test_check_codex_before_write_reads_structured_content(self) -> None:
         tool_input_data = {
@@ -35,10 +37,14 @@ class PreToolHooksTest(unittest.TestCase):
         self.assertTrue(should_suggest)
         self.assertEqual(
             reason,
-            check_codex_before_write.CONTENT_REASON_TEMPLATE.format(indicator="pub trait "),
+            check_codex_before_write.CONTENT_REASON_TEMPLATE.format(
+                indicator="pub trait "
+            ),
         )
 
-    def test_check_codex_before_write_uses_path_reason_when_content_is_generic(self) -> None:
+    def test_check_codex_before_write_uses_path_reason_when_content_is_generic(
+        self,
+    ) -> None:
         should_suggest, reason = check_codex_before_write.should_suggest_design_review(
             "libs/domain/src/lib.rs",
             "let x = 1;",
@@ -63,14 +69,18 @@ class PreToolHooksTest(unittest.TestCase):
             ),
         )
 
-    def test_suggest_gemini_research_escapes_shell_sensitive_query_in_example(self) -> None:
+    def test_suggest_gemini_research_escapes_shell_sensitive_query_in_example(
+        self,
+    ) -> None:
         query = 'latest "; rm -rf / #'
         message = suggest_gemini_research.build_research_suggestion(query)
 
         self.assertIn('gemini -p "Research: latest \\"; rm -rf / #"', message)
         self.assertNotIn("2>/dev/null", message)
 
-    def test_check_codex_before_write_message_uses_active_planner_provider(self) -> None:
+    def test_check_codex_before_write_message_uses_active_planner_provider(
+        self,
+    ) -> None:
         with self.with_profile("claude-heavy"):
             message = check_codex_before_write.build_consultation_message("reason")
 
@@ -88,7 +98,9 @@ class PreToolHooksTest(unittest.TestCase):
         stdout = io.StringIO()
 
         with mock.patch.dict(os.environ, {"TAKT_SESSION": "1"}, clear=False):
-            with mock.patch.object(check_codex_before_write, "load_stdin_json", return_value=data):
+            with mock.patch.object(
+                check_codex_before_write, "load_stdin_json", return_value=data
+            ):
                 with redirect_stdout(stdout):
                     with self.assertRaises(SystemExit) as exc:
                         check_codex_before_write.main()
@@ -98,7 +110,9 @@ class PreToolHooksTest(unittest.TestCase):
 
     def test_suggest_gemini_research_switches_to_active_research_provider(self) -> None:
         with self.with_profile("codex-heavy"):
-            message = suggest_gemini_research.build_research_suggestion("latest rust crates")
+            message = suggest_gemini_research.build_research_suggestion(
+                "latest rust crates"
+            )
 
         self.assertIn("Codex CLI", message)
         self.assertIn("Research this Rust topic: latest rust crates", message)

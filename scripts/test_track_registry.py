@@ -8,8 +8,8 @@ import unittest
 from pathlib import Path
 
 from track_registry import collect_track_metadata, render_registry, write_registry
-from verify_track_registry import verify_registry
 from track_state_machine import sync_rendered_views
+from verify_track_registry import verify_registry
 
 
 def _make_track(
@@ -28,7 +28,14 @@ def _make_track(
     track_dir.mkdir(parents=True, exist_ok=True)
 
     t = tasks or []
-    s = sections or [{"id": "s1", "title": "Section 1", "description": [], "task_ids": [tk["id"] for tk in t]}]
+    s = sections or [
+        {
+            "id": "s1",
+            "title": "Section 1",
+            "description": [],
+            "task_ids": [tk["id"] for tk in t],
+        }
+    ]
 
     data = {
         "schema_version": 2,
@@ -41,16 +48,22 @@ def _make_track(
         "tasks": t,
         "plan": {"summary": [], "sections": s},
     }
-    (track_dir / "metadata.json").write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+    (track_dir / "metadata.json").write_text(
+        json.dumps(data, indent=2) + "\n", encoding="utf-8"
+    )
     return track_dir
 
 
 def _task(id: str, status: str = "todo", commit_hash: str | None = None) -> dict:
-    return {"id": id, "description": f"Task {id}", "status": status, "commit_hash": commit_hash}
+    return {
+        "id": id,
+        "description": f"Task {id}",
+        "status": status,
+        "commit_hash": commit_hash,
+    }
 
 
 class TestCollectTrackMetadata(unittest.TestCase):
-
     def test_empty_track_items(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
@@ -96,7 +109,6 @@ class TestCollectTrackMetadata(unittest.TestCase):
 
 
 class TestRenderRegistry(unittest.TestCase):
-
     def test_render_registry_empty_tracks(self) -> None:
         output = render_registry([])
         self.assertIn("# Track Registry", output)
@@ -108,7 +120,8 @@ class TestRenderRegistry(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             _make_track(
-                root, "feat-001",
+                root,
+                "feat-001",
                 title="Feature One",
                 status="in_progress",
                 updated_at="2026-03-08T00:00:00Z",
@@ -127,14 +140,16 @@ class TestRenderRegistry(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             _make_track(
-                root, "feat-done",
+                root,
+                "feat-done",
                 title="Done Feature",
                 status="done",
                 updated_at="2026-03-07T00:00:00Z",
                 tasks=[_task("T001", "done", "abc1234")],
             )
             _make_track(
-                root, "feat-active",
+                root,
+                "feat-active",
                 title="Active Feature",
                 status="in_progress",
                 updated_at="2026-03-08T00:00:00Z",
@@ -151,10 +166,20 @@ class TestRenderRegistry(unittest.TestCase):
     def test_render_registry_deterministic_ordering(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            _make_track(root, "z-old", status="in_progress", updated_at="2026-03-01T00:00:00Z",
-                        tasks=[_task("T001", "in_progress")])
-            _make_track(root, "a-new", status="in_progress", updated_at="2026-03-08T00:00:00Z",
-                        tasks=[_task("T001", "in_progress")])
+            _make_track(
+                root,
+                "z-old",
+                status="in_progress",
+                updated_at="2026-03-01T00:00:00Z",
+                tasks=[_task("T001", "in_progress")],
+            )
+            _make_track(
+                root,
+                "a-new",
+                status="in_progress",
+                updated_at="2026-03-08T00:00:00Z",
+                tasks=[_task("T001", "in_progress")],
+            )
             tracks = collect_track_metadata(root)
             output1 = render_registry(tracks)
             output2 = render_registry(tracks)
@@ -167,10 +192,20 @@ class TestRenderRegistry(unittest.TestCase):
     def test_render_registry_current_focus_shows_latest_active(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            _make_track(root, "feat-old", status="in_progress", updated_at="2026-03-01T00:00:00Z",
-                        tasks=[_task("T001", "in_progress")])
-            _make_track(root, "feat-new", status="in_progress", updated_at="2026-03-08T00:00:00Z",
-                        tasks=[_task("T001", "in_progress")])
+            _make_track(
+                root,
+                "feat-old",
+                status="in_progress",
+                updated_at="2026-03-01T00:00:00Z",
+                tasks=[_task("T001", "in_progress")],
+            )
+            _make_track(
+                root,
+                "feat-new",
+                status="in_progress",
+                updated_at="2026-03-08T00:00:00Z",
+                tasks=[_task("T001", "in_progress")],
+            )
             tracks = collect_track_metadata(root)
             output = render_registry(tracks)
             self.assertIn("`feat-new`", output)
@@ -179,7 +214,8 @@ class TestRenderRegistry(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             _make_track(
-                root, "feat-blocked",
+                root,
+                "feat-blocked",
                 status="blocked",
                 updated_at="2026-03-08T00:00:00Z",
                 tasks=[_task("T001", "todo")],
@@ -193,14 +229,18 @@ class TestRenderRegistry(unittest.TestCase):
     def test_render_registry_next_command_for_planned_track(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            _make_track(root, "feat-planned", status="planned", updated_at="2026-03-08T00:00:00Z")
+            _make_track(
+                root,
+                "feat-planned",
+                status="planned",
+                updated_at="2026-03-08T00:00:00Z",
+            )
             tracks = collect_track_metadata(root)
             output = render_registry(tracks)
             self.assertIn("/track:implement", output)
 
 
 class TestWriteRegistry(unittest.TestCase):
-
     def test_write_registry_creates_file(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
@@ -214,21 +254,29 @@ class TestWriteRegistry(unittest.TestCase):
     def test_write_registry_with_tracks(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            _make_track(root, "feat-001", title="Feature One", status="in_progress",
-                        tasks=[_task("T001", "in_progress")])
+            _make_track(
+                root,
+                "feat-001",
+                title="Feature One",
+                status="in_progress",
+                tasks=[_task("T001", "in_progress")],
+            )
             path = write_registry(root)
             content = path.read_text(encoding="utf-8")
             self.assertIn("feat-001", content)
 
 
 class TestVerifyRegistry(unittest.TestCase):
-
     def test_verify_registry_in_sync(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             (root / "track" / "items").mkdir(parents=True)
-            _make_track(root, "feat-001", status="in_progress",
-                        tasks=[_task("T001", "in_progress")])
+            _make_track(
+                root,
+                "feat-001",
+                status="in_progress",
+                tasks=[_task("T001", "in_progress")],
+            )
             # Write registry from rendered output
             write_registry(root)
             results = verify_registry(root)
@@ -239,8 +287,12 @@ class TestVerifyRegistry(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             (root / "track" / "items").mkdir(parents=True)
-            _make_track(root, "feat-001", status="in_progress",
-                        tasks=[_task("T001", "in_progress")])
+            _make_track(
+                root,
+                "feat-001",
+                status="in_progress",
+                tasks=[_task("T001", "in_progress")],
+            )
             # Write stale registry
             registry_path = root / "track" / "registry.md"
             registry_path.write_text("# Stale content\n", encoding="utf-8")
@@ -256,13 +308,23 @@ class TestVerifyRegistry(unittest.TestCase):
 
 
 class TestSyncRenderedViewsRegistry(unittest.TestCase):
-
     def test_sync_rendered_views_updates_registry(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            _make_track(root, "feat-001", status="in_progress",
-                        tasks=[_task("T001", "in_progress")],
-                        sections=[{"id": "s1", "title": "Section", "description": [], "task_ids": ["T001"]}])
+            _make_track(
+                root,
+                "feat-001",
+                status="in_progress",
+                tasks=[_task("T001", "in_progress")],
+                sections=[
+                    {
+                        "id": "s1",
+                        "title": "Section",
+                        "description": [],
+                        "task_ids": ["T001"],
+                    }
+                ],
+            )
             changed = sync_rendered_views(root)
             paths = [p.name for p in changed]
             self.assertIn("plan.md", paths)
@@ -274,9 +336,20 @@ class TestSyncRenderedViewsRegistry(unittest.TestCase):
     def test_sync_rendered_views_skips_unchanged_registry(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            _make_track(root, "feat-001", status="in_progress",
-                        tasks=[_task("T001", "in_progress")],
-                        sections=[{"id": "s1", "title": "Section", "description": [], "task_ids": ["T001"]}])
+            _make_track(
+                root,
+                "feat-001",
+                status="in_progress",
+                tasks=[_task("T001", "in_progress")],
+                sections=[
+                    {
+                        "id": "s1",
+                        "title": "Section",
+                        "description": [],
+                        "task_ids": ["T001"],
+                    }
+                ],
+            )
             # First sync writes registry
             sync_rendered_views(root)
             # Second sync should not include registry.md in changed (content unchanged)
@@ -286,12 +359,12 @@ class TestSyncRenderedViewsRegistry(unittest.TestCase):
 
 
 class TestArchivedTracks(unittest.TestCase):
-
     def test_archived_track_appears_in_archived_section(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             _make_track(
-                root, "feat-old",
+                root,
+                "feat-old",
                 title="Old Feature",
                 status="archived",
                 updated_at="2026-03-01T00:00:00Z",
@@ -307,7 +380,8 @@ class TestArchivedTracks(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             _make_track(
-                root, "feat-archived",
+                root,
+                "feat-archived",
                 title="Archived Feature",
                 status="archived",
                 updated_at="2026-03-01T00:00:00Z",
@@ -316,8 +390,12 @@ class TestArchivedTracks(unittest.TestCase):
             tracks = collect_track_metadata(root)
             output = render_registry(tracks)
             # Should not appear between Active Tracks and Completed Tracks headers
-            active_section = output.split("## Active Tracks")[1].split("## Completed Tracks")[0]
-            completed_section = output.split("## Completed Tracks")[1].split("## Archived Tracks")[0]
+            active_section = output.split("## Active Tracks")[1].split(
+                "## Completed Tracks"
+            )[0]
+            completed_section = output.split("## Completed Tracks")[1].split(
+                "## Archived Tracks"
+            )[0]
             self.assertNotIn("feat-archived", active_section)
             self.assertNotIn("feat-archived", completed_section)
 
@@ -325,7 +403,8 @@ class TestArchivedTracks(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             _make_track(
-                root, "feat-archived",
+                root,
+                "feat-archived",
                 title="Archived Feature",
                 status="archived",
                 updated_at="2026-03-08T00:00:00Z",
@@ -343,15 +422,27 @@ class TestArchivedTracks(unittest.TestCase):
     def test_mixed_active_completed_archived(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            _make_track(root, "feat-active", status="in_progress",
-                        updated_at="2026-03-08T00:00:00Z",
-                        tasks=[_task("T001", "in_progress")])
-            _make_track(root, "feat-done", status="done",
-                        updated_at="2026-03-07T00:00:00Z",
-                        tasks=[_task("T001", "done", "abc1234")])
-            _make_track(root, "feat-archived", status="archived",
-                        updated_at="2026-03-01T00:00:00Z",
-                        tasks=[_task("T001", "done", "def5678")])
+            _make_track(
+                root,
+                "feat-active",
+                status="in_progress",
+                updated_at="2026-03-08T00:00:00Z",
+                tasks=[_task("T001", "in_progress")],
+            )
+            _make_track(
+                root,
+                "feat-done",
+                status="done",
+                updated_at="2026-03-07T00:00:00Z",
+                tasks=[_task("T001", "done", "abc1234")],
+            )
+            _make_track(
+                root,
+                "feat-archived",
+                status="archived",
+                updated_at="2026-03-01T00:00:00Z",
+                tasks=[_task("T001", "done", "def5678")],
+            )
             tracks = collect_track_metadata(root)
             output = render_registry(tracks)
             # All three sections should have content
@@ -361,7 +452,6 @@ class TestArchivedTracks(unittest.TestCase):
 
 
 class TestCollectEdgeCases(unittest.TestCase):
-
     def test_track_items_is_file_not_dir(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
@@ -392,7 +482,6 @@ class TestCollectEdgeCases(unittest.TestCase):
 
 
 class TestVerifyRegistryMain(unittest.TestCase):
-
     def test_main_returns_zero_when_in_sync(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)

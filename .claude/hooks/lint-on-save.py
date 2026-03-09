@@ -39,7 +39,9 @@ def _lock_file_for_project(project_dir_path: str) -> str:
 
 
 def validate_path(file_path: str) -> bool:
-    return bool(file_path) and len(file_path) <= MAX_PATH_LENGTH and ".." not in file_path
+    return (
+        bool(file_path) and len(file_path) <= MAX_PATH_LENGTH and ".." not in file_path
+    )
 
 
 def get_file_path(data: dict) -> str | None:
@@ -59,7 +61,9 @@ def looks_like_windows_path(path: str) -> bool:
 
 
 def relative_project_path(file_path: str, current_project_dir: str) -> str:
-    if looks_like_windows_path(file_path) or looks_like_windows_path(current_project_dir):
+    if looks_like_windows_path(file_path) or looks_like_windows_path(
+        current_project_dir
+    ):
         path = PureWindowsPath(file_path)
         project = PureWindowsPath(current_project_dir)
         if not path.is_absolute():
@@ -104,7 +108,15 @@ def host_to_container_path(host_path: str, project_dir: str) -> str:
 def is_daemon_running(project_dir: str) -> bool:
     try:
         result = subprocess.run(
-            ["docker", "compose", "ps", "--status", "running", "-q", TOOLS_DAEMON_SERVICE],
+            [
+                "docker",
+                "compose",
+                "ps",
+                "--status",
+                "running",
+                "-q",
+                TOOLS_DAEMON_SERVICE,
+            ],
             cwd=project_dir,
             capture_output=True,
             text=True,
@@ -116,12 +128,19 @@ def is_daemon_running(project_dir: str) -> bool:
 
 
 def run_in_daemon(
-    cmd: list[str], workdir: str, project_dir: str, timeout: int = _CLIPPY_TIMEOUT,
+    cmd: list[str],
+    workdir: str,
+    project_dir: str,
+    timeout: int = _CLIPPY_TIMEOUT,
 ) -> tuple[int, str, str]:
     container_workdir = host_to_container_path(workdir, project_dir)
     full_cmd = [
-        "docker", "compose", "exec", "-T",
-        "--workdir", container_workdir,
+        "docker",
+        "compose",
+        "exec",
+        "-T",
+        "--workdir",
+        container_workdir,
         TOOLS_DAEMON_SERVICE,
         *cmd,
     ]
@@ -141,7 +160,11 @@ def run_in_daemon(
 
 
 def build_lint_message(rel_path: str, issues: list[str]) -> str:
-    return f"{LINT_ON_SAVE_PREFIX} Issues in {rel_path}: " + " | ".join(issues[:2]) + f" {LINT_ON_SAVE_SUFFIX}"
+    return (
+        f"{LINT_ON_SAVE_PREFIX} Issues in {rel_path}: "
+        + " | ".join(issues[:2])
+        + f" {LINT_ON_SAVE_SUFFIX}"
+    )
 
 
 def build_hook_output(message: str) -> str:
@@ -182,13 +205,15 @@ def main() -> None:
             try:
                 lock_fd = open(_lock_file_for_project(current_project_dir), "w")
                 fcntl.flock(lock_fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
-            except (OSError, IOError):
+            except OSError:
                 if lock_fd:
                     lock_fd.close()
                 sys.exit(0)
 
         try:
-            resolved_file_path = str(resolve_project_path(file_path, current_project_dir))
+            resolved_file_path = str(
+                resolve_project_path(file_path, current_project_dir)
+            )
             crate_dir = find_cargo_manifest(resolved_file_path) or current_project_dir
             rel_path = relative_project_path(file_path, current_project_dir)
             container_file_path = host_to_container_path(file_path, current_project_dir)
@@ -201,7 +226,9 @@ def main() -> None:
                 timeout=_RUSTFMT_TIMEOUT,
             )
             if ret != 0:
-                issues.append(f"rustfmt failed: {(stderr or stdout or 'unknown error')[:1500]}")
+                issues.append(
+                    f"rustfmt failed: {(stderr or stdout or 'unknown error')[:1500]}"
+                )
 
             ret, stdout, stderr = run_in_daemon(
                 ["cargo", "check", "--all-targets"],
@@ -210,7 +237,9 @@ def main() -> None:
                 timeout=_CLIPPY_TIMEOUT,
             )
             if ret != 0:
-                issues.append(f"cargo check: {(stderr or stdout or 'unknown error')[:1500]}")
+                issues.append(
+                    f"cargo check: {(stderr or stdout or 'unknown error')[:1500]}"
+                )
 
             if issues:
                 print(build_hook_output(build_lint_message(rel_path, issues)))

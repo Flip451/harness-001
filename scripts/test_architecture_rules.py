@@ -14,9 +14,24 @@ class ArchitectureRulesTest(unittest.TestCase):
         rules = {
             "version": 1,
             "layers": [
-                {"crate": "domain", "path": "libs/domain", "may_depend_on": [], "deny_reason": "domain"},
-                {"crate": "usecase", "path": "libs/usecase", "may_depend_on": ["domain"], "deny_reason": "usecase"},
-                {"crate": "api", "path": "apps/api", "may_depend_on": ["usecase"], "deny_reason": ""},
+                {
+                    "crate": "domain",
+                    "path": "libs/domain",
+                    "may_depend_on": [],
+                    "deny_reason": "domain",
+                },
+                {
+                    "crate": "usecase",
+                    "path": "libs/usecase",
+                    "may_depend_on": ["domain"],
+                    "deny_reason": "usecase",
+                },
+                {
+                    "crate": "api",
+                    "path": "apps/api",
+                    "may_depend_on": ["usecase"],
+                    "deny_reason": "",
+                },
             ],
         }
 
@@ -32,9 +47,24 @@ class ArchitectureRulesTest(unittest.TestCase):
         rules = {
             "version": 1,
             "layers": [
-                {"crate": "domain", "path": "libs/domain", "may_depend_on": [], "deny_reason": "domain"},
-                {"crate": "usecase", "path": "libs/usecase", "may_depend_on": ["domain"], "deny_reason": "usecase"},
-                {"crate": "api", "path": "apps/api", "may_depend_on": ["usecase"], "deny_reason": ""},
+                {
+                    "crate": "domain",
+                    "path": "libs/domain",
+                    "may_depend_on": [],
+                    "deny_reason": "domain",
+                },
+                {
+                    "crate": "usecase",
+                    "path": "libs/usecase",
+                    "may_depend_on": ["domain"],
+                    "deny_reason": "usecase",
+                },
+                {
+                    "crate": "api",
+                    "path": "apps/api",
+                    "may_depend_on": ["usecase"],
+                    "deny_reason": "",
+                },
             ],
         }
 
@@ -57,9 +87,24 @@ class ArchitectureRulesTest(unittest.TestCase):
                     {
                         "version": 1,
                         "layers": [
-                            {"crate": "domain", "path": "libs/domain", "may_depend_on": [], "deny_reason": "domain"},
-                            {"crate": "usecase", "path": "libs/usecase", "may_depend_on": ["domain"], "deny_reason": "usecase"},
-                            {"crate": "api", "path": "apps/api", "may_depend_on": ["usecase"], "deny_reason": ""},
+                            {
+                                "crate": "domain",
+                                "path": "libs/domain",
+                                "may_depend_on": [],
+                                "deny_reason": "domain",
+                            },
+                            {
+                                "crate": "usecase",
+                                "path": "libs/usecase",
+                                "may_depend_on": ["domain"],
+                                "deny_reason": "usecase",
+                            },
+                            {
+                                "crate": "api",
+                                "path": "apps/api",
+                                "may_depend_on": ["usecase"],
+                                "deny_reason": "",
+                            },
                         ],
                     },
                     ensure_ascii=False,
@@ -103,7 +148,12 @@ class ArchitectureRulesTest(unittest.TestCase):
                     {
                         "version": 1,
                         "layers": [
-                            {"crate": "domain", "path": "libs/domain", "may_depend_on": [], "deny_reason": "domain"},
+                            {
+                                "crate": "domain",
+                                "path": "libs/domain",
+                                "may_depend_on": [],
+                                "deny_reason": "domain",
+                            },
                         ],
                     },
                     ensure_ascii=False,
@@ -112,7 +162,9 @@ class ArchitectureRulesTest(unittest.TestCase):
                 + "\n",
                 encoding="utf-8",
             )
-            (root / "Cargo.toml").write_text("[workspace]\nmembers = [\"libs/other\"]\n", encoding="utf-8")
+            (root / "Cargo.toml").write_text(
+                '[workspace]\nmembers = ["libs/other"]\n', encoding="utf-8"
+            )
             (root / "deny.toml").write_text("deny = []\n", encoding="utf-8")
 
             errors = architecture_rules.verify_sync(root)
@@ -130,8 +182,18 @@ class ArchitectureRulesTest(unittest.TestCase):
                     {
                         "version": 1,
                         "layers": [
-                            {"crate": "domain", "path": "libs/domain", "may_depend_on": [], "deny_reason": "domain"},
-                            {"crate": "usecase", "path": "libs/usecase", "may_depend_on": ["domain"], "deny_reason": "usecase"},
+                            {
+                                "crate": "domain",
+                                "path": "libs/domain",
+                                "may_depend_on": [],
+                                "deny_reason": "domain",
+                            },
+                            {
+                                "crate": "usecase",
+                                "path": "libs/usecase",
+                                "may_depend_on": ["domain"],
+                                "deny_reason": "usecase",
+                            },
                         ],
                     },
                     ensure_ascii=False,
@@ -177,8 +239,18 @@ class ArchitectureRulesTest(unittest.TestCase):
                     {
                         "version": 1,
                         "layers": [
-                            {"crate": "domain", "path": "libs/domain", "may_depend_on": [], "deny_reason": "domain"},
-                            {"crate": "usecase", "path": "libs/usecase", "may_depend_on": ["domain"], "deny_reason": "usecase"},
+                            {
+                                "crate": "domain",
+                                "path": "libs/domain",
+                                "may_depend_on": [],
+                                "deny_reason": "domain",
+                            },
+                            {
+                                "crate": "usecase",
+                                "path": "libs/usecase",
+                                "may_depend_on": ["domain"],
+                                "deny_reason": "usecase",
+                            },
                         ],
                     },
                     ensure_ascii=False,
@@ -223,7 +295,12 @@ class ArchitectureRulesTest(unittest.TestCase):
                     {
                         "version": 1,
                         "layers": [
-                            {"crate": "domain", "path": "libs/domain", "may_depend_on": [], "deny_reason": "domain"},
+                            {
+                                "crate": "domain",
+                                "path": "libs/domain",
+                                "may_depend_on": [],
+                                "deny_reason": "domain",
+                            },
                         ],
                     },
                     ensure_ascii=False,
@@ -232,7 +309,9 @@ class ArchitectureRulesTest(unittest.TestCase):
                 + "\n",
                 encoding="utf-8",
             )
-            (root / "Cargo.toml").write_text("[workspace\nmembers = [\"libs/domain\"]\n", encoding="utf-8")
+            (root / "Cargo.toml").write_text(
+                '[workspace\nmembers = ["libs/domain"]\n', encoding="utf-8"
+            )
             (root / "deny.toml").write_text("deny = []\n", encoding="utf-8")
 
             errors = architecture_rules.verify_sync(root)
@@ -249,9 +328,24 @@ class ArchitectureRulesTest(unittest.TestCase):
                     {
                         "version": 1,
                         "layers": [
-                            {"crate": "domain", "path": "libs/domain", "may_depend_on": [], "deny_reason": "domain"},
-                            {"crate": "usecase", "path": "libs/usecase", "may_depend_on": ["domain"], "deny_reason": "usecase"},
-                            {"crate": "api", "path": "apps/api", "may_depend_on": ["usecase"], "deny_reason": ""},
+                            {
+                                "crate": "domain",
+                                "path": "libs/domain",
+                                "may_depend_on": [],
+                                "deny_reason": "domain",
+                            },
+                            {
+                                "crate": "usecase",
+                                "path": "libs/usecase",
+                                "may_depend_on": ["domain"],
+                                "deny_reason": "usecase",
+                            },
+                            {
+                                "crate": "api",
+                                "path": "apps/api",
+                                "may_depend_on": ["usecase"],
+                                "deny_reason": "",
+                            },
                         ],
                     },
                     ensure_ascii=False,
@@ -285,7 +379,9 @@ class ArchitectureRulesTest(unittest.TestCase):
 
             self.assertEqual(architecture_rules.verify_sync(root), [])
 
-    def test_claude_workspace_map_paths_extract_workspace_members_from_tree(self) -> None:
+    def test_claude_workspace_map_paths_extract_workspace_members_from_tree(
+        self,
+    ) -> None:
         claude_text = "\n".join(
             [
                 "## 7. Workspace Map",
@@ -332,8 +428,18 @@ class ArchitectureRulesTest(unittest.TestCase):
                     {
                         "version": 1,
                         "layers": [
-                            {"crate": "domain", "path": "libs/domain", "may_depend_on": [], "deny_reason": "domain"},
-                            {"crate": "api", "path": "apps/api", "may_depend_on": ["domain"], "deny_reason": ""},
+                            {
+                                "crate": "domain",
+                                "path": "libs/domain",
+                                "may_depend_on": [],
+                                "deny_reason": "domain",
+                            },
+                            {
+                                "crate": "api",
+                                "path": "apps/api",
+                                "may_depend_on": ["domain"],
+                                "deny_reason": "",
+                            },
                         ],
                     },
                     ensure_ascii=False,
@@ -371,8 +477,18 @@ class ArchitectureRulesTest(unittest.TestCase):
                     {
                         "version": 1,
                         "layers": [
-                            {"crate": "domain", "path": "libs/domain", "may_depend_on": [], "deny_reason": "domain"},
-                            {"crate": "api", "path": "apps/api", "may_depend_on": ["domain"], "deny_reason": ""},
+                            {
+                                "crate": "domain",
+                                "path": "libs/domain",
+                                "may_depend_on": [],
+                                "deny_reason": "domain",
+                            },
+                            {
+                                "crate": "api",
+                                "path": "apps/api",
+                                "may_depend_on": ["domain"],
+                                "deny_reason": "",
+                            },
                         ],
                     },
                     ensure_ascii=False,
@@ -451,7 +567,9 @@ class ArchitectureRulesTest(unittest.TestCase):
     def test_parse_workspace_members_reports_missing_tomllib_gracefully(self) -> None:
         with mock.patch.object(architecture_rules, "tomllib", None):
             with self.assertRaisesRegex(ValueError, "requires Python 3.11\\+"):
-                architecture_rules.parse_workspace_members("[workspace]\nmembers = [\"libs/domain\"]\n")
+                architecture_rules.parse_workspace_members(
+                    '[workspace]\nmembers = ["libs/domain"]\n'
+                )
 
     def test_layer_rules_rejects_non_dict_entry(self) -> None:
         with self.assertRaisesRegex(ValueError, "each layer entry must be an object"):
@@ -461,8 +579,18 @@ class ArchitectureRulesTest(unittest.TestCase):
         rules = {
             "version": 1,
             "layers": [
-                {"crate": "domain", "path": "libs/domain", "may_depend_on": [], "deny_reason": "domain"},
-                {"crate": "domain", "path": "libs/other", "may_depend_on": [], "deny_reason": "duplicate"},
+                {
+                    "crate": "domain",
+                    "path": "libs/domain",
+                    "may_depend_on": [],
+                    "deny_reason": "domain",
+                },
+                {
+                    "crate": "domain",
+                    "path": "libs/other",
+                    "may_depend_on": [],
+                    "deny_reason": "duplicate",
+                },
             ],
         }
 
@@ -473,8 +601,18 @@ class ArchitectureRulesTest(unittest.TestCase):
         rules = {
             "version": 1,
             "layers": [
-                {"crate": "domain", "path": "libs/domain", "may_depend_on": [], "deny_reason": "domain"},
-                {"crate": "usecase", "path": "libs/domain", "may_depend_on": ["domain"], "deny_reason": "usecase"},
+                {
+                    "crate": "domain",
+                    "path": "libs/domain",
+                    "may_depend_on": [],
+                    "deny_reason": "domain",
+                },
+                {
+                    "crate": "usecase",
+                    "path": "libs/domain",
+                    "may_depend_on": ["domain"],
+                    "deny_reason": "usecase",
+                },
             ],
         }
 
@@ -485,7 +623,12 @@ class ArchitectureRulesTest(unittest.TestCase):
         rules = {
             "version": 1,
             "layers": [
-                {"crate": "usecase", "path": "libs/usecase", "may_depend_on": ["nonexistent"], "deny_reason": "usecase"},
+                {
+                    "crate": "usecase",
+                    "path": "libs/usecase",
+                    "may_depend_on": ["nonexistent"],
+                    "deny_reason": "usecase",
+                },
             ],
         }
 
@@ -496,19 +639,36 @@ class ArchitectureRulesTest(unittest.TestCase):
         rules = {
             "version": 1,
             "layers": [
-                {"crate": "domain", "path": "libs/domain", "may_depend_on": ["domain"], "deny_reason": "domain"},
+                {
+                    "crate": "domain",
+                    "path": "libs/domain",
+                    "may_depend_on": ["domain"],
+                    "deny_reason": "domain",
+                },
             ],
         }
 
         with self.assertRaisesRegex(ValueError, "cannot depend on itself"):
             architecture_rules.layer_rules(rules)
 
-    def test_expected_deny_rules_rejects_empty_reason_for_referenced_layer(self) -> None:
+    def test_expected_deny_rules_rejects_empty_reason_for_referenced_layer(
+        self,
+    ) -> None:
         rules = {
             "version": 1,
             "layers": [
-                {"crate": "domain", "path": "libs/domain", "may_depend_on": [], "deny_reason": ""},
-                {"crate": "usecase", "path": "libs/usecase", "may_depend_on": ["domain"], "deny_reason": "usecase"},
+                {
+                    "crate": "domain",
+                    "path": "libs/domain",
+                    "may_depend_on": [],
+                    "deny_reason": "",
+                },
+                {
+                    "crate": "usecase",
+                    "path": "libs/usecase",
+                    "may_depend_on": ["domain"],
+                    "deny_reason": "usecase",
+                },
             ],
         }
 
@@ -521,17 +681,24 @@ class ArchitectureRulesTest(unittest.TestCase):
             docs_dir = root / "docs"
             docs_dir.mkdir(parents=True, exist_ok=True)
             (docs_dir / "architecture-rules.json").write_text(
-                json.dumps({"version": 1, "layers": []}, ensure_ascii=False, indent=2) + "\n",
+                json.dumps({"version": 1, "layers": []}, ensure_ascii=False, indent=2)
+                + "\n",
                 encoding="utf-8",
             )
-            (root / "Cargo.toml").write_text("[workspace]\nmembers = []\n", encoding="utf-8")
+            (root / "Cargo.toml").write_text(
+                "[workspace]\nmembers = []\n", encoding="utf-8"
+            )
             (root / "deny.toml").write_text("deny = []\n", encoding="utf-8")
 
             stdout = io.StringIO()
             stderr = io.StringIO()
             with redirect_stdout(stdout), redirect_stderr(stderr):
-                with mock.patch.object(architecture_rules, "project_root", return_value=root):
-                    code = architecture_rules.main(["architecture_rules.py", "verify-sync"])
+                with mock.patch.object(
+                    architecture_rules, "project_root", return_value=root
+                ):
+                    code = architecture_rules.main(
+                        ["architecture_rules.py", "verify-sync"]
+                    )
 
         self.assertEqual(code, 1)
         self.assertEqual(stdout.getvalue(), "")

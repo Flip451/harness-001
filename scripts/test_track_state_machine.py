@@ -5,24 +5,28 @@ from __future__ import annotations
 import json
 import tempfile
 import unittest
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 from track_state_machine import (
+    TransitionError,
     add_task,
     next_open_task,
-    task_counts,
-    transition_task,
     set_track_override,
     sync_rendered_views,
-    TransitionError,
+    task_counts,
+    transition_task,
 )
 
 
-def _write_v2_metadata(track_dir: Path, *, tasks: list[dict] | None = None,
-                        sections: list[dict] | None = None,
-                        status: str = "planned",
-                        status_override: dict | None = None) -> None:
+def _write_v2_metadata(
+    track_dir: Path,
+    *,
+    tasks: list[dict] | None = None,
+    sections: list[dict] | None = None,
+    status: str = "planned",
+    status_override: dict | None = None,
+) -> None:
     t = tasks or []
     s = sections or []
     data = {
@@ -36,7 +40,9 @@ def _write_v2_metadata(track_dir: Path, *, tasks: list[dict] | None = None,
         "tasks": t,
         "plan": {"summary": [], "sections": s},
     }
-    (track_dir / "metadata.json").write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+    (track_dir / "metadata.json").write_text(
+        json.dumps(data, indent=2) + "\n", encoding="utf-8"
+    )
 
 
 def _read_metadata(track_dir: Path) -> dict:
@@ -44,7 +50,12 @@ def _read_metadata(track_dir: Path) -> dict:
 
 
 def _task(id: str, status: str = "todo", commit_hash: str | None = None) -> dict:
-    return {"id": id, "description": f"Task {id}", "status": status, "commit_hash": commit_hash}
+    return {
+        "id": id,
+        "description": f"Task {id}",
+        "status": status,
+        "commit_hash": commit_hash,
+    }
 
 
 def _section(id: str = "s1", task_ids: list[str] | None = None) -> dict:
@@ -202,7 +213,14 @@ class TestTransitionTask(unittest.TestCase):
             track_dir.mkdir(parents=True)
             _write_v2_metadata(
                 track_dir,
-                tasks=[{"id": "T001", "description": "task", "status": "skipped", "commit_hash": None}],
+                tasks=[
+                    {
+                        "id": "T001",
+                        "description": "task",
+                        "status": "skipped",
+                        "commit_hash": None,
+                    }
+                ],
                 sections=[_section("s1", ["T001"])],
                 status="done",
             )
@@ -219,7 +237,14 @@ class TestTransitionTask(unittest.TestCase):
             track_dir.mkdir(parents=True)
             _write_v2_metadata(
                 track_dir,
-                tasks=[{"id": "T001", "description": "task", "status": "skipped", "commit_hash": None}],
+                tasks=[
+                    {
+                        "id": "T001",
+                        "description": "task",
+                        "status": "skipped",
+                        "commit_hash": None,
+                    }
+                ],
                 sections=[_section("s1", ["T001"])],
                 status="done",
             )
@@ -284,7 +309,7 @@ class TestTransitionTask(unittest.TestCase):
                 sections=[_section("s1", ["T001"])],
             )
 
-            now = datetime(2026, 3, 9, 10, 0, 0, tzinfo=timezone.utc)
+            now = datetime(2026, 3, 9, 10, 0, 0, tzinfo=UTC)
             transition_task(track_dir, "T001", "in_progress", now=now)
 
             data = _read_metadata(track_dir)
@@ -340,14 +365,20 @@ class TestSetTrackOverride(unittest.TestCase):
             with self.assertRaises(TransitionError):
                 set_track_override(track_dir, "blocked", reason="test")
 
-
     def test_blocked_fails_when_all_skipped(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             track_dir = Path(tmp) / "track" / "items" / "demo"
             track_dir.mkdir(parents=True)
             _write_v2_metadata(
                 track_dir,
-                tasks=[{"id": "T001", "description": "task", "status": "skipped", "commit_hash": None}],
+                tasks=[
+                    {
+                        "id": "T001",
+                        "description": "task",
+                        "status": "skipped",
+                        "commit_hash": None,
+                    }
+                ],
                 sections=[_section("s1", ["T001"])],
                 status="done",
             )
@@ -659,14 +690,17 @@ class TestSyncRenderedViews(unittest.TestCase):
 
 
 class TestNextOpenTask(unittest.TestCase):
-
     def test_next_open_task_returns_first_todo(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             track_dir = Path(tmp) / "track" / "items" / "demo"
             track_dir.mkdir(parents=True)
             _write_v2_metadata(
                 track_dir,
-                tasks=[_task("T001", "done", "abc1234"), _task("T002", "todo"), _task("T003", "todo")],
+                tasks=[
+                    _task("T001", "done", "abc1234"),
+                    _task("T002", "todo"),
+                    _task("T003", "todo"),
+                ],
                 sections=[_section("s1", ["T001", "T002", "T003"])],
                 status="in_progress",
             )
@@ -680,7 +714,11 @@ class TestNextOpenTask(unittest.TestCase):
             track_dir.mkdir(parents=True)
             _write_v2_metadata(
                 track_dir,
-                tasks=[_task("T001", "done", "abc1234"), _task("T002", "in_progress"), _task("T003", "todo")],
+                tasks=[
+                    _task("T001", "done", "abc1234"),
+                    _task("T002", "in_progress"),
+                    _task("T003", "todo"),
+                ],
                 sections=[_section("s1", ["T001", "T002", "T003"])],
                 status="in_progress",
             )
@@ -694,7 +732,10 @@ class TestNextOpenTask(unittest.TestCase):
             track_dir.mkdir(parents=True)
             _write_v2_metadata(
                 track_dir,
-                tasks=[_task("T001", "done", "abc1234"), _task("T002", "done", "def5678")],
+                tasks=[
+                    _task("T001", "done", "abc1234"),
+                    _task("T002", "done", "def5678"),
+                ],
                 sections=[_section("s1", ["T001", "T002"])],
                 status="done",
             )
@@ -717,7 +758,11 @@ class TestNextOpenTask(unittest.TestCase):
             # tasks array: T003 before T002, but plan section orders T002 first
             _write_v2_metadata(
                 track_dir,
-                tasks=[_task("T001", "done", "abc1234"), _task("T003", "todo"), _task("T002", "todo")],
+                tasks=[
+                    _task("T001", "done", "abc1234"),
+                    _task("T003", "todo"),
+                    _task("T002", "todo"),
+                ],
                 sections=[_section("s1", ["T001", "T002", "T003"])],
                 status="in_progress",
             )
@@ -727,7 +772,6 @@ class TestNextOpenTask(unittest.TestCase):
 
 
 class TestTaskCounts(unittest.TestCase):
-
     def test_task_counts_correct(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             track_dir = Path(tmp) / "track" / "items" / "demo"
@@ -820,7 +864,16 @@ class TestCLI(unittest.TestCase):
                 sections=[_section("s1", ["T001"])],
             )
 
-            rc = main(["transition", str(track_dir), "T001", "done", "--commit-hash", "abc1234"])
+            rc = main(
+                [
+                    "transition",
+                    str(track_dir),
+                    "T001",
+                    "done",
+                    "--commit-hash",
+                    "abc1234",
+                ]
+            )
 
             self.assertEqual(rc, 0)
             data = json.loads((track_dir / "metadata.json").read_text(encoding="utf-8"))
@@ -842,6 +895,7 @@ class TestCLI(unittest.TestCase):
             (root / "track").mkdir(parents=True, exist_ok=True)
 
             import os
+
             original = os.getcwd()
             try:
                 os.chdir(root)

@@ -33,35 +33,78 @@ SHELL_COMMAND_FLAGS = {"-c", "-lc"}
 KNOWN_SHELLS = {"bash", "sh", "zsh", "dash", "ksh"}
 KNOWN_PYTHONS = {"python", "python3"}
 # Common command launchers that pass remaining args as a command to execute.
-_COMMAND_LAUNCHERS = {"nohup", "nice", "timeout", "stdbuf", "setsid", "chronic",
-                      "ionice", "chrt", "taskset", "command", "time", "exec"}
+_COMMAND_LAUNCHERS = {
+    "nohup",
+    "nice",
+    "timeout",
+    "stdbuf",
+    "setsid",
+    "chronic",
+    "ionice",
+    "chrt",
+    "taskset",
+    "command",
+    "time",
+    "exec",
+}
 # Launchers that take a mandatory positional argument before the command.
 # timeout DURATION CMD..., chrt PRIORITY CMD..., taskset MASK CMD..., ionice CMD...
 _LAUNCHER_POSITIONAL_ARGS = {"timeout": 1, "chrt": 1, "taskset": 1}
 _LAUNCHER_OPTIONS_WITH_ARG = {
-    # nice
-    "-n", "--adjustment",
+    # nice / ionice (-n is shared)
+    "-n",
+    "--adjustment",
     # timeout
-    "-k", "--kill-after", "-s", "--signal",
+    "-k",
+    "--kill-after",
+    "-s",
+    "--signal",
     # stdbuf
-    "-i", "-o", "-e",
+    "-i",
+    "-o",
+    "-e",
     # ionice
-    "-c", "-n",  # -n reused intentionally
-    # chrt
+    "-c",
+    # chrt / taskset (-p is shared)
     "-p",
-    # taskset
-    "-p",  # reused
     # /usr/bin/time
-    "-f", "--format", "--output",
+    "-f",
+    "--format",
+    "--output",
     # exec (bash builtin)
     "-a",
 }
 _FIND_EXEC_FLAGS = {"-exec", "-execdir"}
-_XARGS_OPTIONS_NO_ARG = {"-0", "--null", "-r", "--no-run-if-empty", "-t", "--verbose",
-                         "-p", "--interactive", "-x", "--exit"}
-_XARGS_OPTIONS_WITH_ARG = {"-L", "-n", "-P", "-I", "-E", "-s", "-a", "-d",
-                           "--max-lines", "--max-args", "--max-procs", "--replace",
-                           "--eof", "--max-chars", "--arg-file", "--delimiter"}
+_XARGS_OPTIONS_NO_ARG = {
+    "-0",
+    "--null",
+    "-r",
+    "--no-run-if-empty",
+    "-t",
+    "--verbose",
+    "-p",
+    "--interactive",
+    "-x",
+    "--exit",
+}
+_XARGS_OPTIONS_WITH_ARG = {
+    "-L",
+    "-n",
+    "-P",
+    "-I",
+    "-E",
+    "-s",
+    "-a",
+    "-d",
+    "--max-lines",
+    "--max-args",
+    "--max-procs",
+    "--replace",
+    "--eof",
+    "--max-chars",
+    "--arg-file",
+    "--delimiter",
+}
 GIT_VARIABLE_BYPASS_MESSAGE = (
     f"{GIT_POLICY_PREFIX} Shell variable or command substitution in command position is blocked.\n"
     "Potential bypass of git operation guardrails detected. Use literal `git` commands through "
@@ -118,7 +161,7 @@ def _check_variable_git_bypass_ast(command: str) -> bool:
                     # Looks like VAR=val assignment — skip
                     continue
                 cmd_word = w
-                remaining_words = [rw.word.lower() for rw in words[i + 1:]]
+                remaining_words = [rw.word.lower() for rw in words[i + 1 :]]
                 break
             if cmd_word is None:
                 continue
@@ -137,16 +180,16 @@ def _check_variable_git_bypass_ast(command: str) -> bool:
 
             # Handle `env $VAR subcommand` — if cmd is `env`, scan remaining words
             if cmd_word.word.lower() == "env":
-                for j, rw in enumerate(words[words.index(cmd_word) + 1:]):
+                for j, rw in enumerate(words[words.index(cmd_word) + 1 :]):
                     if _word_has_expansion(rw) and any(
                         w2.word.lower() in _PROTECTED_GIT_SUBCOMMANDS
-                        for w2 in words[words.index(cmd_word) + 2 + j:]
+                        for w2 in words[words.index(cmd_word) + 2 + j :]
                     ):
                         return True
         elif node.kind == "list":
             # Recurse into list/pipeline parts
             for part in node.parts:
-                cmd_str = command[part.pos[0]:part.pos[1]]
+                cmd_str = command[part.pos[0] : part.pos[1]]
                 if _check_variable_git_bypass_ast(cmd_str):
                     return True
     return False
@@ -164,11 +207,19 @@ PYTHON_GIT_COMMAND_PATTERNS = (
     # Bare name: subprocess.run(["git", "commit", ...])
     re.compile(r"['\"]git['\"]\s*,\s*['\"](add|commit|push)['\"]", re.IGNORECASE),
     # Absolute/relative path: subprocess.run(["/usr/bin/git", "commit", ...])
-    re.compile(r"['\"][^'\"]*[/\\]git['\"]\s*,\s*['\"](add|commit|push)['\"]", re.IGNORECASE),
+    re.compile(
+        r"['\"][^'\"]*[/\\]git['\"]\s*,\s*['\"](add|commit|push)['\"]", re.IGNORECASE
+    ),
     # List-form branch delete: ["git", "branch", "-D", ...]
-    re.compile(r"['\"]git['\"]\s*,\s*['\"]branch['\"]\s*,\s*['\"](-d|-D|--delete)['\"]", re.IGNORECASE),
+    re.compile(
+        r"['\"]git['\"]\s*,\s*['\"]branch['\"]\s*,\s*['\"](-d|-D|--delete)['\"]",
+        re.IGNORECASE,
+    ),
     # Absolute path branch delete: ["/usr/bin/git", "branch", "-D", ...]
-    re.compile(r"['\"][^'\"]*[/\\]git['\"]\s*,\s*['\"]branch['\"]\s*,\s*['\"](-d|-D|--delete)['\"]", re.IGNORECASE),
+    re.compile(
+        r"['\"][^'\"]*[/\\]git['\"]\s*,\s*['\"]branch['\"]\s*,\s*['\"](-d|-D|--delete)['\"]",
+        re.IGNORECASE,
+    ),
 )
 
 
@@ -262,7 +313,9 @@ def _split_shell_control_segments(command: str) -> list[str]:
     return segments or ([command] if command.strip() else [])
 
 
-def _extract_balanced_command_substitution(command: str, start: int) -> tuple[str | None, int]:
+def _extract_balanced_command_substitution(
+    command: str, start: int
+) -> tuple[str | None, int]:
     if not command.startswith("$(", start) or command.startswith("$((", start):
         return None, start
 
@@ -347,7 +400,9 @@ def _extract_balanced_command_substitution(command: str, start: int) -> tuple[st
     return None, start
 
 
-def _extract_backtick_command_substitution(command: str, start: int) -> tuple[str | None, int]:
+def _extract_backtick_command_substitution(
+    command: str, start: int
+) -> tuple[str | None, int]:
     if start >= len(command) or command[start] != "`":
         return None, start
 
@@ -415,14 +470,22 @@ def _nested_command_substitutions(command: str) -> list[str]:
             continue
 
         if char == "`":
-            nested_command, next_index = _extract_backtick_command_substitution(command, index)
+            nested_command, next_index = _extract_backtick_command_substitution(
+                command, index
+            )
             if nested_command is not None:
                 nested.append(nested_command)
                 index = next_index
                 continue
 
-        if command.startswith("$(", index) and quote_char != "'" and not command.startswith("$((", index):
-            nested_command, next_index = _extract_balanced_command_substitution(command, index)
+        if (
+            command.startswith("$(", index)
+            and quote_char != "'"
+            and not command.startswith("$((", index)
+        ):
+            nested_command, next_index = _extract_balanced_command_substitution(
+                command, index
+            )
             if nested_command is not None:
                 nested.append(nested_command)
                 index = next_index
@@ -440,7 +503,9 @@ _ENV_OPTIONS_WITH_ARG = {"-u", "--unset", "-S", "--split-string", "-C", "--chdir
 def _skip_env_prefix(tokens: list[str], start: int = 0) -> int:
     index = start
     # Skip inline VAR=val assignments before any command
-    while index < len(tokens) and re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*=.*", tokens[index]):
+    while index < len(tokens) and re.fullmatch(
+        r"[A-Za-z_][A-Za-z0-9_]*=.*", tokens[index]
+    ):
         index += 1
 
     if index < len(tokens) and os.path.basename(tokens[index]) == "env":
@@ -457,7 +522,9 @@ def _skip_env_prefix(tokens: list[str], start: int = 0) -> int:
             if token in {"-i", "--ignore-environment", "-0", "--null"}:
                 index += 1
                 continue
-            if token.startswith("-") and not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*=.*", token):
+            if token.startswith("-") and not re.fullmatch(
+                r"[A-Za-z_][A-Za-z0-9_]*=.*", token
+            ):
                 # Combined short flags may end with an option that takes an argument
                 # e.g. -iC means -i + -C (chdir), so the next token is the arg for -C
                 if len(token) > 2 and token[-1] in {"C", "u", "S"}:
@@ -477,7 +544,10 @@ def _skip_env_prefix(tokens: list[str], start: int = 0) -> int:
 def _skip_command_launcher(tokens: list[str], start: int) -> int:
     """Skip known command launchers (nohup, nice, timeout, etc.) and their options."""
     index = start
-    while index < len(tokens) and os.path.basename(tokens[index]).lower() in _COMMAND_LAUNCHERS:
+    while (
+        index < len(tokens)
+        and os.path.basename(tokens[index]).lower() in _COMMAND_LAUNCHERS
+    ):
         launcher = os.path.basename(tokens[index]).lower()
         index += 1
         # Skip launcher options
@@ -601,8 +671,14 @@ def _python_git_commands(code: str) -> list[str]:
 # git top-level options that consume the next token as their argument.
 # Reference: git(1) — these flags take a mandatory <path>, <name>, or <value> argument.
 _GIT_OPTIONS_WITH_ARG = {
-    "-C", "-c", "--git-dir", "--work-tree", "--namespace",
-    "--super-prefix", "--config-env", "--exec-path",
+    "-C",
+    "-c",
+    "--git-dir",
+    "--work-tree",
+    "--namespace",
+    "--super-prefix",
+    "--config-env",
+    "--exec-path",
 }
 
 
@@ -637,17 +713,27 @@ def _git_subcommand(command: str) -> str | None:
 
     direct_index = _skip_env_prefix(tokens)
     direct_index = _skip_command_launcher(tokens, direct_index)
-    if direct_index < len(tokens) and os.path.basename(tokens[direct_index]).lower() == "git":
+    if (
+        direct_index < len(tokens)
+        and os.path.basename(tokens[direct_index]).lower() == "git"
+    ):
         return _git_subcommand_from_tokens(tokens, direct_index)
 
     # Check for find -exec / -execdir patterns
-    first_cmd = os.path.basename(tokens[direct_index]).lower() if direct_index < len(tokens) else ""
+    first_cmd = (
+        os.path.basename(tokens[direct_index]).lower()
+        if direct_index < len(tokens)
+        else ""
+    )
     if first_cmd == "find":
         for index in range(direct_index + 1, len(tokens)):
             if tokens[index] not in _FIND_EXEC_FLAGS:
                 continue
             after_exec = _skip_env_prefix(tokens, index + 1)
-            if after_exec < len(tokens) and os.path.basename(tokens[after_exec]).lower() == "git":
+            if (
+                after_exec < len(tokens)
+                and os.path.basename(tokens[after_exec]).lower() == "git"
+            ):
                 return _git_subcommand_from_tokens(tokens, after_exec)
 
     # Check for xargs [options] [env ...] git patterns
@@ -659,7 +745,10 @@ def _git_subcommand(command: str) -> str | None:
             else:
                 index += 1
         after_xargs = _skip_env_prefix(tokens, index)
-        if after_xargs < len(tokens) and os.path.basename(tokens[after_xargs]).lower() == "git":
+        if (
+            after_xargs < len(tokens)
+            and os.path.basename(tokens[after_xargs]).lower() == "git"
+        ):
             return _git_subcommand_from_tokens(tokens, after_xargs)
 
     return None
@@ -705,10 +794,17 @@ def _is_git_branch_delete(command: str) -> bool:
     direct_index = _skip_command_launcher(tokens, direct_index)
 
     # Direct git command
-    if direct_index < len(tokens) and os.path.basename(tokens[direct_index]).lower() == "git":
+    if (
+        direct_index < len(tokens)
+        and os.path.basename(tokens[direct_index]).lower() == "git"
+    ):
         return _is_git_branch_delete_from_tokens(tokens, direct_index)
 
-    first_cmd = os.path.basename(tokens[direct_index]).lower() if direct_index < len(tokens) else ""
+    first_cmd = (
+        os.path.basename(tokens[direct_index]).lower()
+        if direct_index < len(tokens)
+        else ""
+    )
 
     # find -exec / -execdir
     if first_cmd == "find":
@@ -716,7 +812,10 @@ def _is_git_branch_delete(command: str) -> bool:
             if tokens[index] not in _FIND_EXEC_FLAGS:
                 continue
             after_exec = _skip_env_prefix(tokens, index + 1)
-            if after_exec < len(tokens) and os.path.basename(tokens[after_exec]).lower() == "git":
+            if (
+                after_exec < len(tokens)
+                and os.path.basename(tokens[after_exec]).lower() == "git"
+            ):
                 return _is_git_branch_delete_from_tokens(tokens, after_exec)
 
     # xargs [options] [env ...] git
@@ -728,7 +827,10 @@ def _is_git_branch_delete(command: str) -> bool:
             else:
                 index += 1
         after_xargs = _skip_env_prefix(tokens, index)
-        if after_xargs < len(tokens) and os.path.basename(tokens[after_xargs]).lower() == "git":
+        if (
+            after_xargs < len(tokens)
+            and os.path.basename(tokens[after_xargs]).lower() == "git"
+        ):
             return _is_git_branch_delete_from_tokens(tokens, after_xargs)
 
     return False

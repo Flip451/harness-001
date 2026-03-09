@@ -106,31 +106,34 @@ def primary_guidance(command: str, output: str) -> tuple[str, str, str]:
 
 def build_report(command: str, output_path: Path, output: str) -> str:
     analyzer, summary, guidance = primary_guidance(command, output)
-    return "\n".join(
-        [
-            "# Takt Debug Report",
-            "",
-            f"- failing command: `{command}`",
-            f"- captured output: `{output_path.as_posix()}`",
-            f"- analyzer: `{analyzer}`",
-            f"- summary: {summary}",
-            "",
-            "## Hook-Derived Guidance",
-            "",
-            guidance,
-            "",
-            "## Output Excerpt",
-            "",
-            "```text",
-            output_excerpt(output),
-            "```",
-            "",
-            "## Next Step",
-            "",
-            "- Update this report with the root cause after inspecting the full output.",
-            "- Decide whether the work should return to implementation, go back to planning, or ABORT safely.",
-        ]
-    ) + "\n"
+    return (
+        "\n".join(
+            [
+                "# Takt Debug Report",
+                "",
+                f"- failing command: `{command}`",
+                f"- captured output: `{output_path.as_posix()}`",
+                f"- analyzer: `{analyzer}`",
+                f"- summary: {summary}",
+                "",
+                "## Hook-Derived Guidance",
+                "",
+                guidance,
+                "",
+                "## Output Excerpt",
+                "",
+                "```text",
+                output_excerpt(output),
+                "```",
+                "",
+                "## Next Step",
+                "",
+                "- Update this report with the root cause after inspecting the full output.",
+                "- Decide whether the work should return to implementation, go back to planning, or ABORT safely.",
+            ]
+        )
+        + "\n"
+    )
 
 
 def write_report(report_path: Path, content: str) -> None:
@@ -139,8 +142,12 @@ def write_report(report_path: Path, content: str) -> None:
 
 
 def build_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(description="Generate a takt debug report from failing command output.")
-    parser.add_argument("--command", required=True, help="The command that produced the failure output.")
+    parser = argparse.ArgumentParser(
+        description="Generate a takt debug report from failing command output."
+    )
+    parser.add_argument(
+        "--command", required=True, help="The command that produced the failure output."
+    )
     parser.add_argument(
         "--output-file",
         default=".takt/last-failure.log",
@@ -169,11 +176,16 @@ def main(argv: list[str] | None = None) -> int:
         return 1
 
     if not output_path.exists():
-        print(f"[ERROR] Output file not found: {display_path(output_path)}", file=sys.stderr)
+        print(
+            f"[ERROR] Output file not found: {display_path(output_path)}",
+            file=sys.stderr,
+        )
         return 1
 
     output = read_output(output_path)
-    write_report(report_path, build_report(args.command, Path(display_path(output_path)), output))
+    write_report(
+        report_path, build_report(args.command, Path(display_path(output_path)), output)
+    )
     print(f"[OK] Wrote debug report: {display_path(report_path)}")
     return 0
 

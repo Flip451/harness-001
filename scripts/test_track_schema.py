@@ -18,7 +18,12 @@ def _make_task(
     status: str = "todo",
     commit_hash: str | None = None,
 ) -> dict:
-    return {"id": id, "description": description, "status": status, "commit_hash": commit_hash}
+    return {
+        "id": id,
+        "description": description,
+        "status": status,
+        "commit_hash": commit_hash,
+    }
 
 
 def _make_section(
@@ -67,7 +72,10 @@ class TestEffectiveTrackStatus(unittest.TestCase):
 
     def test_all_todo_derives_planned(self) -> None:
         data = _make_valid_v2(
-            tasks=[_make_task("T001", status="todo"), _make_task("T002", status="todo")],
+            tasks=[
+                _make_task("T001", status="todo"),
+                _make_task("T002", status="todo"),
+            ],
             sections=[_make_section(task_ids=["T001", "T002"])],
             status="planned",
         )
@@ -76,7 +84,10 @@ class TestEffectiveTrackStatus(unittest.TestCase):
 
     def test_any_in_progress_derives_in_progress(self) -> None:
         data = _make_valid_v2(
-            tasks=[_make_task("T001", status="in_progress"), _make_task("T002", status="todo")],
+            tasks=[
+                _make_task("T001", status="in_progress"),
+                _make_task("T002", status="todo"),
+            ],
             sections=[_make_section(task_ids=["T001", "T002"])],
             status="in_progress",
         )
@@ -85,7 +96,10 @@ class TestEffectiveTrackStatus(unittest.TestCase):
 
     def test_mixed_done_todo_derives_in_progress(self) -> None:
         data = _make_valid_v2(
-            tasks=[_make_task("T001", status="done"), _make_task("T002", status="todo")],
+            tasks=[
+                _make_task("T001", status="done"),
+                _make_task("T002", status="todo"),
+            ],
             sections=[_make_section(task_ids=["T001", "T002"])],
             status="in_progress",
         )
@@ -106,7 +120,10 @@ class TestEffectiveTrackStatus(unittest.TestCase):
 
     def test_all_skipped_derives_done(self) -> None:
         data = _make_valid_v2(
-            tasks=[_make_task("T001", status="skipped"), _make_task("T002", status="skipped")],
+            tasks=[
+                _make_task("T001", status="skipped"),
+                _make_task("T002", status="skipped"),
+            ],
             sections=[_make_section(task_ids=["T001", "T002"])],
             status="done",
         )
@@ -127,7 +144,10 @@ class TestEffectiveTrackStatus(unittest.TestCase):
 
     def test_skipped_and_todo_derives_in_progress(self) -> None:
         data = _make_valid_v2(
-            tasks=[_make_task("T001", status="skipped"), _make_task("T002", status="todo")],
+            tasks=[
+                _make_task("T001", status="skipped"),
+                _make_task("T002", status="todo"),
+            ],
             sections=[_make_section(task_ids=["T001", "T002"])],
             status="in_progress",
         )
@@ -194,7 +214,9 @@ class TestValidateMetadataV2(unittest.TestCase):
             status="done",  # should be planned
         )
         errors = validate_metadata_v2(data, track_dir_name="demo")
-        self.assertTrue(any("status" in e.lower() and "drift" in e.lower() for e in errors))
+        self.assertTrue(
+            any("status" in e.lower() and "drift" in e.lower() for e in errors)
+        )
 
     def test_rejects_id_directory_mismatch(self) -> None:
         data = _make_valid_v2()
@@ -218,7 +240,14 @@ class TestValidateMetadataV2(unittest.TestCase):
 
     def test_rejects_commit_hash_on_skipped_task(self) -> None:
         data = _make_valid_v2(
-            tasks=[{"id": "T001", "description": "t", "status": "skipped", "commit_hash": "abc1234"}],
+            tasks=[
+                {
+                    "id": "T001",
+                    "description": "t",
+                    "status": "skipped",
+                    "commit_hash": "abc1234",
+                }
+            ],
             sections=[_make_section(task_ids=["T001"])],
             status="done",
         )
@@ -239,7 +268,9 @@ class TestValidateMetadataV2(unittest.TestCase):
             sections=[_make_section(task_ids=["T001"])],  # T002 not referenced
         )
         errors = validate_metadata_v2(data, track_dir_name="demo")
-        self.assertTrue(any("T002" in e and "not referenced" in e.lower() for e in errors))
+        self.assertTrue(
+            any("T002" in e and "not referenced" in e.lower() for e in errors)
+        )
 
     def test_override_blocked_fails_when_all_done(self) -> None:
         data = _make_valid_v2(
@@ -249,7 +280,9 @@ class TestValidateMetadataV2(unittest.TestCase):
             status_override={"status": "blocked", "reason": "test"},
         )
         errors = validate_metadata_v2(data, track_dir_name="demo")
-        self.assertTrue(any("incompatible" in e.lower() or "blocked" in e.lower() for e in errors))
+        self.assertTrue(
+            any("incompatible" in e.lower() or "blocked" in e.lower() for e in errors)
+        )
 
     def test_rejects_invalid_commit_hash_format(self) -> None:
         data = _make_valid_v2(
@@ -258,8 +291,9 @@ class TestValidateMetadataV2(unittest.TestCase):
             status="done",
         )
         errors = validate_metadata_v2(data, track_dir_name="demo")
-        self.assertTrue(any("commit_hash" in e.lower() and "format" in e.lower() for e in errors))
-
+        self.assertTrue(
+            any("commit_hash" in e.lower() and "format" in e.lower() for e in errors)
+        )
 
     def test_rejects_duplicate_task_reference_across_sections(self) -> None:
         """Task referenced in multiple sections should fail (exactly-once rule)."""
@@ -271,12 +305,24 @@ class TestValidateMetadataV2(unittest.TestCase):
             ],
         )
         errors = validate_metadata_v2(data, track_dir_name="demo")
-        self.assertTrue(any("T001" in e and ("duplicate" in e.lower() or "multiple" in e.lower() or "more than once" in e.lower()) for e in errors))
+        self.assertTrue(
+            any(
+                "T001" in e
+                and (
+                    "duplicate" in e.lower()
+                    or "multiple" in e.lower()
+                    or "more than once" in e.lower()
+                )
+                for e in errors
+            )
+        )
 
     def test_non_string_commit_hash_returns_error_not_exception(self) -> None:
         """Non-string commit_hash should produce a validation error, not TypeError."""
         data = _make_valid_v2(
-            tasks=[{"id": "T001", "description": "t", "status": "done", "commit_hash": 123}],
+            tasks=[
+                {"id": "T001", "description": "t", "status": "done", "commit_hash": 123}
+            ],
             sections=[_make_section(task_ids=["T001"])],
             status="done",
         )
@@ -291,7 +337,6 @@ class TestValidateMetadataV2(unittest.TestCase):
         errors = validate_metadata_v2(data, track_dir_name="demo")
         self.assertTrue(len(errors) > 0)
 
-
     def test_non_dict_section_returns_error_not_exception(self) -> None:
         """Non-dict section entry should produce a validation error."""
         data = _make_valid_v2()
@@ -305,7 +350,6 @@ class TestValidateMetadataV2(unittest.TestCase):
         data["status_override"] = "blocked"
         errors = validate_metadata_v2(data, track_dir_name="demo")
         self.assertTrue(len(errors) > 0)
-
 
     def test_tasks_none_returns_error_not_exception(self) -> None:
         """tasks=None should produce validation errors, not TypeError."""
@@ -357,14 +401,14 @@ class TestValidateMetadataV2(unittest.TestCase):
         meta = parse_metadata_v2(data)
         self.assertEqual(len(meta.plan.sections), 1)
 
-
     def test_task_ids_non_list_int_returns_error_not_exception(self) -> None:
         """task_ids as integer should produce validation error, not TypeError."""
         data = _make_valid_v2()
-        data["plan"]["sections"] = [{"id": "s1", "title": "Section", "description": [], "task_ids": 123}]
+        data["plan"]["sections"] = [
+            {"id": "s1", "title": "Section", "description": [], "task_ids": 123}
+        ]
         errors = validate_metadata_v2(data, track_dir_name="demo")
         self.assertTrue(len(errors) > 0)
-
 
     def test_rejects_non_string_title(self) -> None:
         data = _make_valid_v2()
@@ -408,7 +452,6 @@ class TestValidateMetadataV2(unittest.TestCase):
         errors = validate_metadata_v2(data, track_dir_name="demo")
         self.assertTrue(any("'updated_at' must not be empty" in e for e in errors))
 
-
     def test_rejects_empty_task_id(self) -> None:
         data = _make_valid_v2(
             tasks=[_make_task("", description="task")],
@@ -428,7 +471,9 @@ class TestValidateMetadataV2(unittest.TestCase):
     def test_rejects_empty_section_id(self) -> None:
         data = _make_valid_v2(
             tasks=[_make_task("T001")],
-            sections=[{"id": "", "title": "Section", "description": [], "task_ids": ["T001"]}],
+            sections=[
+                {"id": "", "title": "Section", "description": [], "task_ids": ["T001"]}
+            ],
         )
         errors = validate_metadata_v2(data, track_dir_name="demo")
         self.assertTrue(any("section has empty id" in e.lower() for e in errors))
@@ -436,7 +481,9 @@ class TestValidateMetadataV2(unittest.TestCase):
     def test_rejects_empty_section_title(self) -> None:
         data = _make_valid_v2(
             tasks=[_make_task("T001")],
-            sections=[{"id": "s1", "title": "", "description": [], "task_ids": ["T001"]}],
+            sections=[
+                {"id": "s1", "title": "", "description": [], "task_ids": ["T001"]}
+            ],
         )
         errors = validate_metadata_v2(data, track_dir_name="demo")
         self.assertTrue(any("empty title" in e.lower() for e in errors))
@@ -460,7 +507,6 @@ class TestCommitHashRegex(unittest.TestCase):
 
 
 class TestArchivedStatusValidation(unittest.TestCase):
-
     def test_archived_with_all_done_tasks_is_valid(self) -> None:
         data = _make_valid_v2(
             status="archived",
@@ -479,6 +525,7 @@ class TestArchivedStatusValidation(unittest.TestCase):
 
     def test_archived_is_valid_track_status(self) -> None:
         from track_schema import VALID_TRACK_STATUSES
+
         self.assertIn("archived", VALID_TRACK_STATUSES)
 
 
@@ -486,8 +533,8 @@ class TrackItemsDirConsistencyTest(unittest.TestCase):
     """Verify all production scripts use the same track/items path as track_schema.TRACK_ITEMS_DIR."""
 
     def test_track_items_dir_matches_production_scripts(self) -> None:
-        from pathlib import Path
         import re
+        from pathlib import Path
 
         from track_schema import TRACK_ITEMS_DIR
 

@@ -7,7 +7,6 @@ import textwrap
 import unittest
 from pathlib import Path
 
-
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 
 
@@ -163,13 +162,18 @@ class MakeWrappersTest(unittest.TestCase):
         path.write_text(content, encoding="utf-8")
 
     def make_fixture(self, root: Path) -> None:
-        self.write_text(root / "Makefile.toml", (PROJECT_ROOT / "Makefile.toml").read_text(encoding="utf-8"))
+        self.write_text(
+            root / "Makefile.toml",
+            (PROJECT_ROOT / "Makefile.toml").read_text(encoding="utf-8"),
+        )
         self.write_text(root / "scripts" / "external_guides.py", GUIDES_STUB)
         self.write_text(root / "scripts" / "convention_docs.py", CONVENTIONS_STUB)
         self.write_text(root / "scripts" / "architecture_rules.py", ARCH_RULES_STUB)
         self.write_text(root / "scripts" / "takt_failure_report.py", TAKT_FAILURE_STUB)
         self.write_text(root / "scripts" / "takt_profile.py", TAKT_STUB)
-        self.write_text(root / "scripts" / "verify_orchestra_guardrails.py", VERIFY_ORCHESTRA_STUB)
+        self.write_text(
+            root / "scripts" / "verify_orchestra_guardrails.py", VERIFY_ORCHESTRA_STUB
+        )
         self.write_text(root / "scripts" / "git_ops.py", GIT_OPS_STUB)
 
         for test_name in (
@@ -184,7 +188,9 @@ class MakeWrappersTest(unittest.TestCase):
         ):
             self.write_text(root / "scripts" / test_name, PASSING_TEST)
 
-        self.write_text(root / ".claude" / "hooks" / "test_wrapper_hook.py", PASSING_TEST)
+        self.write_text(
+            root / ".claude" / "hooks" / "test_wrapper_hook.py", PASSING_TEST
+        )
         self.make_python3_stub(root)
         self.make_pytest_stub(root)
 
@@ -279,10 +285,15 @@ class MakeWrappersTest(unittest.TestCase):
         task_header = "[tasks.verify-orchestra-local]"
         task_start = makefile.index(task_header)
         next_task = makefile.find("\n[tasks.", task_start + len(task_header))
-        task_body = makefile[task_start:] if next_task == -1 else makefile[task_start:next_task]
+        task_body = (
+            makefile[task_start:] if next_task == -1 else makefile[task_start:next_task]
+        )
 
         self.assertIn('script_runner = "@shell"', task_body)
-        self.assertIn('script = [\'"${PYTHON_BIN:-python3}" scripts/verify_orchestra_guardrails.py\']', task_body)
+        self.assertIn(
+            "script = ['\"${PYTHON_BIN:-python3}\" scripts/verify_orchestra_guardrails.py']",
+            task_body,
+        )
         self.assertNotIn("verify_orchestra_guardrails.sh", task_body)
 
     def test_verify_orchestra_local_honors_python_bin_override(self) -> None:
@@ -329,8 +340,29 @@ class MakeWrappersTest(unittest.TestCase):
                 ("guides-setup", (), ["setup"]),
                 (
                     "guides-add",
-                    ("--", "--id", "demo-guide", "--title", "Demo Guide", "--source-url", "https://example.com/demo.md", "--license", "MIT"),
-                    ["add", "--", "--id", "demo-guide", "--title", "Demo Guide", "--source-url", "https://example.com/demo.md", "--license", "MIT"],
+                    (
+                        "--",
+                        "--id",
+                        "demo-guide",
+                        "--title",
+                        "Demo Guide",
+                        "--source-url",
+                        "https://example.com/demo.md",
+                        "--license",
+                        "MIT",
+                    ),
+                    [
+                        "add",
+                        "--",
+                        "--id",
+                        "demo-guide",
+                        "--title",
+                        "Demo Guide",
+                        "--source-url",
+                        "https://example.com/demo.md",
+                        "--license",
+                        "MIT",
+                    ],
                 ),
             )
             for task, args, expected in cases:
@@ -372,7 +404,10 @@ class MakeWrappersTest(unittest.TestCase):
                 ("architecture-rules-workspace-members", ["workspace-members"]),
                 ("architecture-rules-direct-checks", ["direct-checks"]),
                 ("architecture-rules-verify-sync", ["verify-sync"]),
-                ("architecture-rules-verify-claude-workspace-map", ["verify-claude-workspace-map"]),
+                (
+                    "architecture-rules-verify-claude-workspace-map",
+                    ["verify-claude-workspace-map"],
+                ),
             )
             for task, expected in cases:
                 result = self.run_make(root, task)
@@ -387,7 +422,9 @@ class MakeWrappersTest(unittest.TestCase):
             root = Path(tmp_dir)
             self.make_fixture(root)
 
-            result = self.run_make(root, "takt-failure-report", "--", "--command", "cargo make test")
+            result = self.run_make(
+                root, "takt-failure-report", "--", "--command", "cargo make test"
+            )
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
             payload = self.parse_json_line(result.stdout)
             self.assertEqual(payload["script"], "takt_failure_report.py")
@@ -401,7 +438,11 @@ class MakeWrappersTest(unittest.TestCase):
 
             # make_fixture replaces every referenced selftest target with PASSING_TEST,
             # so this smoke test validates wrapper wiring without executing production tests.
-            for task in ("guides-selftest-local", "scripts-selftest-local", "hooks-selftest-local"):
+            for task in (
+                "guides-selftest-local",
+                "scripts-selftest-local",
+                "hooks-selftest-local",
+            ):
                 result = self.run_make(root, task, allow_private=True)
                 self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
                 combined_output = result.stdout + result.stderr
@@ -416,10 +457,26 @@ class MakeWrappersTest(unittest.TestCase):
                 ("takt-add", ("queue-task",), ["add-task", "queue-task"]),
                 ("takt-run", (), ["run-queue"]),
                 ("takt-render-personas", (), ["render-personas"]),
-                ("takt-full-cycle", ("smoke-task",), ["run-piece", "full-cycle", "smoke-task"]),
-                ("takt-spec-to-impl", ("smoke-task",), ["run-piece", "spec-to-impl", "smoke-task"]),
-                ("takt-impl-review", ("smoke-task",), ["run-piece", "impl-review", "smoke-task"]),
-                ("takt-tdd-cycle", ("smoke-task",), ["run-piece", "tdd-cycle", "smoke-task"]),
+                (
+                    "takt-full-cycle",
+                    ("smoke-task",),
+                    ["run-piece", "full-cycle", "smoke-task"],
+                ),
+                (
+                    "takt-spec-to-impl",
+                    ("smoke-task",),
+                    ["run-piece", "spec-to-impl", "smoke-task"],
+                ),
+                (
+                    "takt-impl-review",
+                    ("smoke-task",),
+                    ["run-piece", "impl-review", "smoke-task"],
+                ),
+                (
+                    "takt-tdd-cycle",
+                    ("smoke-task",),
+                    ["run-piece", "tdd-cycle", "smoke-task"],
+                ),
             )
             for task, args, expected in cases:
                 result = self.run_make(root, task, *args)
@@ -496,62 +553,79 @@ class MakeWrappersTest(unittest.TestCase):
         task_header = "[tasks.add-all]"
         task_start = makefile.index(task_header)
         next_task = makefile.find("\n[tasks.", task_start + len(task_header))
-        task_body = makefile[task_start:] if next_task == -1 else makefile[task_start:next_task]
-        self.assertIn('script = [\'"${PYTHON_BIN:-python3}" scripts/git_ops.py add-all\']', task_body)
+        task_body = (
+            makefile[task_start:] if next_task == -1 else makefile[task_start:next_task]
+        )
+        self.assertIn(
+            "script = ['\"${PYTHON_BIN:-python3}\" scripts/git_ops.py add-all']",
+            task_body,
+        )
 
         task_header = "[tasks.add-pending-paths]"
         task_start = makefile.index(task_header)
         next_task = makefile.find("\n[tasks.", task_start + len(task_header))
-        task_body = makefile[task_start:] if next_task == -1 else makefile[task_start:next_task]
+        task_body = (
+            makefile[task_start:] if next_task == -1 else makefile[task_start:next_task]
+        )
         self.assertIn(
-            'script = [\'"${PYTHON_BIN:-python3}" scripts/git_ops.py add-from-file .takt/pending-add-paths.txt --cleanup\']',
+            "script = ['\"${PYTHON_BIN:-python3}\" scripts/git_ops.py add-from-file .takt/pending-add-paths.txt --cleanup']",
             task_body,
         )
 
         task_header = "[tasks.track-add-paths]"
         task_start = makefile.index(task_header)
         next_task = makefile.find("\n[tasks.", task_start + len(task_header))
-        task_body = makefile[task_start:] if next_task == -1 else makefile[task_start:next_task]
+        task_body = (
+            makefile[task_start:] if next_task == -1 else makefile[task_start:next_task]
+        )
         self.assertIn(
-            'script = [\'"${PYTHON_BIN:-python3}" scripts/git_ops.py add-from-file tmp/track-commit/add-paths.txt --cleanup\']',
+            "script = ['\"${PYTHON_BIN:-python3}\" scripts/git_ops.py add-from-file tmp/track-commit/add-paths.txt --cleanup']",
             task_body,
         )
 
         task_header = "[tasks.commit-pending-message]"
         task_start = makefile.index(task_header)
         next_task = makefile.find("\n[tasks.", task_start + len(task_header))
-        task_body = makefile[task_start:] if next_task == -1 else makefile[task_start:next_task]
+        task_body = (
+            makefile[task_start:] if next_task == -1 else makefile[task_start:next_task]
+        )
         self.assertIn('dependencies = ["ci"]', task_body)
         self.assertIn(
-            'script = [\'"${PYTHON_BIN:-python3}" scripts/git_ops.py commit-from-file .takt/pending-commit-message.txt --cleanup\']',
+            "script = ['\"${PYTHON_BIN:-python3}\" scripts/git_ops.py commit-from-file .takt/pending-commit-message.txt --cleanup']",
             task_body,
         )
 
         task_header = "[tasks.note-pending]"
         task_start = makefile.index(task_header)
         next_task = makefile.find("\n[tasks.", task_start + len(task_header))
-        task_body = makefile[task_start:] if next_task == -1 else makefile[task_start:next_task]
+        task_body = (
+            makefile[task_start:] if next_task == -1 else makefile[task_start:next_task]
+        )
         self.assertIn(
-            'script = [\'"${PYTHON_BIN:-python3}" scripts/git_ops.py note-from-file .takt/pending-note.md --cleanup\']',
+            "script = ['\"${PYTHON_BIN:-python3}\" scripts/git_ops.py note-from-file .takt/pending-note.md --cleanup']",
             task_body,
         )
 
         task_header = "[tasks.track-commit-message]"
         task_start = makefile.index(task_header)
         next_task = makefile.find("\n[tasks.", task_start + len(task_header))
-        task_body = makefile[task_start:] if next_task == -1 else makefile[task_start:next_task]
+        task_body = (
+            makefile[task_start:] if next_task == -1 else makefile[task_start:next_task]
+        )
         self.assertIn('dependencies = ["ci"]', task_body)
         self.assertIn(
-            'script = [\'"${PYTHON_BIN:-python3}" scripts/git_ops.py commit-from-file tmp/track-commit/commit-message.txt --cleanup\']',
+            "script = ['\"${PYTHON_BIN:-python3}\" scripts/git_ops.py commit-from-file tmp/track-commit/commit-message.txt --cleanup']",
             task_body,
         )
 
         task_header = "[tasks.track-note]"
         task_start = makefile.index(task_header)
         next_task = makefile.find("\n[tasks.", task_start + len(task_header))
-        task_body = makefile[task_start:] if next_task == -1 else makefile[task_start:next_task]
+        task_body = (
+            makefile[task_start:] if next_task == -1 else makefile[task_start:next_task]
+        )
         self.assertIn(
-            'script = [\'"${PYTHON_BIN:-python3}" scripts/git_ops.py note-from-file tmp/track-commit/note.md --cleanup\']',
+            "script = ['\"${PYTHON_BIN:-python3}\" scripts/git_ops.py note-from-file tmp/track-commit/note.md --cleanup']",
             task_body,
         )
 
@@ -562,55 +636,526 @@ class MakeWrappersTest(unittest.TestCase):
             self.make_docker_stub(root)
 
             cases = (
-                ("guides-selftest", (), ["compose", "run", "--rm", "tools", "cargo", "make", "--allow-private", "guides-selftest-local"]),
-                ("scripts-selftest", (), ["compose", "run", "--rm", "tools", "cargo", "make", "--allow-private", "scripts-selftest-local"]),
-                ("hooks-selftest", (), ["compose", "run", "--rm", "tools", "cargo", "make", "--allow-private", "hooks-selftest-local"]),
+                (
+                    "guides-selftest",
+                    (),
+                    [
+                        "compose",
+                        "run",
+                        "--rm",
+                        "tools",
+                        "cargo",
+                        "make",
+                        "--allow-private",
+                        "guides-selftest-local",
+                    ],
+                ),
+                (
+                    "scripts-selftest",
+                    (),
+                    [
+                        "compose",
+                        "run",
+                        "--rm",
+                        "tools",
+                        "cargo",
+                        "make",
+                        "--allow-private",
+                        "scripts-selftest-local",
+                    ],
+                ),
+                (
+                    "hooks-selftest",
+                    (),
+                    [
+                        "compose",
+                        "run",
+                        "--rm",
+                        "tools",
+                        "cargo",
+                        "make",
+                        "--allow-private",
+                        "hooks-selftest-local",
+                    ],
+                ),
                 ("build-tools", (), ["compose", "build", "tools"]),
-                ("build-dev", (), ["compose", "-f", "compose.yml", "-f", "compose.dev.yml", "build", "app"]),
-                ("up", (), ["compose", "-f", "compose.yml", "-f", "compose.dev.yml", "up", "-d", "app"]),
-                ("down", (), ["compose", "-f", "compose.yml", "-f", "compose.dev.yml", "down"]),
-                ("logs", (), ["compose", "-f", "compose.yml", "-f", "compose.dev.yml", "logs", "-f", "app"]),
-                ("ps", (), ["compose", "-f", "compose.yml", "-f", "compose.dev.yml", "ps"]),
+                (
+                    "build-dev",
+                    (),
+                    [
+                        "compose",
+                        "-f",
+                        "compose.yml",
+                        "-f",
+                        "compose.dev.yml",
+                        "build",
+                        "app",
+                    ],
+                ),
+                (
+                    "up",
+                    (),
+                    [
+                        "compose",
+                        "-f",
+                        "compose.yml",
+                        "-f",
+                        "compose.dev.yml",
+                        "up",
+                        "-d",
+                        "app",
+                    ],
+                ),
+                (
+                    "down",
+                    (),
+                    ["compose", "-f", "compose.yml", "-f", "compose.dev.yml", "down"],
+                ),
+                (
+                    "logs",
+                    (),
+                    [
+                        "compose",
+                        "-f",
+                        "compose.yml",
+                        "-f",
+                        "compose.dev.yml",
+                        "logs",
+                        "-f",
+                        "app",
+                    ],
+                ),
+                (
+                    "ps",
+                    (),
+                    ["compose", "-f", "compose.yml", "-f", "compose.dev.yml", "ps"],
+                ),
                 ("shell", (), ["compose", "run", "--rm", "tools", "bash"]),
                 ("tools-up", (), ["compose", "up", "-d", "tools-daemon"]),
                 ("tools-down", (), ["compose", "stop", "tools-daemon"]),
-                ("fmt-exec", (), ["compose", "exec", "-T", "tools-daemon", "cargo", "make", "--allow-private", "fmt-local"]),
-                ("clippy-exec", (), ["compose", "exec", "-T", "tools-daemon", "cargo", "make", "--allow-private", "clippy-local"]),
-                ("test-exec", (), ["compose", "exec", "-T", "tools-daemon", "cargo", "make", "--allow-private", "test-local"]),
-                ("test-one-exec", ("server::tests",), ["compose", "exec", "-T", "tools-daemon", "cargo", "nextest", "run", "--locked", "server::tests"]),
-                ("check-exec", (), ["compose", "exec", "-T", "tools-daemon", "cargo", "make", "--allow-private", "check-local"]),
-                ("machete-exec", (), ["compose", "exec", "-T", "tools-daemon", "cargo", "make", "--allow-private", "machete-local"]),
-                ("deny-exec", (), ["compose", "exec", "-T", "tools-daemon", "cargo", "make", "--allow-private", "deny-local"]),
-                ("llvm-cov-exec", (), ["compose", "exec", "-T", "tools-daemon", "cargo", "make", "--allow-private", "llvm-cov-local"]),
-                ("fmt", (), ["compose", "run", "--rm", "tools", "cargo", "make", "--allow-private", "fmt-local"]),
-                ("fmt-check", (), ["compose", "run", "--rm", "tools", "cargo", "make", "--allow-private", "fmt-check-local"]),
-                ("clippy", (), ["compose", "run", "--rm", "tools", "cargo", "make", "--allow-private", "clippy-local"]),
-                ("test", (), ["compose", "run", "--rm", "tools", "cargo", "make", "--allow-private", "test-local"]),
-                ("test-doc", (), ["compose", "run", "--rm", "tools", "cargo", "make", "--allow-private", "test-doc-local"]),
-                ("test-nocapture", (), ["compose", "run", "--rm", "tools", "cargo", "make", "--allow-private", "test-nocapture-local"]),
-                ("bacon", (), ["compose", "-f", "compose.yml", "-f", "compose.dev.yml", "run", "--rm", "app", "bacon"]),
-                ("bacon-test", (), ["compose", "-f", "compose.yml", "-f", "compose.dev.yml", "run", "--rm", "app", "bacon", "test", "--headless"]),
-                ("check", (), ["compose", "run", "--rm", "tools", "cargo", "make", "--allow-private", "check-local"]),
-                ("deny", (), ["compose", "run", "--rm", "tools", "cargo", "make", "--allow-private", "deny-local"]),
-                ("machete", (), ["compose", "run", "--rm", "tools", "cargo", "make", "--allow-private", "machete-local"]),
-                ("clippy-tests", (), ["compose", "run", "--rm", "tools", "cargo", "make", "--allow-private", "clippy-tests-local"]),
-                ("llvm-cov", (), ["compose", "run", "--rm", "tools", "cargo", "make", "--allow-private", "llvm-cov-local"]),
-                ("check-layers", (), ["compose", "run", "--rm", "tools", "cargo", "make", "--allow-private", "check-layers-local"]),
-                ("verify-arch-docs", (), ["compose", "run", "--rm", "tools", "cargo", "make", "--allow-private", "verify-arch-docs-local"]),
-                ("verify-plan-progress", (), ["compose", "run", "--rm", "tools", "cargo", "make", "--allow-private", "verify-plan-progress-local"]),
-                ("verify-track-metadata", (), ["compose", "run", "--rm", "tools", "cargo", "make", "--allow-private", "verify-track-metadata-local"]),
-                ("verify-tech-stack", (), ["compose", "run", "--rm", "tools", "cargo", "make", "--allow-private", "verify-tech-stack-local"]),
-                ("verify-orchestra", (), ["compose", "run", "--rm", "tools", "cargo", "make", "--allow-private", "verify-orchestra-local"]),
-                ("ci-rust", (), ["compose", "run", "--rm", "tools", "cargo", "make", "--allow-private", "ci-rust-local"]),
-                ("ci", (), ["compose", "run", "--rm", "tools", "cargo", "make", "--allow-private", "ci-local"]),
+                (
+                    "fmt-exec",
+                    (),
+                    [
+                        "compose",
+                        "exec",
+                        "-T",
+                        "tools-daemon",
+                        "cargo",
+                        "make",
+                        "--allow-private",
+                        "fmt-local",
+                    ],
+                ),
+                (
+                    "clippy-exec",
+                    (),
+                    [
+                        "compose",
+                        "exec",
+                        "-T",
+                        "tools-daemon",
+                        "cargo",
+                        "make",
+                        "--allow-private",
+                        "clippy-local",
+                    ],
+                ),
+                (
+                    "test-exec",
+                    (),
+                    [
+                        "compose",
+                        "exec",
+                        "-T",
+                        "tools-daemon",
+                        "cargo",
+                        "make",
+                        "--allow-private",
+                        "test-local",
+                    ],
+                ),
+                (
+                    "test-one-exec",
+                    ("server::tests",),
+                    [
+                        "compose",
+                        "exec",
+                        "-T",
+                        "tools-daemon",
+                        "cargo",
+                        "nextest",
+                        "run",
+                        "--locked",
+                        "server::tests",
+                    ],
+                ),
+                (
+                    "check-exec",
+                    (),
+                    [
+                        "compose",
+                        "exec",
+                        "-T",
+                        "tools-daemon",
+                        "cargo",
+                        "make",
+                        "--allow-private",
+                        "check-local",
+                    ],
+                ),
+                (
+                    "machete-exec",
+                    (),
+                    [
+                        "compose",
+                        "exec",
+                        "-T",
+                        "tools-daemon",
+                        "cargo",
+                        "make",
+                        "--allow-private",
+                        "machete-local",
+                    ],
+                ),
+                (
+                    "deny-exec",
+                    (),
+                    [
+                        "compose",
+                        "exec",
+                        "-T",
+                        "tools-daemon",
+                        "cargo",
+                        "make",
+                        "--allow-private",
+                        "deny-local",
+                    ],
+                ),
+                (
+                    "llvm-cov-exec",
+                    (),
+                    [
+                        "compose",
+                        "exec",
+                        "-T",
+                        "tools-daemon",
+                        "cargo",
+                        "make",
+                        "--allow-private",
+                        "llvm-cov-local",
+                    ],
+                ),
+                (
+                    "fmt",
+                    (),
+                    [
+                        "compose",
+                        "run",
+                        "--rm",
+                        "tools",
+                        "cargo",
+                        "make",
+                        "--allow-private",
+                        "fmt-local",
+                    ],
+                ),
+                (
+                    "fmt-check",
+                    (),
+                    [
+                        "compose",
+                        "run",
+                        "--rm",
+                        "tools",
+                        "cargo",
+                        "make",
+                        "--allow-private",
+                        "fmt-check-local",
+                    ],
+                ),
+                (
+                    "clippy",
+                    (),
+                    [
+                        "compose",
+                        "run",
+                        "--rm",
+                        "tools",
+                        "cargo",
+                        "make",
+                        "--allow-private",
+                        "clippy-local",
+                    ],
+                ),
+                (
+                    "test",
+                    (),
+                    [
+                        "compose",
+                        "run",
+                        "--rm",
+                        "tools",
+                        "cargo",
+                        "make",
+                        "--allow-private",
+                        "test-local",
+                    ],
+                ),
+                (
+                    "test-doc",
+                    (),
+                    [
+                        "compose",
+                        "run",
+                        "--rm",
+                        "tools",
+                        "cargo",
+                        "make",
+                        "--allow-private",
+                        "test-doc-local",
+                    ],
+                ),
+                (
+                    "test-nocapture",
+                    (),
+                    [
+                        "compose",
+                        "run",
+                        "--rm",
+                        "tools",
+                        "cargo",
+                        "make",
+                        "--allow-private",
+                        "test-nocapture-local",
+                    ],
+                ),
+                (
+                    "bacon",
+                    (),
+                    [
+                        "compose",
+                        "-f",
+                        "compose.yml",
+                        "-f",
+                        "compose.dev.yml",
+                        "run",
+                        "--rm",
+                        "app",
+                        "bacon",
+                    ],
+                ),
+                (
+                    "bacon-test",
+                    (),
+                    [
+                        "compose",
+                        "-f",
+                        "compose.yml",
+                        "-f",
+                        "compose.dev.yml",
+                        "run",
+                        "--rm",
+                        "app",
+                        "bacon",
+                        "test",
+                        "--headless",
+                    ],
+                ),
+                (
+                    "check",
+                    (),
+                    [
+                        "compose",
+                        "run",
+                        "--rm",
+                        "tools",
+                        "cargo",
+                        "make",
+                        "--allow-private",
+                        "check-local",
+                    ],
+                ),
+                (
+                    "deny",
+                    (),
+                    [
+                        "compose",
+                        "run",
+                        "--rm",
+                        "tools",
+                        "cargo",
+                        "make",
+                        "--allow-private",
+                        "deny-local",
+                    ],
+                ),
+                (
+                    "machete",
+                    (),
+                    [
+                        "compose",
+                        "run",
+                        "--rm",
+                        "tools",
+                        "cargo",
+                        "make",
+                        "--allow-private",
+                        "machete-local",
+                    ],
+                ),
+                (
+                    "clippy-tests",
+                    (),
+                    [
+                        "compose",
+                        "run",
+                        "--rm",
+                        "tools",
+                        "cargo",
+                        "make",
+                        "--allow-private",
+                        "clippy-tests-local",
+                    ],
+                ),
+                (
+                    "llvm-cov",
+                    (),
+                    [
+                        "compose",
+                        "run",
+                        "--rm",
+                        "tools",
+                        "cargo",
+                        "make",
+                        "--allow-private",
+                        "llvm-cov-local",
+                    ],
+                ),
+                (
+                    "check-layers",
+                    (),
+                    [
+                        "compose",
+                        "run",
+                        "--rm",
+                        "tools",
+                        "cargo",
+                        "make",
+                        "--allow-private",
+                        "check-layers-local",
+                    ],
+                ),
+                (
+                    "verify-arch-docs",
+                    (),
+                    [
+                        "compose",
+                        "run",
+                        "--rm",
+                        "tools",
+                        "cargo",
+                        "make",
+                        "--allow-private",
+                        "verify-arch-docs-local",
+                    ],
+                ),
+                (
+                    "verify-plan-progress",
+                    (),
+                    [
+                        "compose",
+                        "run",
+                        "--rm",
+                        "tools",
+                        "cargo",
+                        "make",
+                        "--allow-private",
+                        "verify-plan-progress-local",
+                    ],
+                ),
+                (
+                    "verify-track-metadata",
+                    (),
+                    [
+                        "compose",
+                        "run",
+                        "--rm",
+                        "tools",
+                        "cargo",
+                        "make",
+                        "--allow-private",
+                        "verify-track-metadata-local",
+                    ],
+                ),
+                (
+                    "verify-tech-stack",
+                    (),
+                    [
+                        "compose",
+                        "run",
+                        "--rm",
+                        "tools",
+                        "cargo",
+                        "make",
+                        "--allow-private",
+                        "verify-tech-stack-local",
+                    ],
+                ),
+                (
+                    "verify-orchestra",
+                    (),
+                    [
+                        "compose",
+                        "run",
+                        "--rm",
+                        "tools",
+                        "cargo",
+                        "make",
+                        "--allow-private",
+                        "verify-orchestra-local",
+                    ],
+                ),
+                (
+                    "ci-rust",
+                    (),
+                    [
+                        "compose",
+                        "run",
+                        "--rm",
+                        "tools",
+                        "cargo",
+                        "make",
+                        "--allow-private",
+                        "ci-rust-local",
+                    ],
+                ),
+                (
+                    "ci",
+                    (),
+                    [
+                        "compose",
+                        "run",
+                        "--rm",
+                        "tools",
+                        "cargo",
+                        "make",
+                        "--allow-private",
+                        "ci-local",
+                    ],
+                ),
                 ("clean", (), ["compose", "down", "--volumes", "--remove-orphans"]),
             )
 
             path_with_stub = str(root / "bin") + os.pathsep + os.environ["PATH"]
             for task, args, expected in cases:
                 with self.subTest(task=task):
-                    result = self.run_make(root, task, *args, env_updates={"PATH": path_with_stub})
-                    self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                    result = self.run_make(
+                        root, task, *args, env_updates={"PATH": path_with_stub}
+                    )
+                    self.assertEqual(
+                        result.returncode, 0, result.stdout + result.stderr
+                    )
                     payload = self.parse_json_line(result.stdout)
                     self.assertEqual(payload["script"], "docker")
                     self.assertEqual(payload["argv"], expected)

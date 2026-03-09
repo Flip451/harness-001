@@ -14,12 +14,18 @@ MAX_PATH_LENGTH = 4096
 MAX_CONTENT_LENGTH = 1_000_000
 
 DESIGN_INDICATORS_PATH = [
-    "DESIGN.md", "ARCHITECTURE.md",
-    "domain/", "/domain/",
-    "port/", "/port/",
-    "adapter/", "/adapter/",
-    "usecase/", "/usecase/",
-    "infrastructure/", "/infrastructure/",
+    "DESIGN.md",
+    "ARCHITECTURE.md",
+    "domain/",
+    "/domain/",
+    "port/",
+    "/port/",
+    "adapter/",
+    "/adapter/",
+    "usecase/",
+    "/usecase/",
+    "infrastructure/",
+    "/infrastructure/",
     "lib.rs",
     "mod.rs",
 ]
@@ -36,14 +42,24 @@ DESIGN_INDICATORS_CONTENT = [
 ]
 
 SIMPLE_EDIT_PATHS = [
-    ".gitignore", "README.md", "CHANGELOG.md",
-    "Cargo.toml", ".env.example",
-    "track/product.md", "track/registry.md",
+    ".gitignore",
+    "README.md",
+    "CHANGELOG.md",
+    "Cargo.toml",
+    ".env.example",
+    "track/product.md",
+    "track/registry.md",
 ]
 
-CONTENT_REASON_TEMPLATE = "Content contains '{indicator}' -- Rust ownership/trait/async design pattern"
-LONG_SOURCE_REASON = "New Rust source file -- consider architecture review before writing"
-PATH_REASON_TEMPLATE = "File path contains '{indicator}' -- likely a Rust design/domain file"
+CONTENT_REASON_TEMPLATE = (
+    "Content contains '{indicator}' -- Rust ownership/trait/async design pattern"
+)
+LONG_SOURCE_REASON = (
+    "New Rust source file -- consider architecture review before writing"
+)
+PATH_REASON_TEMPLATE = (
+    "File path contains '{indicator}' -- likely a Rust design/domain file"
+)
 PLANNER_CAPABILITY = "planner"
 CONSULTATION_PREFIX = "[Design Consultation Reminder]"
 CONSULTATION_TEMPLATE = (
@@ -64,7 +80,9 @@ def validate_input(file_path: str, content: str) -> bool:
     return True
 
 
-def should_suggest_design_review(file_path: str, content: str | None = None) -> tuple[bool, str]:
+def should_suggest_design_review(
+    file_path: str, content: str | None = None
+) -> tuple[bool, str]:
     filepath_lower = file_path.lower()
 
     for pattern in SIMPLE_EDIT_PATHS:
@@ -76,7 +94,11 @@ def should_suggest_design_review(file_path: str, content: str | None = None) -> 
             if indicator in content:
                 return True, CONTENT_REASON_TEMPLATE.format(indicator=indicator)
 
-        if file_path.endswith(".rs") and ("/src/" in file_path or file_path.startswith("src/")) and len(content) > 200:
+        if (
+            file_path.endswith(".rs")
+            and ("/src/" in file_path or file_path.startswith("src/"))
+            and len(content) > 200
+        ):
             return True, LONG_SOURCE_REASON
 
     for indicator in DESIGN_INDICATORS_PATH:
@@ -86,7 +108,9 @@ def should_suggest_design_review(file_path: str, content: str | None = None) -> 
     return False, ""
 
 
-def should_suggest_codex(file_path: str, content: str | None = None) -> tuple[bool, str]:
+def should_suggest_codex(
+    file_path: str, content: str | None = None
+) -> tuple[bool, str]:
     return should_suggest_design_review(file_path, content)
 
 

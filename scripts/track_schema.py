@@ -11,20 +11,49 @@ from dataclasses import dataclass
 from typing import Literal
 
 TaskStatus = Literal["todo", "in_progress", "done", "skipped"]
-TrackStatus = Literal["planned", "in_progress", "done", "blocked", "cancelled", "archived"]
+TrackStatus = Literal[
+    "planned", "in_progress", "done", "blocked", "cancelled", "archived"
+]
 OverrideStatus = Literal["blocked", "cancelled"]
 
 VALID_TASK_STATUSES: set[str] = {"todo", "in_progress", "done", "skipped"}
-VALID_TRACK_STATUSES: set[str] = {"planned", "in_progress", "done", "blocked", "cancelled", "archived"}
+VALID_TRACK_STATUSES: set[str] = {
+    "planned",
+    "in_progress",
+    "done",
+    "blocked",
+    "cancelled",
+    "archived",
+}
 VALID_OVERRIDE_STATUSES: set[str] = {"blocked", "cancelled"}
 
-STATE_TO_MARKER: dict[str, str] = {"todo": " ", "in_progress": "~", "done": "x", "skipped": "-"}
-LEGACY_STATE_MAP: dict[str, str] = {" ": "todo", "~": "in_progress", "x": "done", "X": "done", "-": "skipped"}
+STATE_TO_MARKER: dict[str, str] = {
+    "todo": " ",
+    "in_progress": "~",
+    "done": "x",
+    "skipped": "-",
+}
+LEGACY_STATE_MAP: dict[str, str] = {
+    " ": "todo",
+    "~": "in_progress",
+    "x": "done",
+    "X": "done",
+    "-": "skipped",
+}
 COMMIT_HASH_RE = re.compile(r"^[0-9a-f]{7,40}$")
 
 TRACK_ITEMS_DIR = "track/items"
 
-REQUIRED_V2_FIELDS = ["schema_version", "id", "title", "status", "created_at", "updated_at", "tasks", "plan"]
+REQUIRED_V2_FIELDS = [
+    "schema_version",
+    "id",
+    "title",
+    "status",
+    "created_at",
+    "updated_at",
+    "tasks",
+    "plan",
+]
 
 
 def _as_list(value: object) -> list:
@@ -107,7 +136,9 @@ def parse_metadata_v2(data: dict) -> TrackMetadataV2:
     override = None
     o = data.get("status_override")
     if isinstance(o, dict):
-        override = TrackStatusOverride(status=o.get("status", ""), reason=o.get("reason", ""))
+        override = TrackStatusOverride(
+            status=o.get("status", ""), reason=o.get("reason", "")
+        )
 
     return TrackMetadataV2(
         schema_version=data.get("schema_version", 2),
@@ -214,9 +245,7 @@ def validate_metadata_v2(data: dict, *, track_dir_name: str) -> list[str]:
             if not isinstance(ch, str):
                 errors.append(f"Task '{tid}' has non-string commit_hash: {ch!r}")
             elif not COMMIT_HASH_RE.match(ch):
-                errors.append(
-                    f"Task '{tid}' has invalid commit_hash format: '{ch}'"
-                )
+                errors.append(f"Task '{tid}' has invalid commit_hash format: '{ch}'")
 
     # Duplicate task IDs
     seen_ids: set[str] = set()
@@ -233,7 +262,9 @@ def validate_metadata_v2(data: dict, *, track_dir_name: str) -> list[str]:
         plan_data = {}
     raw_sections = plan_data.get("sections")
     if raw_sections is not None and not isinstance(raw_sections, list):
-        errors.append(f"'plan.sections' field is not a list: {type(raw_sections).__name__}")
+        errors.append(
+            f"'plan.sections' field is not a list: {type(raw_sections).__name__}"
+        )
     for section in _as_list(raw_sections):
         if not isinstance(section, dict):
             errors.append(f"Section entry is not a dict: {section!r}")
@@ -244,9 +275,11 @@ def validate_metadata_v2(data: dict, *, track_dir_name: str) -> list[str]:
         stitle = section.get("title", "")
         if isinstance(stitle, str) and not stitle.strip():
             errors.append(f"Section '{sid}' has empty title")
-        for ref_id in (_as_list(section.get("task_ids"))):
+        for ref_id in _as_list(section.get("task_ids")):
             if not isinstance(ref_id, str):
-                errors.append(f"Section '{section.get('id', '?')}' has non-string task_id: {ref_id!r}")
+                errors.append(
+                    f"Section '{section.get('id', '?')}' has non-string task_id: {ref_id!r}"
+                )
                 continue
             if ref_id not in seen_ids:
                 errors.append(

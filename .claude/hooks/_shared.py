@@ -45,7 +45,9 @@ def _string_parts(value: Any, preferred_keys: tuple[str, ...]) -> list[str]:
     return []
 
 
-def flatten_text(value: Any, preferred_keys: tuple[str, ...] = RESPONSE_TEXT_KEYS) -> str:
+def flatten_text(
+    value: Any, preferred_keys: tuple[str, ...] = RESPONSE_TEXT_KEYS
+) -> str:
     return "\n".join(_string_parts(value, preferred_keys))
 
 
@@ -65,7 +67,9 @@ def tool_response_output(data: dict[str, Any]) -> str:
 
 
 def tool_input_text(tool_input_data: dict[str, Any], *keys: str) -> str:
-    parts = [flatten_text(tool_input_data.get(key, ""), INPUT_TEXT_KEYS) for key in keys]
+    parts = [
+        flatten_text(tool_input_data.get(key, ""), INPUT_TEXT_KEYS) for key in keys
+    ]
     return "\n".join(part for part in parts if part)
 
 

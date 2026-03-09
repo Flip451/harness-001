@@ -16,8 +16,8 @@ _SCRIPTS_DIR = Path(__file__).resolve().parent
 if str(_SCRIPTS_DIR) not in sys.path:
     sys.path.insert(0, str(_SCRIPTS_DIR))
 
-import architecture_rules  # noqa: E402
-import convention_docs  # noqa: E402
+import architecture_rules
+import convention_docs
 
 
 def project_root() -> Path:
@@ -53,8 +53,16 @@ def main(argv: list[str] | None = None) -> int:
             if "[ERROR]" in line:
                 failed = True
 
-    emit(_require_file(root, "docs/architecture-rules.json", "architecture rules source of truth"))
-    emit(_require_file(root, "scripts/architecture_rules.py", "architecture rules helper"))
+    emit(
+        _require_file(
+            root, "docs/architecture-rules.json", "architecture rules source of truth"
+        )
+    )
+    emit(
+        _require_file(
+            root, "scripts/architecture_rules.py", "architecture rules helper"
+        )
+    )
 
     # Verify architecture-rules.json matches Cargo.toml and deny.toml.
     if architecture_rules.run_verify_sync() != 0:
@@ -68,21 +76,31 @@ def main(argv: list[str] | None = None) -> int:
     try:
         rules = architecture_rules.load_rules()
         members = architecture_rules.workspace_members(rules)
-    except Exception as err:  # noqa: BLE001
+    except Exception as err:
         print(f"[ERROR] Could not load workspace members: {err}", file=sys.stderr)
         members = []
         failed = True
 
     for member in members:
-        emit(_require_line(root, "Cargo.toml", f'"{member}"', f"workspace member {member}"))
-        emit(_require_line(root, "track/tech-stack.md", member, f"tech-stack workspace map {member}"))
+        emit(
+            _require_line(
+                root, "Cargo.toml", f'"{member}"', f"workspace member {member}"
+            )
+        )
+        emit(
+            _require_line(
+                root,
+                "track/tech-stack.md",
+                member,
+                f"tech-stack workspace map {member}",
+            )
+        )
 
     # Conventions docs alignment.
     conventions_dir = root / "project-docs" / "conventions"
     conventions_readme = conventions_dir / "README.md"
-    has_convention_docs = (
-        conventions_dir.is_dir()
-        and any(p for p in conventions_dir.glob("*.md") if p.name != "README.md")
+    has_convention_docs = conventions_dir.is_dir() and any(
+        p for p in conventions_dir.glob("*.md") if p.name != "README.md"
     )
 
     if conventions_readme.is_file():
@@ -95,44 +113,245 @@ def main(argv: list[str] | None = None) -> int:
         else:
             print(f"[OK] {rel_readme} index is in sync")
 
-        emit(_require_line(root, "CLAUDE.md", "project-docs/conventions/", "CLAUDE project conventions reference"))
-        emit(_require_line(root, ".codex/instructions.md", "project-docs/conventions/", "Codex project conventions reference"))
-        emit(_require_line(root, "DEVELOPER_AI_WORKFLOW.md", "project-docs/conventions/", "developer workflow project conventions reference"))
-        emit(_require_line(root, "docs/README.md", "project-docs/conventions/", "docs README project conventions reference"))
-        emit(_require_file(root, ".claude/commands/conventions/add.md", "conventions add command"))
+        emit(
+            _require_line(
+                root,
+                "CLAUDE.md",
+                "project-docs/conventions/",
+                "CLAUDE project conventions reference",
+            )
+        )
+        emit(
+            _require_line(
+                root,
+                ".codex/instructions.md",
+                "project-docs/conventions/",
+                "Codex project conventions reference",
+            )
+        )
+        emit(
+            _require_line(
+                root,
+                "DEVELOPER_AI_WORKFLOW.md",
+                "project-docs/conventions/",
+                "developer workflow project conventions reference",
+            )
+        )
+        emit(
+            _require_line(
+                root,
+                "docs/README.md",
+                "project-docs/conventions/",
+                "docs README project conventions reference",
+            )
+        )
+        emit(
+            _require_file(
+                root, ".claude/commands/conventions/add.md", "conventions add command"
+            )
+        )
     elif has_convention_docs:
         rel_dir = conventions_dir.relative_to(root)
         rel_readme = conventions_readme.relative_to(root)
-        print(f"[ERROR] {rel_dir} contains convention documents but is missing {rel_readme}")
+        print(
+            f"[ERROR] {rel_dir} contains convention documents but is missing {rel_readme}"
+        )
         failed = True
     else:
-        print("[INFO] project conventions not bootstrapped; skipping conventions-specific checks")
+        print(
+            "[INFO] project conventions not bootstrapped; skipping conventions-specific checks"
+        )
 
     # Workflow and docs alignment checks.
-    emit(_require_line(root, "track/workflow.md", "`cargo make check-layers` passes", "workflow quality gate"))
-    emit(_require_line(root, "track/workflow.md", "`cargo make verify-plan-progress` passes", "workflow track gate"))
-    emit(_require_line(root, "track/workflow.md", "`cargo make verify-track-metadata` passes", "workflow metadata gate"))
-    emit(_require_line(root, "track/workflow.md", "`cargo make verify-tech-stack` passes", "workflow tech-stack gate"))
-    emit(_require_line(root, "track/workflow.md", "`cargo make scripts-selftest` passes", "workflow scripts selftest gate"))
-    emit(_require_line(root, "track/workflow.md", "`cargo make hooks-selftest` passes", "workflow hooks selftest gate"))
-    emit(_require_line(root, "track/workflow.md", "`cargo make verify-orchestra` passes", "workflow orchestra gate"))
-    emit(_require_line(root, "track/workflow.md", "`cargo make verify-latest-track` passes", "workflow latest-track gate"))
-    emit(_require_line(root, "track/workflow.md", "/track:revert", "workflow revert command"))
-    emit(_require_line(root, "track/workflow.md", "D[Infra Layer] --> C", "workflow mermaid dependency direction"))
-    emit(_require_line(root, "track/code_styleguides/rust.md", "docs/architecture-rules.json", "styleguide workspace source of truth"))
-    emit(_require_line(root, "track/code_styleguides/rust.md", "Default layered layout example:", "styleguide default layout example"))
-    emit(_require_line(root, "TAKT_TRACK_TRACEABILITY.md", "Responsibility Split (Fixed)", "traceability role section"))
-    emit(_require_line(root, "TAKT_TRACK_TRACEABILITY.md", "scripts-selftest-local", "traceability scripts selftest gate"))
-    emit(_require_line(root, "TAKT_TRACK_TRACEABILITY.md", "hooks-selftest-local", "traceability hooks selftest gate"))
-    emit(_require_line(root, "TAKT_TRACK_TRACEABILITY.md", "verify-latest-track-local", "traceability latest-track gate"))
-    emit(_require_line(root, "TAKT_TRACK_TRACEABILITY.md", "cargo make ci", "traceability ci overview"))
-    emit(_require_line(root, "DEVELOPER_AI_WORKFLOW.md", "cargo make verify-orchestra", "workflow orchestra guardrail"))
-    emit(_require_line(root, "DEVELOPER_AI_WORKFLOW.md", "cargo make verify-track-metadata", "workflow metadata guardrail"))
-    emit(_require_line(root, "DEVELOPER_AI_WORKFLOW.md", "cargo make verify-tech-stack", "workflow tech-stack guardrail"))
-    emit(_require_line(root, "DEVELOPER_AI_WORKFLOW.md", "cargo make verify-latest-track", "workflow latest-track guardrail"))
-    emit(_require_line(root, "DEVELOPER_AI_WORKFLOW.md", "/track:revert", "developer workflow revert command"))
-    emit(_require_line(root, "DEVELOPER_AI_WORKFLOW.md", "cargo make scripts-selftest", "developer workflow scripts selftest gate"))
-    emit(_require_line(root, "DEVELOPER_AI_WORKFLOW.md", "cargo make hooks-selftest", "developer workflow hooks selftest gate"))
+    emit(
+        _require_line(
+            root,
+            "track/workflow.md",
+            "`cargo make check-layers` passes",
+            "workflow quality gate",
+        )
+    )
+    emit(
+        _require_line(
+            root,
+            "track/workflow.md",
+            "`cargo make verify-plan-progress` passes",
+            "workflow track gate",
+        )
+    )
+    emit(
+        _require_line(
+            root,
+            "track/workflow.md",
+            "`cargo make verify-track-metadata` passes",
+            "workflow metadata gate",
+        )
+    )
+    emit(
+        _require_line(
+            root,
+            "track/workflow.md",
+            "`cargo make verify-tech-stack` passes",
+            "workflow tech-stack gate",
+        )
+    )
+    emit(
+        _require_line(
+            root,
+            "track/workflow.md",
+            "`cargo make scripts-selftest` passes",
+            "workflow scripts selftest gate",
+        )
+    )
+    emit(
+        _require_line(
+            root,
+            "track/workflow.md",
+            "`cargo make hooks-selftest` passes",
+            "workflow hooks selftest gate",
+        )
+    )
+    emit(
+        _require_line(
+            root,
+            "track/workflow.md",
+            "`cargo make verify-orchestra` passes",
+            "workflow orchestra gate",
+        )
+    )
+    emit(
+        _require_line(
+            root,
+            "track/workflow.md",
+            "`cargo make verify-latest-track` passes",
+            "workflow latest-track gate",
+        )
+    )
+    emit(
+        _require_line(
+            root, "track/workflow.md", "/track:revert", "workflow revert command"
+        )
+    )
+    emit(
+        _require_line(
+            root,
+            "track/workflow.md",
+            "D[Infra Layer] --> C",
+            "workflow mermaid dependency direction",
+        )
+    )
+    emit(
+        _require_line(
+            root,
+            "track/code_styleguides/rust.md",
+            "docs/architecture-rules.json",
+            "styleguide workspace source of truth",
+        )
+    )
+    emit(
+        _require_line(
+            root,
+            "track/code_styleguides/rust.md",
+            "Default layered layout example:",
+            "styleguide default layout example",
+        )
+    )
+    emit(
+        _require_line(
+            root,
+            "TAKT_TRACK_TRACEABILITY.md",
+            "Responsibility Split (Fixed)",
+            "traceability role section",
+        )
+    )
+    emit(
+        _require_line(
+            root,
+            "TAKT_TRACK_TRACEABILITY.md",
+            "scripts-selftest-local",
+            "traceability scripts selftest gate",
+        )
+    )
+    emit(
+        _require_line(
+            root,
+            "TAKT_TRACK_TRACEABILITY.md",
+            "hooks-selftest-local",
+            "traceability hooks selftest gate",
+        )
+    )
+    emit(
+        _require_line(
+            root,
+            "TAKT_TRACK_TRACEABILITY.md",
+            "verify-latest-track-local",
+            "traceability latest-track gate",
+        )
+    )
+    emit(
+        _require_line(
+            root,
+            "TAKT_TRACK_TRACEABILITY.md",
+            "cargo make ci",
+            "traceability ci overview",
+        )
+    )
+    emit(
+        _require_line(
+            root,
+            "DEVELOPER_AI_WORKFLOW.md",
+            "cargo make verify-orchestra",
+            "workflow orchestra guardrail",
+        )
+    )
+    emit(
+        _require_line(
+            root,
+            "DEVELOPER_AI_WORKFLOW.md",
+            "cargo make verify-track-metadata",
+            "workflow metadata guardrail",
+        )
+    )
+    emit(
+        _require_line(
+            root,
+            "DEVELOPER_AI_WORKFLOW.md",
+            "cargo make verify-tech-stack",
+            "workflow tech-stack guardrail",
+        )
+    )
+    emit(
+        _require_line(
+            root,
+            "DEVELOPER_AI_WORKFLOW.md",
+            "cargo make verify-latest-track",
+            "workflow latest-track guardrail",
+        )
+    )
+    emit(
+        _require_line(
+            root,
+            "DEVELOPER_AI_WORKFLOW.md",
+            "/track:revert",
+            "developer workflow revert command",
+        )
+    )
+    emit(
+        _require_line(
+            root,
+            "DEVELOPER_AI_WORKFLOW.md",
+            "cargo make scripts-selftest",
+            "developer workflow scripts selftest gate",
+        )
+    )
+    emit(
+        _require_line(
+            root,
+            "DEVELOPER_AI_WORKFLOW.md",
+            "cargo make hooks-selftest",
+            "developer workflow hooks selftest gate",
+        )
+    )
 
     if failed:
         print("--- verify_architecture_docs FAILED ---")

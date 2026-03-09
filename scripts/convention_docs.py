@@ -104,19 +104,27 @@ def render_index_block() -> str:
             continue
         entries.append(f"- `{path.name}`: {extract_heading(path)}")
 
-    body = "\n".join(entries) if entries else "- No convention documents yet. Add one with `/conventions:add <name>`."
+    body = (
+        "\n".join(entries)
+        if entries
+        else "- No convention documents yet. Add one with `/conventions:add <name>`."
+    )
     return f"{INDEX_START}\n{body}\n{INDEX_END}"
 
 
 def load_readme_content() -> str:
     path = readme_path()
     if not path.exists():
-        raise ValueError(f"README index target is missing: {path.relative_to(project_root())}")
+        raise ValueError(
+            f"README index target is missing: {path.relative_to(project_root())}"
+        )
     return path.read_text(encoding="utf-8")
 
 
 def ensure_readme_markers(content: str) -> None:
-    pattern = re.compile(rf"{re.escape(INDEX_START)}.*?{re.escape(INDEX_END)}", re.DOTALL)
+    pattern = re.compile(
+        rf"{re.escape(INDEX_START)}.*?{re.escape(INDEX_END)}", re.DOTALL
+    )
     if pattern.search(content) is None:
         raise ValueError(f"README index markers not found in {readme_path()}")
 
@@ -125,7 +133,9 @@ def update_readme_index() -> None:
     path = readme_path()
     content = load_readme_content()
     ensure_readme_markers(content)
-    pattern = re.compile(rf"{re.escape(INDEX_START)}.*?{re.escape(INDEX_END)}", re.DOTALL)
+    pattern = re.compile(
+        rf"{re.escape(INDEX_START)}.*?{re.escape(INDEX_END)}", re.DOTALL
+    )
     replacement = render_index_block()
     updated, count = pattern.subn(replacement, content, count=1)
     if count != 1:
@@ -140,7 +150,9 @@ def update_index() -> int:
         print(f"[ERROR] {exc}", file=sys.stderr)
         return 1
 
-    print(f"[OK] Updated convention README index: {readme_path().relative_to(project_root())}")
+    print(
+        f"[OK] Updated convention README index: {readme_path().relative_to(project_root())}"
+    )
     return 0
 
 
@@ -177,7 +189,9 @@ def resolve_slug(name: str, provided_slug: str | None) -> str:
     if derived:
         return derived
 
-    raise ValueError("non-ASCII or free-form names require --slug with a kebab-case ASCII file name")
+    raise ValueError(
+        "non-ASCII or free-form names require --slug with a kebab-case ASCII file name"
+    )
 
 
 def resolve_title(name: str, slug: str, provided_title: str | None) -> str:
@@ -190,7 +204,9 @@ def resolve_title(name: str, slug: str, provided_title: str | None) -> str:
     return name.strip()
 
 
-def add_document(name: str, title: str | None, summary: str | None, slug: str | None) -> int:
+def add_document(
+    name: str, title: str | None, summary: str | None, slug: str | None
+) -> int:
     try:
         resolved_slug = resolve_slug(name, slug)
         resolved_title = resolve_title(name, resolved_slug, title)
@@ -201,7 +217,10 @@ def add_document(name: str, title: str | None, summary: str | None, slug: str | 
 
     path = conventions_dir() / f"{resolved_slug}.md"
     if path.exists():
-        print(f"[ERROR] Convention document already exists: {path.relative_to(project_root())}", file=sys.stderr)
+        print(
+            f"[ERROR] Convention document already exists: {path.relative_to(project_root())}",
+            file=sys.stderr,
+        )
         return 1
 
     conventions_dir().mkdir(parents=True, exist_ok=True)
@@ -224,9 +243,14 @@ def verify_index() -> int:
         print(f"[ERROR] {exc}", file=sys.stderr)
         return 1
 
-    match = re.search(rf"{re.escape(INDEX_START)}.*?{re.escape(INDEX_END)}", content, re.DOTALL)
+    match = re.search(
+        rf"{re.escape(INDEX_START)}.*?{re.escape(INDEX_END)}", content, re.DOTALL
+    )
     if match is None:
-        print(f"[ERROR] README index markers not found in {readme_path()}", file=sys.stderr)
+        print(
+            f"[ERROR] README index markers not found in {readme_path()}",
+            file=sys.stderr,
+        )
         return 1
 
     expected = render_index_block()
@@ -246,14 +270,31 @@ def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description="Manage project convention documents.")
     subparsers = parser.add_subparsers(dest="command")
 
-    add_parser = subparsers.add_parser("add", help="Add a convention document and update the README index.")
-    add_parser.add_argument("name", help="Convention name or title. Free-form names may require --slug.")
-    add_parser.add_argument("--slug", help="ASCII kebab-case file name to use under project-docs/conventions/.")
-    add_parser.add_argument("--title", help="Document title. Defaults to the free-form name or a titleized slug.")
-    add_parser.add_argument("--summary", help="One-line purpose text to prefill the document.")
+    add_parser = subparsers.add_parser(
+        "add", help="Add a convention document and update the README index."
+    )
+    add_parser.add_argument(
+        "name", help="Convention name or title. Free-form names may require --slug."
+    )
+    add_parser.add_argument(
+        "--slug",
+        help="ASCII kebab-case file name to use under project-docs/conventions/.",
+    )
+    add_parser.add_argument(
+        "--title",
+        help="Document title. Defaults to the free-form name or a titleized slug.",
+    )
+    add_parser.add_argument(
+        "--summary", help="One-line purpose text to prefill the document."
+    )
 
-    subparsers.add_parser("update-index", help="Regenerate README.md index from current convention documents.")
-    subparsers.add_parser("verify-index", help="Verify that README.md indexes all convention documents.")
+    subparsers.add_parser(
+        "update-index",
+        help="Regenerate README.md index from current convention documents.",
+    )
+    subparsers.add_parser(
+        "verify-index", help="Verify that README.md indexes all convention documents."
+    )
     return parser
 
 

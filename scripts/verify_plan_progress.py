@@ -13,11 +13,13 @@ import re
 import sys
 from pathlib import Path
 
-from track_schema import parse_metadata_v2, validate_metadata_v2
 from track_markdown import render_plan
+from track_schema import parse_metadata_v2, validate_metadata_v2
 
 _CONVENTION_SECTION_RE = re.compile(r"^##\s+Related Conventions", re.MULTILINE)
-_CONVENTION_PATH_RE = re.compile(r"^-\s+`(project-docs/conventions/[^`]+)`", re.MULTILINE)
+_CONVENTION_PATH_RE = re.compile(
+    r"^-\s+`(project-docs/conventions/[^`]+)`", re.MULTILINE
+)
 
 
 def project_root() -> Path:
@@ -32,7 +34,11 @@ def extract_convention_paths(plan_text: str) -> list[str]:
     section_start = match.end()
     # Find next ## heading or end of text
     next_heading = re.search(r"^##\s", plan_text[section_start:], re.MULTILINE)
-    section_text = plan_text[section_start:section_start + next_heading.start()] if next_heading else plan_text[section_start:]
+    section_text = (
+        plan_text[section_start : section_start + next_heading.start()]
+        if next_heading
+        else plan_text[section_start:]
+    )
     return _CONVENTION_PATH_RE.findall(section_text)
 
 
@@ -46,7 +52,9 @@ def validate_convention_paths(plan_text: str, root: Path) -> list[str]:
             errors.append(f"  [ERROR] Convention path contains '..': {p}")
             continue
         if not (root / p).is_file():
-            errors.append(f"  [ERROR] Convention path listed in plan.md does not exist: {p}")
+            errors.append(
+                f"  [ERROR] Convention path listed in plan.md does not exist: {p}"
+            )
     return errors
 
 
@@ -73,14 +81,20 @@ def validate_track(dir_path: Path) -> list[str]:
     try:
         data = json.loads(metadata_file.read_text(encoding="utf-8"))
     except (json.JSONDecodeError, OSError, UnicodeDecodeError) as exc:
-        return [f"  [ERROR] Cannot read metadata.json ({type(exc).__name__}): {metadata_file.as_posix()}"]
+        return [
+            f"  [ERROR] Cannot read metadata.json ({type(exc).__name__}): {metadata_file.as_posix()}"
+        ]
 
     if not isinstance(data, dict):
-        return [f"  [ERROR] metadata.json root must be an object: {metadata_file.as_posix()}"]
+        return [
+            f"  [ERROR] metadata.json root must be an object: {metadata_file.as_posix()}"
+        ]
 
     sv = data.get("schema_version")
     if sv != 2:
-        return [f"  [ERROR] schema_version must be 2 (got {sv!r}) in {metadata_file.as_posix()}"]
+        return [
+            f"  [ERROR] schema_version must be 2 (got {sv!r}) in {metadata_file.as_posix()}"
+        ]
 
     # Full v2 schema validation
     track_dir_name = dir_path.name
@@ -96,7 +110,9 @@ def validate_track(dir_path: Path) -> list[str]:
     try:
         actual = plan_file.read_text(encoding="utf-8")
     except (OSError, UnicodeDecodeError) as exc:
-        return [f"  [ERROR] Cannot read plan.md ({type(exc).__name__}): {plan_file.as_posix()}"]
+        return [
+            f"  [ERROR] Cannot read plan.md ({type(exc).__name__}): {plan_file.as_posix()}"
+        ]
 
     if actual != expected:
         return [

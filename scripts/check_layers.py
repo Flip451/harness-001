@@ -14,7 +14,9 @@ from pathlib import Path
 
 try:
     import architecture_rules
-except ModuleNotFoundError:  # pragma: no cover - used when imported as scripts.check_layers
+except (
+    ModuleNotFoundError
+):  # pragma: no cover - used when imported as scripts.check_layers
     from scripts import architecture_rules
 
 
@@ -35,7 +37,11 @@ def load_cargo_metadata(root: Path) -> dict:
         raise ValueError("cargo not found") from err
 
     if result.returncode != 0:
-        detail = result.stderr.strip() or result.stdout.strip() or "unknown cargo metadata error"
+        detail = (
+            result.stderr.strip()
+            or result.stdout.strip()
+            or "unknown cargo metadata error"
+        )
         raise ValueError(f"cargo metadata failed: {detail}")
 
     try:
@@ -48,7 +54,11 @@ def workspace_graph(metadata: dict) -> dict[str, set[str]]:
     packages = metadata.get("packages")
     workspace_members = metadata.get("workspace_members")
     resolve = metadata.get("resolve")
-    if not isinstance(packages, list) or not isinstance(workspace_members, list) or not isinstance(resolve, dict):
+    if (
+        not isinstance(packages, list)
+        or not isinstance(workspace_members, list)
+        or not isinstance(resolve, dict)
+    ):
         raise ValueError("cargo metadata is missing packages/workspace_members/resolve")
 
     package_by_id = {
@@ -56,11 +66,14 @@ def workspace_graph(metadata: dict) -> dict[str, set[str]]:
         for package in packages
         if isinstance(package, dict) and isinstance(package.get("id"), str)
     }
-    workspace_ids = {package_id for package_id in workspace_members if isinstance(package_id, str)}
+    workspace_ids = {
+        package_id for package_id in workspace_members if isinstance(package_id, str)
+    }
     name_by_id = {
         package_id: package_by_id[package_id]["name"]
         for package_id in workspace_ids
-        if package_id in package_by_id and isinstance(package_by_id[package_id].get("name"), str)
+        if package_id in package_by_id
+        and isinstance(package_by_id[package_id].get("name"), str)
     }
     graph = {name: set() for name in name_by_id.values()}
 
@@ -91,8 +104,7 @@ def workspace_graph(metadata: dict) -> dict[str, set[str]]:
                 # Include only normal dependencies (kind is null/None).
                 # Skip dev-dependencies and build-dependencies.
                 if any(
-                    isinstance(dk, dict) and dk.get("kind") is None
-                    for dk in dep_kinds
+                    isinstance(dk, dict) and dk.get("kind") is None for dk in dep_kinds
                 ):
                     graph[package_name].add(name_by_id[dep_pkg])
         else:
@@ -132,8 +144,13 @@ def direct_violations(
     actual_graph: dict[str, set[str]],
     allowed_graph: dict[str, set[str]],
 ) -> list[str]:
-    prohibited = sorted(set(actual_graph.get(crate, set())) - set(allowed_graph.get(crate, set())))
-    return [f"{crate}: prohibited direct dependency path {crate} -> {dependency}" for dependency in prohibited]
+    prohibited = sorted(
+        set(actual_graph.get(crate, set())) - set(allowed_graph.get(crate, set()))
+    )
+    return [
+        f"{crate}: prohibited direct dependency path {crate} -> {dependency}"
+        for dependency in prohibited
+    ]
 
 
 def transitive_violations(
@@ -149,11 +166,15 @@ def transitive_violations(
     for dependency in prohibited:
         if dependency in direct_dependencies:
             continue
-        errors.append(f"{crate}: prohibited transitive dependency path {' -> '.join(actual_paths[dependency])}")
+        errors.append(
+            f"{crate}: prohibited transitive dependency path {' -> '.join(actual_paths[dependency])}"
+        )
     return errors
 
 
-def validate_dependencies(rules: dict, actual_graph: dict[str, set[str]], mode: str = "transitive") -> list[str]:
+def validate_dependencies(
+    rules: dict, actual_graph: dict[str, set[str]], mode: str = "transitive"
+) -> list[str]:
     errors: list[str] = []
     allowed_graph = allowed_dependency_graph(rules)
 
@@ -172,16 +193,24 @@ def validate_dependencies(rules: dict, actual_graph: dict[str, set[str]], mode: 
 
 def run(mode: str, metadata: dict | None = None, root: Path | None = None) -> int:
     repo_root = root or project_root()
-    rules = architecture_rules.load_rules() if repo_root == project_root() else json.loads(
-        (repo_root / "docs" / "architecture-rules.json").read_text(encoding="utf-8")
+    rules = (
+        architecture_rules.load_rules()
+        if repo_root == project_root()
+        else json.loads(
+            (repo_root / "docs" / "architecture-rules.json").read_text(encoding="utf-8")
+        )
     )
     try:
-        graph = workspace_graph(metadata if metadata is not None else load_cargo_metadata(repo_root))
+        graph = workspace_graph(
+            metadata if metadata is not None else load_cargo_metadata(repo_root)
+        )
     except ValueError as err:
         print(f"[ERROR] {err}")
         return 1
 
-    header_mode = "Direct Dependencies Only" if mode == "direct" else "Transitive Dependencies"
+    header_mode = (
+        "Direct Dependencies Only" if mode == "direct" else "Transitive Dependencies"
+    )
     print(f"--- Layer Dependency Check ({header_mode}) ---")
 
     errors = validate_dependencies(rules, graph, mode=mode)
@@ -199,7 +228,9 @@ def run(mode: str, metadata: dict | None = None, root: Path | None = None) -> in
             if mode == "direct":
                 print(f"  [ERROR] {crate} has prohibited DIRECT dependencies:")
             else:
-                print(f"  [ERROR] {crate} has prohibited DIRECT or TRANSITIVE dependencies:")
+                print(
+                    f"  [ERROR] {crate} has prohibited DIRECT or TRANSITIVE dependencies:"
+                )
             for message in crate_errors:
                 print(f"    {message}")
         else:
@@ -213,9 +244,15 @@ def run(mode: str, metadata: dict | None = None, root: Path | None = None) -> in
 
 
 def build_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(description="Validate layered workspace dependencies.")
-    parser.add_argument("--mode", choices=("direct", "transitive"), default="transitive")
-    parser.add_argument("--metadata-file", help="Path to cargo metadata JSON for testing.")
+    parser = argparse.ArgumentParser(
+        description="Validate layered workspace dependencies."
+    )
+    parser.add_argument(
+        "--mode", choices=("direct", "transitive"), default="transitive"
+    )
+    parser.add_argument(
+        "--metadata-file", help="Path to cargo metadata JSON for testing."
+    )
     parser.add_argument("--root", help="Project root to validate.", default=None)
     return parser
 

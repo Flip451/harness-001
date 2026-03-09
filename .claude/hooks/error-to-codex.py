@@ -9,7 +9,11 @@ import re
 import shlex
 import sys
 
-from _agent_profiles import provider_command_prefixes, provider_label, render_provider_example
+from _agent_profiles import (
+    provider_command_prefixes,
+    provider_label,
+    render_provider_example,
+)
 from _shared import load_stdin_json, print_hook_error, tool_input, tool_response_output
 
 ERROR_PATTERNS = [
@@ -33,9 +37,21 @@ ERROR_PATTERNS = [
 ]
 
 IGNORE_COMMANDS = [
-    "git status", "git log", "git diff", "git branch",
-    "git show", "git notes show", "git notes list",
-    "ls", "pwd", "cat", "head", "tail", "echo", "which", "tree",
+    "git status",
+    "git log",
+    "git diff",
+    "git branch",
+    "git show",
+    "git notes show",
+    "git notes list",
+    "ls",
+    "pwd",
+    "cat",
+    "head",
+    "tail",
+    "echo",
+    "which",
+    "tree",
 ]
 
 TARGETED_TEST_BUILD_COMMANDS = [
@@ -69,7 +85,9 @@ def should_ignore_command(command: str) -> bool:
         lowered = " ".join(stripped.lower().split())
     if any(target in lowered for target in TARGETED_TEST_BUILD_COMMANDS):
         return True
-    return any(lowered.startswith(prefix.lower()) for prefix in provider_command_prefixes())
+    return any(
+        lowered.startswith(prefix.lower()) for prefix in provider_command_prefixes()
+    )
 
 
 def detect_errors(output: str) -> list[str]:
@@ -114,7 +132,12 @@ def main() -> None:
         command = tool_input_data.get("command", "")
         tool_output = tool_response_output(data)
 
-        if not command or not tool_output or len(tool_output) < MIN_OUTPUT_LENGTH or should_ignore_command(command):
+        if (
+            not command
+            or not tool_output
+            or len(tool_output) < MIN_OUTPUT_LENGTH
+            or should_ignore_command(command)
+        ):
             sys.exit(0)
 
         errors = detect_errors(tool_output)

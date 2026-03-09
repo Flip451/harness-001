@@ -41,7 +41,9 @@ def get_state_file() -> str:
     if project_dir:
         logs_dir = os.path.join(project_dir, ".claude", "logs")
     else:
-        logs_dir = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "logs")
+        logs_dir = os.path.join(
+            os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "logs"
+        )
     return os.path.join(logs_dir, "post-implementation-review-state.json")
 
 
@@ -126,7 +128,9 @@ def count_changed_lines(old_content: str, new_content: str) -> int:
     return changes
 
 
-def measure_change_lines(tool_name: str, tool_input_data: dict, state: dict | None = None) -> int:
+def measure_change_lines(
+    tool_name: str, tool_input_data: dict, state: dict | None = None
+) -> int:
     if tool_name == "Edit":
         old_content = tool_input_text(tool_input_data, "old_string")
         new_content = tool_input_text(tool_input_data, "new_string")
@@ -195,7 +199,7 @@ def main() -> None:
                 fd = os.open(lock_path, os.O_WRONLY | os.O_CREAT | os.O_NOFOLLOW, 0o644)
                 lock_fd = os.fdopen(fd, "w")
                 fcntl.flock(lock_fd, fcntl.LOCK_EX)
-            except (OSError, IOError):
+            except OSError:
                 if lock_fd:
                     lock_fd.close()
                 sys.exit(0)
@@ -204,7 +208,9 @@ def main() -> None:
             state = load_state()
             if file_path not in state["files_changed"]:
                 state["files_changed"].append(file_path)
-            state["total_changed_lines"] += measure_change_lines(tool_name, tool_input_data, state)
+            state["total_changed_lines"] += measure_change_lines(
+                tool_name, tool_input_data, state
+            )
             save_state(state)
 
             should_review, reason = should_suggest_review(state)

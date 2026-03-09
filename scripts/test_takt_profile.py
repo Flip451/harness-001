@@ -9,7 +9,6 @@ from unittest import mock
 
 import scripts.takt_profile as takt_profile
 
-
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 
 
@@ -18,13 +17,21 @@ class TaktProfileTest(unittest.TestCase):
         hooks_dir = root / ".claude" / "hooks"
         hooks_dir.mkdir(parents=True, exist_ok=True)
         (hooks_dir / "_agent_profiles.py").write_text(
-            (PROJECT_ROOT / ".claude" / "hooks" / "_agent_profiles.py").read_text(encoding="utf-8"),
+            (PROJECT_ROOT / ".claude" / "hooks" / "_agent_profiles.py").read_text(
+                encoding="utf-8"
+            ),
             encoding="utf-8",
         )
 
-        profiles = json.loads((PROJECT_ROOT / ".claude" / "agent-profiles.json").read_text(encoding="utf-8"))
+        profiles = json.loads(
+            (PROJECT_ROOT / ".claude" / "agent-profiles.json").read_text(
+                encoding="utf-8"
+            )
+        )
         profiles["active_profile"] = active_profile
-        (root / ".claude" / "agent-profiles.json").parent.mkdir(parents=True, exist_ok=True)
+        (root / ".claude" / "agent-profiles.json").parent.mkdir(
+            parents=True, exist_ok=True
+        )
         (root / ".claude" / "agent-profiles.json").write_text(
             json.dumps(profiles),
             encoding="utf-8",
@@ -100,7 +107,9 @@ class TaktProfileTest(unittest.TestCase):
         self.assertIsNone(obj)
 
     def test_extract_first_json_object_noisy_prefix_still_finds_object(self) -> None:
-        obj = takt_profile.extract_first_json_object('some noise {"key": "value"} trailing')
+        obj = takt_profile.extract_first_json_object(
+            'some noise {"key": "value"} trailing'
+        )
         self.assertEqual(obj, {"key": "value"})
 
     def test_extract_first_json_object_braces_in_string_value(self) -> None:
@@ -129,36 +138,50 @@ class TaktProfileTest(unittest.TestCase):
             '{"loop_detected": false, "confidence": 0.4, "rationale": "transient error"}'
         )
 
-        self.assertEqual(parsed["decision"], takt_profile.LOOP_ANALYSIS_DECISION_TRANSIENT)
+        self.assertEqual(
+            parsed["decision"], takt_profile.LOOP_ANALYSIS_DECISION_TRANSIENT
+        )
         self.assertEqual(parsed["confidence"], 0.4)
 
-    def test_parse_loop_analysis_result_strict_missing_loop_detected_field(self) -> None:
+    def test_parse_loop_analysis_result_strict_missing_loop_detected_field(
+        self,
+    ) -> None:
         parsed = takt_profile.parse_loop_analysis_result(
             '{"decision": "loop", "confidence": 0.9}'
         )
 
-        self.assertEqual(parsed["decision"], takt_profile.LOOP_ANALYSIS_DECISION_INVALID)
+        self.assertEqual(
+            parsed["decision"], takt_profile.LOOP_ANALYSIS_DECISION_INVALID
+        )
         self.assertIn("loop_detected", parsed["rationale"])
 
     # ------------------------------------------------------------------
     # parse_loop_analysis_result: invalid branch (JSON-only contract)
     # ------------------------------------------------------------------
 
-    def test_parse_loop_analysis_result_rejects_noisy_prefix_and_valid_payload_as_invalid(self) -> None:
+    def test_parse_loop_analysis_result_rejects_noisy_prefix_and_valid_payload_as_invalid(
+        self,
+    ) -> None:
         parsed = takt_profile.parse_loop_analysis_result(
             'preface {"note":"hello"} then {"loop_detected": true, "confidence": 0.9, "rationale": "loop"}'
         )
 
-        self.assertEqual(parsed["decision"], takt_profile.LOOP_ANALYSIS_DECISION_INVALID)
+        self.assertEqual(
+            parsed["decision"], takt_profile.LOOP_ANALYSIS_DECISION_INVALID
+        )
         self.assertIn("JSON-only contract", parsed["rationale"])
 
-    def test_parse_loop_analysis_result_handles_braces_inside_json_strings(self) -> None:
+    def test_parse_loop_analysis_result_handles_braces_inside_json_strings(
+        self,
+    ) -> None:
         # Acceptance condition: braces inside string values in strict JSON remain valid.
         parsed = takt_profile.parse_loop_analysis_result(
             '{"loop_detected": false, "confidence": 0.7, "rationale": "x { y"}'
         )
 
-        self.assertEqual(parsed["decision"], takt_profile.LOOP_ANALYSIS_DECISION_TRANSIENT)
+        self.assertEqual(
+            parsed["decision"], takt_profile.LOOP_ANALYSIS_DECISION_TRANSIENT
+        )
         self.assertEqual(parsed["confidence"], 0.7)
         self.assertEqual(parsed["rationale"], "x { y")
 
@@ -169,15 +192,21 @@ class TaktProfileTest(unittest.TestCase):
             'Here is the result: {"note": "done"} end'
         )
 
-        self.assertEqual(parsed["decision"], takt_profile.LOOP_ANALYSIS_DECISION_INVALID)
+        self.assertEqual(
+            parsed["decision"], takt_profile.LOOP_ANALYSIS_DECISION_INVALID
+        )
         self.assertIn("JSON-only contract", parsed["rationale"])
 
-    def test_parse_loop_analysis_result_string_loop_detected_returns_invalid(self) -> None:
+    def test_parse_loop_analysis_result_string_loop_detected_returns_invalid(
+        self,
+    ) -> None:
         parsed = takt_profile.parse_loop_analysis_result(
             '{"loop_detected": "true", "confidence": 0.9, "rationale": "loop"}'
         )
 
-        self.assertEqual(parsed["decision"], takt_profile.LOOP_ANALYSIS_DECISION_INVALID)
+        self.assertEqual(
+            parsed["decision"], takt_profile.LOOP_ANALYSIS_DECISION_INVALID
+        )
         self.assertIn("loop_detected", parsed["rationale"])
 
     def test_parse_loop_analysis_result_malformed_json_returns_invalid(self) -> None:
@@ -185,7 +214,9 @@ class TaktProfileTest(unittest.TestCase):
             '{"loop_detected": true, "confidence": 0.9, "rationale": "loop"'
         )
 
-        self.assertEqual(parsed["decision"], takt_profile.LOOP_ANALYSIS_DECISION_INVALID)
+        self.assertEqual(
+            parsed["decision"], takt_profile.LOOP_ANALYSIS_DECISION_INVALID
+        )
         self.assertIn("looked like JSON", parsed["rationale"])
 
     # ------------------------------------------------------------------
@@ -195,13 +226,17 @@ class TaktProfileTest(unittest.TestCase):
     def test_parse_loop_analysis_result_no_json_returns_unknown(self) -> None:
         parsed = takt_profile.parse_loop_analysis_result("no json here at all")
 
-        self.assertEqual(parsed["decision"], takt_profile.LOOP_ANALYSIS_DECISION_UNKNOWN)
+        self.assertEqual(
+            parsed["decision"], takt_profile.LOOP_ANALYSIS_DECISION_UNKNOWN
+        )
         self.assertIn("did not contain valid JSON", parsed["rationale"])
 
     def test_parse_loop_analysis_result_empty_returns_unknown(self) -> None:
         parsed = takt_profile.parse_loop_analysis_result("")
 
-        self.assertEqual(parsed["decision"], takt_profile.LOOP_ANALYSIS_DECISION_UNKNOWN)
+        self.assertEqual(
+            parsed["decision"], takt_profile.LOOP_ANALYSIS_DECISION_UNKNOWN
+        )
 
     def test_run_queue_blocks_task_when_analysis_returns_invalid_response(self) -> None:
         with tempfile.TemporaryDirectory() as tmp_dir:
@@ -221,8 +256,14 @@ class TaktProfileTest(unittest.TestCase):
                             "rationale": "Loop analysis response violated the JSON-only contract.",
                         },
                     ):
-                        with mock.patch.object(takt_profile, "circuit_breaker_failure_limit", return_value=3):
-                            with mock.patch("scripts.takt_profile.subprocess.call", return_value=1):
+                        with mock.patch.object(
+                            takt_profile,
+                            "circuit_breaker_failure_limit",
+                            return_value=3,
+                        ):
+                            with mock.patch(
+                                "scripts.takt_profile.subprocess.call", return_value=1
+                            ):
                                 with redirect_stderr(stderr):
                                     code = takt_profile.run_queue()
 
@@ -237,7 +278,10 @@ class TaktProfileTest(unittest.TestCase):
                 "Circuit breaker opened because loop analysis returned an invalid JSON-only response at the failure threshold.",
             )
             combined = stderr.getvalue()
-            self.assertIn("Loop analysis via gemini: decision=invalid_response, confidence=0.00", combined)
+            self.assertIn(
+                "Loop analysis via gemini: decision=invalid_response, confidence=0.00",
+                combined,
+            )
             self.assertIn(
                 "Circuit breaker opened for 'sample-queue-task' because loop analysis returned an invalid JSON-only response (3 consecutive failures).",
                 combined,
@@ -253,30 +297,30 @@ class TaktProfileTest(unittest.TestCase):
                 written = takt_profile.render_personas()
 
             self.assertTrue(written)
-            debugger = (root / ".takt" / "runtime" / "personas" / "rust-debugger.md").read_text(
-                encoding="utf-8"
-            )
+            debugger = (
+                root / ".takt" / "runtime" / "personas" / "rust-debugger.md"
+            ).read_text(encoding="utf-8")
             self.assertIn("Codex CLI", debugger)
             self.assertIn("Gemini CLI", debugger)
             self.assertIn("claude-opus-4-6", debugger)
             self.assertNotIn("{{", debugger)
 
-            note_writer = (root / ".takt" / "runtime" / "personas" / "note-writer.md").read_text(
-                encoding="utf-8"
-            )
+            note_writer = (
+                root / ".takt" / "runtime" / "personas" / "note-writer.md"
+            ).read_text(encoding="utf-8")
             self.assertIn("structured git note", note_writer)
             self.assertNotIn("{{", note_writer)
 
-            planner = (root / ".takt" / "runtime" / "personas" / "rust-planner.md").read_text(
-                encoding="utf-8"
-            )
+            planner = (
+                root / ".takt" / "runtime" / "personas" / "rust-planner.md"
+            ).read_text(encoding="utf-8")
             self.assertIn("# Implementation Plan:", planner)
             self.assertIn("flowchart TD", planner)
             self.assertIn("Do not use ASCII box art", planner)
 
-            implementer = (root / ".takt" / "runtime" / "personas" / "rust-implementer.md").read_text(
-                encoding="utf-8"
-            )
+            implementer = (
+                root / ".takt" / "runtime" / "personas" / "rust-implementer.md"
+            ).read_text(encoding="utf-8")
             self.assertIn("cargo make tools-up", implementer)
             self.assertIn("Cargo.lock", implementer)
 
@@ -293,11 +337,13 @@ class TaktProfileTest(unittest.TestCase):
             self.assertEqual(provider, "codex")
             self.assertEqual(model, "gpt-5.3-codex")
 
-            debugger = (root / ".takt" / "runtime" / "personas" / "rust-debugger.md").read_text(
-                encoding="utf-8"
-            )
+            debugger = (
+                root / ".takt" / "runtime" / "personas" / "rust-debugger.md"
+            ).read_text(encoding="utf-8")
             self.assertIn("This takt run is hosted by Codex CLI", debugger)
-            self.assertIn("The active profile routes debugger work to Codex CLI", debugger)
+            self.assertIn(
+                "The active profile routes debugger work to Codex CLI", debugger
+            )
             self.assertIn("external research to Codex CLI", debugger)
 
     def test_run_piece_invokes_takt_with_host_override(self) -> None:
@@ -306,8 +352,12 @@ class TaktProfileTest(unittest.TestCase):
             self.copy_fixture_tree(root)
 
             with mock.patch.object(takt_profile, "project_root", return_value=root):
-                with mock.patch.object(takt_profile, "render_personas") as render_personas:
-                    with mock.patch("scripts.takt_profile.subprocess.call", return_value=0) as call:
+                with mock.patch.object(
+                    takt_profile, "render_personas"
+                ) as render_personas:
+                    with mock.patch(
+                        "scripts.takt_profile.subprocess.call", return_value=0
+                    ) as call:
                         code = takt_profile.run_piece("full-cycle", "task summary")
 
             self.assertEqual(code, 0)
@@ -362,7 +412,9 @@ class TaktProfileTest(unittest.TestCase):
                 return 0
 
             with mock.patch.object(takt_profile, "project_root", return_value=root):
-                with mock.patch("scripts.takt_profile.subprocess.call", side_effect=fake_call):
+                with mock.patch(
+                    "scripts.takt_profile.subprocess.call", side_effect=fake_call
+                ):
                     code = takt_profile.add_task("sample queue task")
 
             self.assertEqual(code, 0)
@@ -373,7 +425,9 @@ class TaktProfileTest(unittest.TestCase):
             self.assertIn("agent_takt_host_provider: claude", tasks_text)
             self.assertIn("agent_takt_host_model: claude-opus-4-6", tasks_text)
 
-    def test_run_queue_uses_snapshotted_profile_when_current_profile_differs(self) -> None:
+    def test_run_queue_uses_snapshotted_profile_when_current_profile_differs(
+        self,
+    ) -> None:
         with tempfile.TemporaryDirectory() as tmp_dir:
             root = Path(tmp_dir)
             self.copy_fixture_tree(root, active_profile="codex-heavy")
@@ -412,16 +466,24 @@ class TaktProfileTest(unittest.TestCase):
             )
 
             with mock.patch.object(takt_profile, "project_root", return_value=root):
-                with mock.patch.object(takt_profile, "render_personas") as render_personas:
-                    with mock.patch("scripts.takt_profile.subprocess.call", return_value=0) as call:
+                with mock.patch.object(
+                    takt_profile, "render_personas"
+                ) as render_personas:
+                    with mock.patch(
+                        "scripts.takt_profile.subprocess.call", return_value=0
+                    ) as call:
                         code = takt_profile.run_queue()
 
             self.assertEqual(code, 0)
             render_personas.assert_called_once()
             rendered_profiles = render_personas.call_args.kwargs["profiles"]
-            self.assertEqual(rendered_profiles["active_profile"], "__takt_queue_snapshot__")
             self.assertEqual(
-                rendered_profiles["profiles"]["__takt_queue_snapshot__"]["takt_host_provider"],
+                rendered_profiles["active_profile"], "__takt_queue_snapshot__"
+            )
+            self.assertEqual(
+                rendered_profiles["profiles"]["__takt_queue_snapshot__"][
+                    "takt_host_provider"
+                ],
                 "claude",
             )
             call.assert_called_once_with(
@@ -499,7 +561,9 @@ class TaktProfileTest(unittest.TestCase):
             )
 
             with mock.patch.object(takt_profile, "project_root", return_value=root):
-                with self.assertRaisesRegex(ValueError, "multiple agent profile snapshots"):
+                with self.assertRaisesRegex(
+                    ValueError, "multiple agent profile snapshots"
+                ):
                     takt_profile.queue_profiles()
 
     def test_run_queue_returns_zero_when_no_pending_tasks(self) -> None:
@@ -523,8 +587,12 @@ class TaktProfileTest(unittest.TestCase):
             stderr = io.StringIO()
             with mock.patch.object(takt_profile, "project_root", return_value=root):
                 with mock.patch.object(takt_profile, "render_personas"):
-                    with mock.patch.object(takt_profile, "circuit_breaker_failure_limit", return_value=3):
-                        with mock.patch("scripts.takt_profile.subprocess.call", return_value=1):
+                    with mock.patch.object(
+                        takt_profile, "circuit_breaker_failure_limit", return_value=3
+                    ):
+                        with mock.patch(
+                            "scripts.takt_profile.subprocess.call", return_value=1
+                        ):
                             with redirect_stderr(stderr):
                                 code = takt_profile.run_queue()
 
@@ -534,11 +602,16 @@ class TaktProfileTest(unittest.TestCase):
             self.assertIn("agent_failure_streak:", tasks_text)
             parsed_tasks = takt_profile.parse_tasks_file(root)
             self.assertEqual(parsed_tasks[0]["agent_failure_streak"], "2")
-            self.assertIn("takt queue task 'sample-queue-task' failed (2 consecutive failures).", stderr.getvalue())
+            self.assertIn(
+                "takt queue task 'sample-queue-task' failed (2 consecutive failures).",
+                stderr.getvalue(),
+            )
             handoffs_dir = root / ".takt" / takt_profile.HANDOFFS_DIR
             self.assertFalse(handoffs_dir.exists() and any(handoffs_dir.iterdir()))
 
-    def test_run_queue_limit_failure_stays_pending_when_analysis_is_not_loop(self) -> None:
+    def test_run_queue_limit_failure_stays_pending_when_analysis_is_not_loop(
+        self,
+    ) -> None:
         with tempfile.TemporaryDirectory() as tmp_dir:
             root = Path(tmp_dir)
             self.copy_fixture_tree(root)
@@ -556,8 +629,14 @@ class TaktProfileTest(unittest.TestCase):
                             "rationale": "Transient failure,\nnot an infinite loop.",
                         },
                     ):
-                        with mock.patch.object(takt_profile, "circuit_breaker_failure_limit", return_value=3):
-                            with mock.patch("scripts.takt_profile.subprocess.call", return_value=1):
+                        with mock.patch.object(
+                            takt_profile,
+                            "circuit_breaker_failure_limit",
+                            return_value=3,
+                        ):
+                            with mock.patch(
+                                "scripts.takt_profile.subprocess.call", return_value=1
+                            ):
                                 with redirect_stderr(stderr):
                                     code = takt_profile.run_queue()
 
@@ -578,10 +657,18 @@ class TaktProfileTest(unittest.TestCase):
             handoffs_dir = root / ".takt" / takt_profile.HANDOFFS_DIR
             self.assertFalse(handoffs_dir.exists() and any(handoffs_dir.iterdir()))
             combined = stderr.getvalue()
-            self.assertIn("Loop analysis via gemini: decision=transient, confidence=0.92", combined)
-            self.assertIn("takt queue task 'sample-queue-task' failed (3 consecutive failures).", combined)
+            self.assertIn(
+                "Loop analysis via gemini: decision=transient, confidence=0.92",
+                combined,
+            )
+            self.assertIn(
+                "takt queue task 'sample-queue-task' failed (3 consecutive failures).",
+                combined,
+            )
 
-    def test_run_queue_blocks_task_when_analysis_detects_loop_and_writes_handoff(self) -> None:
+    def test_run_queue_blocks_task_when_analysis_detects_loop_and_writes_handoff(
+        self,
+    ) -> None:
         with tempfile.TemporaryDirectory() as tmp_dir:
             root = Path(tmp_dir)
             self.copy_fixture_tree(root)
@@ -599,8 +686,14 @@ class TaktProfileTest(unittest.TestCase):
                             "rationale": "Same failure signature repeated with no progress.",
                         },
                     ):
-                        with mock.patch.object(takt_profile, "circuit_breaker_failure_limit", return_value=3):
-                            with mock.patch("scripts.takt_profile.subprocess.call", return_value=1):
+                        with mock.patch.object(
+                            takt_profile,
+                            "circuit_breaker_failure_limit",
+                            return_value=3,
+                        ):
+                            with mock.patch(
+                                "scripts.takt_profile.subprocess.call", return_value=1
+                            ):
                                 with redirect_stderr(stderr):
                                     code = takt_profile.run_queue()
 
@@ -624,12 +717,17 @@ class TaktProfileTest(unittest.TestCase):
             self.assertIn("sample-queue-task", handoff)
             self.assertIn("loop_analysis_decision: loop", handoff)
             combined = stderr.getvalue()
-            self.assertIn("Loop analysis via gemini: decision=loop, confidence=0.95", combined)
+            self.assertIn(
+                "Loop analysis via gemini: decision=loop, confidence=0.95", combined
+            )
             self.assertIn(
                 "Circuit breaker opened for 'sample-queue-task' after loop detection (3 consecutive failures).",
                 combined,
             )
-            self.assertIn("Generated human handoff: .takt/handoffs/handoff-sample-queue-task-", combined)
+            self.assertIn(
+                "Generated human handoff: .takt/handoffs/handoff-sample-queue-task-",
+                combined,
+            )
 
     def test_run_queue_blocks_task_when_analysis_is_unknown(self) -> None:
         with tempfile.TemporaryDirectory() as tmp_dir:
@@ -649,8 +747,14 @@ class TaktProfileTest(unittest.TestCase):
                             "rationale": "Researcher analysis timed out.",
                         },
                     ):
-                        with mock.patch.object(takt_profile, "circuit_breaker_failure_limit", return_value=3):
-                            with mock.patch("scripts.takt_profile.subprocess.call", return_value=1):
+                        with mock.patch.object(
+                            takt_profile,
+                            "circuit_breaker_failure_limit",
+                            return_value=3,
+                        ):
+                            with mock.patch(
+                                "scripts.takt_profile.subprocess.call", return_value=1
+                            ):
                                 with redirect_stderr(stderr):
                                     code = takt_profile.run_queue()
 
@@ -669,12 +773,17 @@ class TaktProfileTest(unittest.TestCase):
             handoff_files = list(handoffs_dir.glob("handoff-sample-queue-task-*.md"))
             self.assertEqual(len(handoff_files), 1)
             combined = stderr.getvalue()
-            self.assertIn("Loop analysis via gemini: decision=unknown, confidence=0.00", combined)
+            self.assertIn(
+                "Loop analysis via gemini: decision=unknown, confidence=0.00", combined
+            )
             self.assertIn(
                 "Circuit breaker opened for 'sample-queue-task' because loop analysis was inconclusive (3 consecutive failures).",
                 combined,
             )
-            self.assertIn("Generated human handoff: .takt/handoffs/handoff-sample-queue-task-", combined)
+            self.assertIn(
+                "Generated human handoff: .takt/handoffs/handoff-sample-queue-task-",
+                combined,
+            )
 
     def test_run_queue_success_resets_task_failure_streak(self) -> None:
         with tempfile.TemporaryDirectory() as tmp_dir:
@@ -684,7 +793,9 @@ class TaktProfileTest(unittest.TestCase):
 
             with mock.patch.object(takt_profile, "project_root", return_value=root):
                 with mock.patch.object(takt_profile, "render_personas"):
-                    with mock.patch("scripts.takt_profile.subprocess.call", return_value=0):
+                    with mock.patch(
+                        "scripts.takt_profile.subprocess.call", return_value=0
+                    ):
                         code = takt_profile.run_queue()
 
             self.assertEqual(code, 0)
@@ -698,7 +809,9 @@ class TaktProfileTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp_dir:
             root = Path(tmp_dir)
             self.copy_fixture_tree(root)
-            profiles = json.loads((root / ".claude" / "agent-profiles.json").read_text(encoding="utf-8"))
+            profiles = json.loads(
+                (root / ".claude" / "agent-profiles.json").read_text(encoding="utf-8")
+            )
             profiles["providers"]["gemini"]["invoke_examples"]["researcher"] = (
                 'gemini -p "Research: {task}" 2>/dev/null'
             )
@@ -746,11 +859,22 @@ class TaktProfileTest(unittest.TestCase):
 
             parsed_tasks = takt_profile.parse_tasks_file(root)
             self.assertEqual(parsed_tasks[0]["created_at"], "2026-03-04T16:40:08.902Z")
-            self.assertEqual(parsed_tasks[0]["agent_loop_analysis_rationale"], "Don't loop: same failure #123")
-            self.assertEqual(parsed_tasks[0]["agent_loop_analysis_provider"], "'leading-quote")
-            self.assertEqual(parsed_tasks[0]["agent_loop_analysis_decision"], '"leading-dquote')
-            self.assertEqual(parsed_tasks[0]["agent_loop_analysis_confidence"], "'both'")
-            self.assertEqual(parsed_tasks[0]["agent_circuit_breaker_reason"], "line one\nline two")
+            self.assertEqual(
+                parsed_tasks[0]["agent_loop_analysis_rationale"],
+                "Don't loop: same failure #123",
+            )
+            self.assertEqual(
+                parsed_tasks[0]["agent_loop_analysis_provider"], "'leading-quote"
+            )
+            self.assertEqual(
+                parsed_tasks[0]["agent_loop_analysis_decision"], '"leading-dquote'
+            )
+            self.assertEqual(
+                parsed_tasks[0]["agent_loop_analysis_confidence"], "'both'"
+            )
+            self.assertEqual(
+                parsed_tasks[0]["agent_circuit_breaker_reason"], "line one\nline two"
+            )
 
     def test_parse_tasks_file_accepts_block_scalar_yaml(self) -> None:
         with tempfile.TemporaryDirectory() as tmp_dir:
@@ -805,13 +929,14 @@ class TaktProfileTest(unittest.TestCase):
 
     def test_main_returns_error_for_invalid_queue_snapshots(self) -> None:
         stderr = io.StringIO()
-        with mock.patch.object(takt_profile, "run_queue", side_effect=ValueError("broken queue")):
+        with mock.patch.object(
+            takt_profile, "run_queue", side_effect=ValueError("broken queue")
+        ):
             with redirect_stderr(stderr):
                 code = takt_profile.main(["run-queue"])
 
         self.assertEqual(code, 1)
         self.assertEqual(stderr.getvalue().strip(), "broken queue")
-
 
     def test_slugify_basic(self) -> None:
         self.assertEqual(takt_profile._slugify("Hello World!"), "hello-world")
@@ -840,7 +965,11 @@ class TaktProfileTest(unittest.TestCase):
     def test_handoff_path_falls_back_to_task_dir_for_non_ascii(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            task = {"name": "タスク名", "task_dir": "/path/to/my-dir", "piece": "full-cycle"}
+            task = {
+                "name": "タスク名",
+                "task_dir": "/path/to/my-dir",
+                "piece": "full-cycle",
+            }
             path = takt_profile.handoff_path(task=task, root=root)
             self.assertIn("handoff-my-dir-", path.name)
 
@@ -855,8 +984,12 @@ class TaktProfileTest(unittest.TestCase):
             root = Path(tmp)
             task = {"name": "my-task", "piece": "full-cycle"}
             path = takt_profile.write_handoff_file(
-                task=task, failure_streak=3, failure_limit=3,
-                exit_code=1, loop_analysis=None, root=root,
+                task=task,
+                failure_streak=3,
+                failure_limit=3,
+                exit_code=1,
+                loop_analysis=None,
+                root=root,
             )
             self.assertTrue(path.exists())
             content = path.read_text(encoding="utf-8")
@@ -870,12 +1003,20 @@ class TaktProfileTest(unittest.TestCase):
             t1 = {"name": "task-alpha", "piece": "full-cycle"}
             t2 = {"name": "task-beta", "piece": "full-cycle"}
             p1 = takt_profile.write_handoff_file(
-                task=t1, failure_streak=3, failure_limit=3,
-                exit_code=1, loop_analysis=None, root=root,
+                task=t1,
+                failure_streak=3,
+                failure_limit=3,
+                exit_code=1,
+                loop_analysis=None,
+                root=root,
             )
             p2 = takt_profile.write_handoff_file(
-                task=t2, failure_streak=3, failure_limit=3,
-                exit_code=1, loop_analysis=None, root=root,
+                task=t2,
+                failure_streak=3,
+                failure_limit=3,
+                exit_code=1,
+                loop_analysis=None,
+                root=root,
             )
             self.assertNotEqual(p1, p2)
             self.assertTrue(p1.exists())
@@ -890,20 +1031,44 @@ class BuildLoopAnalysisPromptTest(unittest.TestCase):
             root = Path(tmp)
             takt_dir = root / ".takt"
             takt_dir.mkdir()
-            (takt_dir / "last-failure.log").write_text("error: something\n", encoding="utf-8")
+            (takt_dir / "last-failure.log").write_text(
+                "error: something\n", encoding="utf-8"
+            )
             (takt_dir / "debug-report.md").write_text("# Debug\n", encoding="utf-8")
             # Initialize a git repo with a tracked file, then modify it
             subprocess.run(["git", "init"], cwd=root, check=True, capture_output=True)
-            subprocess.run(["git", "config", "user.email", "t@t.com"], cwd=root, check=True, capture_output=True)
-            subprocess.run(["git", "config", "user.name", "T"], cwd=root, check=True, capture_output=True)
+            subprocess.run(
+                ["git", "config", "user.email", "t@t.com"],
+                cwd=root,
+                check=True,
+                capture_output=True,
+            )
+            subprocess.run(
+                ["git", "config", "user.name", "T"],
+                cwd=root,
+                check=True,
+                capture_output=True,
+            )
             (root / "a.rs").write_text("fn main() {}\n", encoding="utf-8")
-            subprocess.run(["git", "add", "-A"], cwd=root, check=True, capture_output=True)
-            subprocess.run(["git", "commit", "-m", "init"], cwd=root, check=True, capture_output=True)
-            (root / "a.rs").write_text("fn main() { println!(\"hi\"); }\n", encoding="utf-8")
+            subprocess.run(
+                ["git", "add", "-A"], cwd=root, check=True, capture_output=True
+            )
+            subprocess.run(
+                ["git", "commit", "-m", "init"],
+                cwd=root,
+                check=True,
+                capture_output=True,
+            )
+            (root / "a.rs").write_text(
+                'fn main() { println!("hi"); }\n', encoding="utf-8"
+            )
 
             task = {"description": "test-task", "piece": "full-cycle"}
             prompt = takt_profile.build_loop_analysis_prompt(
-                task=task, failure_streak=3, failure_limit=3, root=root,
+                task=task,
+                failure_streak=3,
+                failure_limit=3,
+                root=root,
             )
             self.assertIn("git diff --stat", prompt)
             self.assertIn("a.rs", prompt)
@@ -915,17 +1080,37 @@ class BuildLoopAnalysisPromptTest(unittest.TestCase):
             takt_dir.mkdir()
             (takt_dir / "last-failure.log").write_text("error\n", encoding="utf-8")
             subprocess.run(["git", "init"], cwd=root, check=True, capture_output=True)
-            subprocess.run(["git", "config", "user.email", "t@t.com"], cwd=root, check=True, capture_output=True)
-            subprocess.run(["git", "config", "user.name", "T"], cwd=root, check=True, capture_output=True)
+            subprocess.run(
+                ["git", "config", "user.email", "t@t.com"],
+                cwd=root,
+                check=True,
+                capture_output=True,
+            )
+            subprocess.run(
+                ["git", "config", "user.name", "T"],
+                cwd=root,
+                check=True,
+                capture_output=True,
+            )
             (root / "a.rs").write_text("fn main() {}\n", encoding="utf-8")
-            subprocess.run(["git", "add", "-A"], cwd=root, check=True, capture_output=True)
-            subprocess.run(["git", "commit", "-m", "init"], cwd=root, check=True, capture_output=True)
+            subprocess.run(
+                ["git", "add", "-A"], cwd=root, check=True, capture_output=True
+            )
+            subprocess.run(
+                ["git", "commit", "-m", "init"],
+                cwd=root,
+                check=True,
+                capture_output=True,
+            )
             # Create an untracked file (no tracked changes)
             (root / "new_file.rs").write_text("fn new() {}\n", encoding="utf-8")
 
             task = {"description": "test-task", "piece": "full-cycle"}
             prompt = takt_profile.build_loop_analysis_prompt(
-                task=task, failure_streak=3, failure_limit=3, root=root,
+                task=task,
+                failure_streak=3,
+                failure_limit=3,
+                root=root,
             )
             self.assertIn("Untracked files", prompt)
             self.assertIn("new_file.rs", prompt)
@@ -937,15 +1122,35 @@ class BuildLoopAnalysisPromptTest(unittest.TestCase):
             takt_dir.mkdir()
             (takt_dir / "last-failure.log").write_text("error\n", encoding="utf-8")
             subprocess.run(["git", "init"], cwd=root, check=True, capture_output=True)
-            subprocess.run(["git", "config", "user.email", "t@t.com"], cwd=root, check=True, capture_output=True)
-            subprocess.run(["git", "config", "user.name", "T"], cwd=root, check=True, capture_output=True)
+            subprocess.run(
+                ["git", "config", "user.email", "t@t.com"],
+                cwd=root,
+                check=True,
+                capture_output=True,
+            )
+            subprocess.run(
+                ["git", "config", "user.name", "T"],
+                cwd=root,
+                check=True,
+                capture_output=True,
+            )
             (root / "a.rs").write_text("fn main() {}\n", encoding="utf-8")
-            subprocess.run(["git", "add", "-A"], cwd=root, check=True, capture_output=True)
-            subprocess.run(["git", "commit", "-m", "init"], cwd=root, check=True, capture_output=True)
+            subprocess.run(
+                ["git", "add", "-A"], cwd=root, check=True, capture_output=True
+            )
+            subprocess.run(
+                ["git", "commit", "-m", "init"],
+                cwd=root,
+                check=True,
+                capture_output=True,
+            )
 
             task = {"description": "test-task", "piece": "full-cycle"}
             prompt = takt_profile.build_loop_analysis_prompt(
-                task=task, failure_streak=3, failure_limit=3, root=root,
+                task=task,
+                failure_streak=3,
+                failure_limit=3,
+                root=root,
             )
             self.assertIn("none detected", prompt)
 
@@ -962,10 +1167,13 @@ class CleanQueueTest(unittest.TestCase):
     def test_clean_removes_blocked_tasks(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            self._write_tasks_yaml(root, [
-                {"description": "task-a", "status": "pending"},
-                {"description": "task-b", "status": "blocked"},
-            ])
+            self._write_tasks_yaml(
+                root,
+                [
+                    {"description": "task-a", "status": "pending"},
+                    {"description": "task-b", "status": "blocked"},
+                ],
+            )
 
             stdout = io.StringIO()
             with redirect_stdout(stdout):
@@ -980,9 +1188,12 @@ class CleanQueueTest(unittest.TestCase):
     def test_clean_noop_when_all_pending(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            self._write_tasks_yaml(root, [
-                {"description": "task-a", "status": "pending"},
-            ])
+            self._write_tasks_yaml(
+                root,
+                [
+                    {"description": "task-a", "status": "pending"},
+                ],
+            )
 
             stdout = io.StringIO()
             with redirect_stdout(stdout):
@@ -1035,10 +1246,13 @@ class TasksFileLockTest(unittest.TestCase):
         """clean_queue should work correctly with the file lock."""
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            self._write_tasks_yaml(root, [
-                {"description": "task-a", "status": "pending"},
-                {"description": "task-b", "status": "blocked"},
-            ])
+            self._write_tasks_yaml(
+                root,
+                [
+                    {"description": "task-a", "status": "pending"},
+                    {"description": "task-b", "status": "blocked"},
+                ],
+            )
 
             stdout = io.StringIO()
             with redirect_stdout(stdout):
