@@ -4,6 +4,8 @@ ARG BUILD_ENV=local
 ARG CARGO_CHEF_VERSION=0.1.76
 
 # 1. Base image with cargo-chef
+# For production: pin with @sha256:<digest> after RUST_VERSION for reproducibility.
+# Template keeps tag-only so RUST_VERSION ARG remains functional.
 FROM lukemathwalker/cargo-chef:latest-rust-${RUST_VERSION} AS chef
 ARG CARGO_CHEF_VERSION
 WORKDIR /workspace

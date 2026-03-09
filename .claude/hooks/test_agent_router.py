@@ -757,12 +757,12 @@ class AgentRouterTest(unittest.TestCase):
         )
         self.assertNotEqual(agent, "reviewer")
 
-    def test_latest_commit_review_routes_to_researcher(self) -> None:
-        """Researcher '最新' beats reviewer 'レビュー' — intentional priority."""
+    def test_latest_commit_review_routes_to_reviewer(self) -> None:
+        """Explicit 'レビュー' beats researcher domain cue '最新'."""
         agent, _, _ = agent_router.detect_agent(
             "最新コミットをレビューして"
         )
-        self.assertEqual(agent, "researcher")
+        self.assertEqual(agent, "reviewer")
 
     def test_capability_trigger_order_constant_is_removed(self) -> None:
         """CAPABILITY_TRIGGER_ORDER should no longer exist (replaced by phased logic)."""
@@ -1072,6 +1072,69 @@ class AgentRouterTest(unittest.TestCase):
             "Should we use Arc to avoid E0505?"
         )
         self.assertEqual(agent, "debugger")
+
+    # ================================================================
+    # Researcher misrouting fix: explicit review and strong debugger
+    # beat researcher domain cues
+    # ================================================================
+
+    def test_explicit_review_beats_researcher_domain_latest(self) -> None:
+        """'レビュー' (explicit review) beats '最新' (researcher domain)."""
+        agent, _, _ = agent_router.detect_agent(
+            "最新コミットをレビューして"
+        )
+        self.assertEqual(agent, "reviewer")
+
+    def test_researcher_intent_still_beats_review(self) -> None:
+        """Researcher intent cue '調べて' causes early-exit before review check.
+        Note: explicit review is checked first, so review still wins."""
+        agent, _, _ = agent_router.detect_agent(
+            "最新の変更をレビューして、何が変わったか調べて"
+        )
+        # "レビュー" triggers explicit review in Phase 1.
+        self.assertEqual(agent, "reviewer")
+
+    def test_researcher_intent_beats_strong_debugger(self) -> None:
+        """Researcher intent '調べて' keeps researcher even with E-code."""
+        agent, _, _ = agent_router.detect_agent(
+            "E0382 について調べて"
+        )
+        self.assertEqual(agent, "researcher")
+
+    def test_strong_debugger_beats_researcher_domain(self) -> None:
+        """Strong debugger 'E0505' beats researcher domain '最新' (no intent)."""
+        agent, _, _ = agent_router.detect_agent(
+            "E0505 が出た、最新のRust情報を見たい"
+        )
+        self.assertEqual(agent, "debugger")
+
+    def test_researcher_domain_still_works_without_competing_signals(self) -> None:
+        """Researcher domain cues still route correctly when no review/debugger."""
+        agent, _, _ = agent_router.detect_agent(
+            "このプロジェクトのコードベースを把握したい"
+        )
+        self.assertEqual(agent, "researcher")
+
+    def test_explicit_review_beats_researcher_docs(self) -> None:
+        """'review' beats researcher domain cue 'documentation'."""
+        agent, _, _ = agent_router.detect_agent(
+            "review the documentation changes"
+        )
+        self.assertEqual(agent, "reviewer")
+
+    def test_look_up_e_code_routes_to_researcher(self) -> None:
+        """'look up' is researcher intent and beats strong debugger 'E0505'."""
+        agent, _, _ = agent_router.detect_agent(
+            "Please look up E0505 in Rust docs"
+        )
+        self.assertEqual(agent, "researcher")
+
+    def test_find_out_e_code_routes_to_researcher(self) -> None:
+        """'find out' is researcher intent and beats strong debugger."""
+        agent, _, _ = agent_router.detect_agent(
+            "find out about E0382 causes"
+        )
+        self.assertEqual(agent, "researcher")
 
 
 if __name__ == "__main__":

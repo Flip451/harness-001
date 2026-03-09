@@ -966,6 +966,61 @@ class VerifyScriptsTest(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertIn("Template development mode is enabled", result.stdout)
 
+    def test_verify_tech_stack_detects_bare_todo_without_backticks(self) -> None:
+        def setup(root: Path) -> None:
+            track_dir = root / "track"
+            track_dir.mkdir(parents=True, exist_ok=True)
+            (track_dir / "tech-stack.md").write_text(
+                "- **DB**: TODO: PostgreSQL / SQLite\n", encoding="utf-8"
+            )
+
+        result = self.run_python_script("verify_tech_stack_ready.py", setup)
+
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("Unresolved tech stack TODOs found", result.stdout)
+
+    def test_verify_tech_stack_detects_bare_todo_in_table_row(self) -> None:
+        def setup(root: Path) -> None:
+            track_dir = root / "track"
+            track_dir.mkdir(parents=True, exist_ok=True)
+            (track_dir / "tech-stack.md").write_text(
+                "| DB | TODO: decide |\n", encoding="utf-8"
+            )
+
+        result = self.run_python_script("verify_tech_stack_ready.py", setup)
+
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("Unresolved tech stack TODOs found", result.stdout)
+
+    def test_verify_tech_stack_detects_bare_todo_in_reason_line(self) -> None:
+        def setup(root: Path) -> None:
+            track_dir = root / "track"
+            track_dir.mkdir(parents=True, exist_ok=True)
+            (track_dir / "tech-stack.md").write_text(
+                "理由: TODO: 未決定\n", encoding="utf-8"
+            )
+
+        result = self.run_python_script("verify_tech_stack_ready.py", setup)
+
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("Unresolved tech stack TODOs found", result.stdout)
+
+    def test_verify_tech_stack_passes_with_resolved_entries(self) -> None:
+        def setup(root: Path) -> None:
+            track_dir = root / "track"
+            track_dir.mkdir(parents=True, exist_ok=True)
+            (track_dir / "tech-stack.md").write_text(
+                "- **DB**: PostgreSQL\n"
+                "- **Framework**: axum 0.8\n"
+                "理由: 実績と安定性\n",
+                encoding="utf-8",
+            )
+
+        result = self.run_python_script("verify_tech_stack_ready.py", setup)
+
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn("no blocking TODO", result.stdout)
+
     def test_verify_tech_stack_skips_in_template_dev_mode_from_env_without_tracks(self) -> None:
         def setup(root: Path) -> None:
             track_dir = root / "track"

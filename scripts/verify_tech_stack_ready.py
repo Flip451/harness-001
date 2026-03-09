@@ -14,12 +14,19 @@ TECH_STACK_FILE = Path("track/tech-stack.md")
 TRACK_ROOT = Path("track/items")
 TEMPLATE_DEV_MARKER_FILE = Path(".track-template-dev")
 
-# Matches structured placeholder lines like:
+# Matches structured placeholder lines containing TODO: markers.
+# Structured lines start with -, |, or 理由: (Markdown list items, table rows,
+# or rationale annotations).  TODO: may be wrapped in backticks or bare.
+# Examples:
 #   - **DB**: `TODO: PostgreSQL / SQLite`
+#   - **DB**: TODO: PostgreSQL / SQLite
 #   | column   | `TODO: value`
+#   | column   | TODO: value
 #   理由: `TODO: rationale`
-# Does not match instructional prose that merely mentions "TODO:" in running text.
-_UNRESOLVED_RE = re.compile(r"^\s*(?:-|\||理由:).*`TODO:")
+#   理由: TODO: rationale
+# Does not match instructional prose that merely mentions "TODO:" in running text
+# (lines not starting with a Markdown structural prefix are ignored).
+_UNRESOLVED_RE = re.compile(r"^\s*(?:-|\||理由:).*TODO:")
 
 
 def project_root() -> Path:

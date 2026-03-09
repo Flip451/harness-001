@@ -286,6 +286,7 @@ SCORED_CUES: dict[str, dict[str, list[str]]] = {
         "intent": [
             "調べて", "リサーチ", "調査", "サーベイ",
             "research", "investigate", "survey",
+            "look up", "find out",
         ],
         "domain": [
             "最新", "ドキュメント", "クレート", "ライブラリ", "パッケージ",
@@ -294,7 +295,6 @@ SCORED_CUES: dict[str, dict[str, list[str]]] = {
             "crate", "library", "package", "framework",
             "codebase", "repository", "project structure",
             "understand", "analyze the code",
-            "look up", "find out",
         ],
     },
 }
@@ -470,20 +470,30 @@ def detect_agent(prompt: str) -> tuple[str | None, str, bool]:
     if "/track:" in prompt_lower:
         return "workflow", "track", False
 
-    # Phase 1: Researcher always has top capability priority.
-    for triggers in CAPABILITY_TRIGGERS["researcher"].values():
-        for trigger in triggers:
-            if trigger_matches(prompt_lower, trigger):
-                return "researcher", trigger, False
-
-    # Phase 2: Explicit review intent beats strong debugger and planner.
+    # Phase 1: Explicit review intent beats all other capabilities.
     if EXPLICIT_REVIEW_WORDS.search(prompt_lower):
         for triggers in CAPABILITY_TRIGGERS["reviewer"].values():
             for trigger in triggers:
                 if trigger_matches(prompt_lower, trigger):
                     return "reviewer", trigger, False
 
-    # Phase 3: Weighted scoring for remaining capabilities.
+    # Phase 2: Researcher has high priority, but yields to strong debugger
+    # when no researcher intent cue is present (domain-only researcher cues
+    # like "最新" or "codebase" should not steal from concrete error prompts).
+    researcher_has_intent = any(
+        trigger_matches(prompt_lower, t)
+        for t in SCORED_CUES["researcher"].get("intent", [])
+    )
+    strong_debugger_early = STRONG_DEBUGGER_PATTERN.search(prompt_lower)
+    if not (strong_debugger_early and not researcher_has_intent):
+        for triggers in CAPABILITY_TRIGGERS["researcher"].values():
+            for trigger in triggers:
+                if trigger_matches(prompt_lower, trigger):
+                    return "researcher", trigger, False
+
+    # Phase 3: Weighted scoring for remaining capabilities (reviewer, planner,
+    # implementer, debugger — researcher domain-only cues also land here when
+    # a strong debugger signal suppressed the Phase 2 early-exit).
     scores = score_keywords(prompt_lower)
 
     # Phase 3a: Detect planner interrogative (shared helper, consistent with scoring).
