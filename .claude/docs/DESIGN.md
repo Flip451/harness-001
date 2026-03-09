@@ -17,7 +17,7 @@ flowchart TD
     Server[apps/server<br>Composition Root / main.rs] --> Api[apps/api<br>Web Adapters]
     Api --> Usecase[libs/usecase<br>Application Services]
     Usecase --> Domain[libs/domain<br>Domain Model / Ports]
-    Infra[libs/infra<br>Infrastructure Adapters] --> Domain
+    Infra[libs/infrastructure<br>Infrastructure Adapters] --> Domain
 ```
 
 ## Module Structure
@@ -26,7 +26,7 @@ flowchart TD
 |--------------|------|-----------|
 | `domain` | Domain logic, Ports | {types} |
 | `usecase` | Application services | {types} |
-| `infra` | Infrastructure adapters | {types} |
+| `infrastructure` | Infrastructure adapters | {types} |
 | `api` | HTTP handlers | {types} |
 | `server` | Composition Root | `main()` |
 

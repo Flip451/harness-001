@@ -72,6 +72,7 @@ Specialist capability の実体は `.claude/agent-profiles.json` で決まる。
 - [ ] `cargo make fmt-check` passes
 - [ ] `cargo make clippy` passes (no warnings)
 - [ ] `cargo make test` passes (all tests)
+- [ ] `cargo make test-doc` passes (doc tests)
 - [ ] `cargo make deny` passes
 - [ ] `cargo make scripts-selftest` passes
 - [ ] `cargo make hooks-selftest` passes
@@ -79,6 +80,7 @@ Specialist capability の実体は `.claude/agent-profiles.json` で決まる。
 - [ ] `cargo make verify-arch-docs` passes
 - [ ] `cargo make verify-plan-progress` passes
 - [ ] `cargo make verify-track-metadata` passes
+- [ ] `cargo make verify-track-registry` passes
 - [ ] `cargo make verify-tech-stack` passes
 - [ ] `cargo make verify-orchestra` passes
 - [ ] `cargo make verify-latest-track` passes

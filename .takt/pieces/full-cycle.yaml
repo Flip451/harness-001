@@ -81,7 +81,7 @@ movements:
       - Bash
       - Read
     rules:
-      - condition: "All checks pass: cargo make ci (fmt-check, clippy, test, deny, check-layers, verify-arch-docs, verify-plan-progress, verify-track-metadata, verify-tech-stack, verify-orchestra, verify-latest-track)"
+      - condition: "All checks pass: cargo make ci (fmt-check, clippy, test, test-doc, deny, scripts-selftest, hooks-selftest, check-layers, verify-arch-docs, verify-plan-progress, verify-track-metadata, verify-track-registry, verify-tech-stack, verify-orchestra, verify-latest-track)"
         next: rust-reviewer
       - condition: "Issues found (formatting/clippy/test/verification failures)"
         next: rust-implementer

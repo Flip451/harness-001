@@ -129,11 +129,13 @@ Agent Teams / `*-exec` ベースの高速ループに入る前に、`tools-daemo
 cargo make fmt-check           # フォーマット確認
 cargo make clippy              # 警告ゼロ
 cargo make test                # 全テスト通過
+cargo make test-doc            # doctest 通過
 cargo make deny                # 依存関係チェック
 cargo make check-layers        # レイヤー依存違反チェック（推移依存を含む）
 cargo make verify-arch-docs    # ドキュメント整合チェック
 cargo make verify-plan-progress  # plan.md 状態検証
 cargo make verify-track-metadata # track metadata.json 必須項目確認
+cargo make verify-track-registry # track registry.md 同期確認
 cargo make verify-tech-stack     # tech-stack.md の TODO 解消確認
 cargo make verify-orchestra      # settings.json hooks・権限・agent定義チェック
 cargo make verify-latest-track   # 最新トラックの spec.md + plan.md + verification.md 完成度確認
@@ -144,7 +146,6 @@ cargo make verify-latest-track   # 最新トラックの spec.md + plan.md + ver
 ```bash
 cargo make check               # 高速なコンパイル確認（ローカル事前確認向け）
 cargo make clippy-tests        # テスト対象のみ個別確認
-cargo make test-doc            # doctest（docコメントの例示コード確認）
 cargo make machete             # 依存整理時の補助監査
 ```
 

@@ -82,13 +82,15 @@ movements:
       - Bash
       - Read
     rules:
-      - condition: "All checks pass: cargo make ci (fmt-check, clippy, test, deny, check-layers, verify-arch-docs, verify-plan-progress, verify-track-metadata, verify-tech-stack, verify-orchestra, verify-latest-track)"
+      - condition: "All checks pass: cargo make ci (fmt-check, clippy, test, test-doc, deny, scripts-selftest, hooks-selftest, check-layers, verify-arch-docs, verify-plan-progress, verify-track-metadata, verify-track-registry, verify-tech-stack, verify-orchestra, verify-latest-track)"
         next: note-writer
       - condition: "Formatting or clippy issues found"
         next: rust-implementer
-      - condition: "Test failures found"
+      - condition: "Test or doc-test failures found"
         next: rust-implementer
-      - condition: "Verification failures (plan-progress/orchestra/latest-track)"
+      - condition: "Dependency, layer, or selftest failures (deny/check-layers/scripts-selftest/hooks-selftest)"
+        next: rust-implementer
+      - condition: "Verification failures (plan-progress/track-metadata/track-registry/tech-stack/orchestra/latest-track/arch-docs)"
         next: rust-implementer
 
   - name: note-writer

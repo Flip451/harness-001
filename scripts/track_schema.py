@@ -292,7 +292,7 @@ def validate_metadata_v2(data: dict, *, track_dir_name: str) -> list[str]:
     if data["status"] == "archived":
         if derived != "done":
             errors.append(
-                f"Status drift: archived track must have all tasks done, but derived='{derived}'"
+                f"Status drift: archived track must have all tasks resolved (done/skipped), but derived='{derived}'"
             )
     elif data["status"] != derived:
         errors.append(

@@ -29,7 +29,7 @@ Before committing:
 3. If the latest active track exists, read `track/registry.md` and confirm it reflects the current track status, next command, and completion state.
 4. If `track/registry.md` is stale for the current track, update and stage it as part of this same commit (pre-commit step, not post-commit):
    - If the track status is `"archived"`: the track should already be in the `Archived Tracks` section. Verify registry reflects this. No Active/Completed table changes needed.
-   - If this is a **completion commit** — all tasks in `metadata.json` have `"status": "done"` (metadata.json is SSoT) — take these actions:
+   - If this is a **completion commit** — all tasks in `metadata.json` are resolved (`"status": "done"` or `"status": "skipped"`) (metadata.json is SSoT) — take these actions:
      1. Remove the track row from the `Active Tracks` table.
      2. Add a new row to `Completed Tracks` with columns `Track | Result | Updated` (e.g., `Done | YYYY-MM-DD`).
      3. In the `Current Focus` section, set `Latest active track` to the next remaining active track, or `None yet` if none remain. Set `Next recommended command` and `Last updated` accordingly.

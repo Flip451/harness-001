@@ -1591,14 +1591,15 @@ class VerifyScriptsTest(unittest.TestCase):
 
     def test_takt_ci_descriptions_match_current_gate_list(self) -> None:
         expected_condition = (
-            "All checks pass: cargo make ci (fmt-check, clippy, test, deny, "
-            "check-layers, verify-arch-docs, verify-plan-progress, verify-track-metadata, "
+            "All checks pass: cargo make ci (fmt-check, clippy, test, test-doc, deny, "
+            "scripts-selftest, hooks-selftest, check-layers, verify-arch-docs, "
+            "verify-plan-progress, verify-track-metadata, verify-track-registry, "
             "verify-tech-stack, verify-orchestra, verify-latest-track)"
         )
         stale_condition = (
-            "All checks pass: cargo make ci (fmt-check, clippy, test, check, deny, "
-            "check-layers, verify-arch-docs, verify-plan-progress, verify-orchestra, "
-            "verify-latest-track)"
+            "All checks pass: cargo make ci (fmt-check, clippy, test, test-doc, deny, "
+            "check-layers, verify-arch-docs, verify-plan-progress, verify-track-metadata, "
+            "verify-track-registry, verify-tech-stack, verify-orchestra, verify-latest-track)"
         )
 
         for rel_path in (".takt/pieces/spec-to-impl.yaml", ".takt/pieces/full-cycle.yaml"):

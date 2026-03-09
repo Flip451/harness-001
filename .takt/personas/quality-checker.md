@@ -19,6 +19,7 @@ Includes:
 - `fmt-check`
 - `clippy`
 - `test`
+- `test-doc`
 - `deny`
 - `scripts-selftest`
 - `hooks-selftest`
@@ -26,6 +27,7 @@ Includes:
 - `verify-arch-docs`
 - `verify-plan-progress` — plan.md state notation consistency
 - `verify-track-metadata` — track metadata.json required fields
+- `verify-track-registry` — registry.md and metadata.json sync
 - `verify-tech-stack` — track/tech-stack.md blocking TODO resolution
 - `verify-orchestra` — hooks, permissions, and agent definitions
 - `verify-latest-track` — latest track has non-empty spec.md, plan.md, and verification.md
@@ -46,6 +48,9 @@ Includes:
 ### Tests (cargo make test)
 ✅ PASS ({N} tests) | ❌ FAIL:
 {test name}: {failure reason}
+
+### Doc Tests (cargo make test-doc)
+✅ PASS | ❌ FAIL: {doctest failure summary}
 
 ### Deny Check (cargo make deny)
 ✅ PASS | ❌ FAIL: {issue}
@@ -70,6 +75,9 @@ Includes:
 
 ### Track Metadata (cargo make verify-track-metadata)
 ✅ PASS | ❌ FAIL: {metadata.json required-field violations}
+
+### Track Registry (cargo make verify-track-registry)
+✅ PASS | ❌ FAIL: {registry.md and metadata.json sync issues}
 
 ### Tech Stack (cargo make verify-tech-stack)
 ✅ PASS | ❌ FAIL: {unresolved blocking TODOs in track/tech-stack.md}

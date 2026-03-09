@@ -13,7 +13,7 @@ Execution:
 
 1. If `$ARGUMENTS` is empty, list all tracks with `done` status from `track/items/*/metadata.json` and ask the user to choose.
 2. Locate `track/items/<id>/metadata.json` and read it.
-3. Confirm the track status is `done` and all tasks are `done`. If the track is not fully completed (`planned`, `in_progress`, `blocked`, `cancelled`), refuse and explain why.
+3. Confirm the track status is `done` and all tasks are resolved (`done` or `skipped`). If the track is not fully resolved (`planned`, `in_progress`, `blocked`, `cancelled`), refuse and explain why.
 
 ## Step 2: Update metadata.json
 

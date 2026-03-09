@@ -37,6 +37,7 @@
   - `fmt-check-local` — Rust formatter の差分検知
   - `clippy-local` — warnings deny の静的解析
   - `test-local` — nextest によるテスト実行
+  - `test-doc-local` — doctest の実行
   - `deny-local` — 禁止依存 / ライセンス検証
   - `scripts-selftest-local` — verify script 回帰テスト
   - `hooks-selftest-local` — Claude hook 回帰テスト
@@ -45,6 +46,7 @@
   - `verify-plan-progress-local` — plan.md と metadata.json の同期検証
   - `verify-track-metadata-local` — metadata.json スキーマ・タスクグラフ・ステータス整合検証
   - `verify-tech-stack-local` — tech-stack.md の blocking `TODO:` 検証
+  - `verify-track-registry-local` — registry.md と metadata.json の同期検証
   - `verify-orchestra-local` — hooks・権限・agent定義検証
   - `verify-latest-track-local` — 最新トラックの spec.md / plan.md / verification.md 完成度確認
 - `/track:commit <message>` = 推奨経路。必要なら pending-note の適用まで行う
@@ -75,7 +77,7 @@
 | `/track:new <feature>` | Add or refresh the active track row, set `Current Focus`, set `Next recommended command` to `/track:plan <feature>`, update `Last updated` |
 | `/track:plan <feature>` approved | Keep the track as current focus, set `Next recommended command` to `/track:full-cycle <task>` or `/track:implement`, update `Last updated` |
 | `/track:commit <message>` | Refresh the registry status/result for the current track, move finished work to `Completed Tracks` when appropriate, update `Last updated` |
-| `/track:archive <id>` | Set track status to `archived`, move from Completed to `Archived Tracks`, update `Last updated`. Only `done` tracks (all tasks done) can be archived |
+| `/track:archive <id>` | Set track status to `archived`, move from Completed to `Archived Tracks`, update `Last updated`. Only resolved tracks (all tasks `done` or `skipped`) can be archived |
 
 ## 6. Git Notes (実装トレーサビリティ補完)
 
