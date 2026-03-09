@@ -270,7 +270,7 @@ class TaktProfileTest(unittest.TestCase):
             planner = (root / ".takt" / "runtime" / "personas" / "rust-planner.md").read_text(
                 encoding="utf-8"
             )
-            self.assertIn("# 実装計画:", planner)
+            self.assertIn("# Implementation Plan:", planner)
             self.assertIn("flowchart TD", planner)
             self.assertIn("Do not use ASCII box art", planner)
 

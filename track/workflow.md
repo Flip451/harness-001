@@ -40,21 +40,22 @@ Specialist capability の実体は `.claude/agent-profiles.json` で決まる。
 ### Project Bootstrap Process (初回または技術選定変更時)
 
 1. `/track:setup` で初期状態を整え、トラック運用文書を確認・整備する
-2. `/track:plan <feature>` で技術調査・version baseline・tech-stack.md 確定を行う
-3. `track/tech-stack.md` の `TODO:` を解消する
-4. 反映内容をユーザーに確認し、合意後に実装フェーズへ進む
+2. `/track:plan <feature>` で技術調査・version baseline・tech-stack.md 確定・計画作成・承認後のトラック成果物作成までを行う
+3. `track/tech-stack.md` の `TODO:` は `/track:plan` 内で解消する
+4. 承認後に自動的にトラック成果物が作成され、実装フェーズへ進む
 
 補足:
 
 - `/track:plan`, `/track:implement`, `/track:review`, `/track:full-cycle` では、ユーザープロンプトと最新トラックの `spec.md` / `plan.md` を走査し、`docs/external-guides.json` の `trigger_keywords` に一致した要約が自動で追加コンテキストに注入される
 - 層依存ルールを変更する場合は `docs/architecture-rules.json` を起点に `deny.toml` と `scripts/check_layers.py` を更新する
 
-### `/track:new` の扱い
+### トラック成果物の作成
 
-- `/track:new <feature>` は `track/items/<id>/spec.md` / `plan.md` / `metadata.json` / `verification.md` を作る
+`/track:plan <feature>` はユーザー承認後に `track/items/<id>/` にトラック成果物を作成する：
+- `metadata.json` (SSoT), `plan.md` (rendered view), `spec.md`, `verification.md`
 - `cargo make ci` は `verify-track-metadata` と `verify-tech-stack` を実行する
 - そのため、テンプレート例として空のサンプルトラックをコミットしてはいけない
-- `track/tech-stack.md` の `TODO:` を解消した後に、実作業用の `/track:new` を実行する
+- `track/tech-stack.md` の `TODO:` を解消してからトラック成果物を作成する
 
 ### Phase Checkpoint (必要に応じて)
 
@@ -105,8 +106,7 @@ Specialist capability の実体は `.claude/agent-profiles.json` で決まる。
 
 ```bash
 /track:setup                  # プロジェクト初期化（初回のみ）
-/track:new <name>             # 新トラック開始 → spec の器を作成
-/track:plan <feature>         # 調査・設計・plan 作成
+/track:plan <feature>         # 調査・設計・plan 作成・承認後にトラック成果物作成
 /track:full-cycle <task>      # 自律実装フルサイクル
 /track:implement              # 並列実装（対話型）
 /track:review                 # 実装レビュー
@@ -123,6 +123,15 @@ Specialist capability の実体は `.claude/agent-profiles.json` で決まる。
 
 `metadata.json`（`schema_version: 2`）がタスク状態の唯一の真実の源泉（SSoT）。
 `plan.md` は `scripts/track_markdown.py` の `render_plan()` で `metadata.json` から生成される **読み取り専用ビュー** であり、直接編集してはならない。
+
+### 二段階ライフサイクル
+
+`plan.md` と `metadata.json` には初回作成と以降の更新で扱いが異なる：
+
+1. **初回作成**（`/track:plan` の承認後）: `metadata.json` を作成し、`plan.md` は `render_plan()` で生成する。初回から SSoT モデルに従う
+2. **以降の更新**: タスク状態の変更は `transition_task()` / `add_task()` / `set_track_override()` 経由で `metadata.json` を更新し、`plan.md` は `render_plan()` で再生成する。直接編集は禁止
+
+### 状態遷移 API
 
 状態遷移は `scripts/track_state_machine.py` の API を経由する：
 - `transition_task()`: タスクの状態遷移（todo → in_progress → done / skipped）

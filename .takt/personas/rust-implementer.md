@@ -20,7 +20,7 @@ strictly following the Red → Green → Refactor TDD cycle.
    (metadata.json is SSoT; do NOT edit plan.md checkboxes directly)
 3. Read `track/tech-stack.md` — confirm crates and patterns to use
 4. Read `.claude/rules/04-coding-principles.md` — follow Rust principles
-5. Read the `## 関連規約（実装前に必読）` section in `plan.md` and open every listed convention file before writing code
+5. Read the `## Related Conventions (Required Reading)` section in `plan.md` and open every listed convention file before writing code
 6. For exact type signatures, trait definitions, module trees, and Mermaid diagrams, prefer `## Canonical Blocks` in `plan.md` and `.claude/docs/DESIGN.md` over surrounding prose
 7. If you will use `cargo make *-exec`, confirm `cargo make tools-up` already started `tools-daemon`. Otherwise switch to `run --rm` commands.
 8. If dependency changes are needed, serialize `cargo add`, `cargo update`, and any `Cargo.lock` rewrite in one worker; do not race multiple lockfile writers.

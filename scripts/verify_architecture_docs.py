@@ -121,7 +121,7 @@ def main(argv: list[str] | None = None) -> int:
     emit(_require_line(root, "track/workflow.md", "D[Infra Layer] --> C", "workflow mermaid dependency direction"))
     emit(_require_line(root, "track/code_styleguides/rust.md", "docs/architecture-rules.json", "styleguide workspace source of truth"))
     emit(_require_line(root, "track/code_styleguides/rust.md", "Default layered layout example:", "styleguide default layout example"))
-    emit(_require_line(root, "TAKT_TRACK_TRACEABILITY.md", "役割分担（固定）", "traceability role section"))
+    emit(_require_line(root, "TAKT_TRACK_TRACEABILITY.md", "Responsibility Split (Fixed)", "traceability role section"))
     emit(_require_line(root, "TAKT_TRACK_TRACEABILITY.md", "scripts-selftest-local", "traceability scripts selftest gate"))
     emit(_require_line(root, "TAKT_TRACK_TRACEABILITY.md", "hooks-selftest-local", "traceability hooks selftest gate"))
     emit(_require_line(root, "TAKT_TRACK_TRACEABILITY.md", "verify-latest-track-local", "traceability latest-track gate"))

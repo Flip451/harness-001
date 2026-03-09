@@ -5,6 +5,7 @@ description: |
   Phase 1: Codebase understanding via the active researcher capability.
   Phase 2: Parallel research & design (Agent Teams: researcher + planner).
   Phase 3: Plan synthesis, user approval, and track update.
+  Phase 4: Create track artifacts (metadata.json, plan.md, spec.md, verification.md, registry.md).
 metadata:
   short-description: Rust feature kickoff with Agent Teams (Plan phase)
 ---
@@ -19,8 +20,8 @@ metadata:
 ## Overview
 
 ```
-/track:plan <feature>      ← このスキル（計画フェーズ）
-    ↓ ユーザー承認後
+/track:plan <feature>      ← このスキル（計画 + トラック作成）
+    ↓ ユーザー承認後にトラック成果物を作成
 /track:full-cycle <task>   ← 自動実装・レビュー
     または
 /track:implement           ← 並列実装
@@ -31,9 +32,12 @@ metadata:
 Track Workflow との連携：
 
 ```
-track/items/<id>/spec.md が存在する場合：
-  → spec.md を Phase 1 の入力として読み込む
-  → 計画承認後、track/items/<id>/plan.md を更新する
+計画承認後：
+  → track/items/<id>/ ディレクトリを作成
+  → metadata.json (SSoT) を作成
+  → plan.md を metadata.json から render_plan() で生成
+  → spec.md, verification.md を初期化
+  → track/registry.md を更新
 ```
 
 ---
@@ -177,14 +181,7 @@ Rust TDD を前提としたタスク順序：
 7. 統合テスト
 8. `cargo make ci` 全チェック
 
-### Step 3: Update track state（計画承認後）
-
-```bash
-# track/items/<id>/plan.md を更新
-# タスクリスト・アーキテクチャ・クレート情報を記録
-```
-
-### Step 4: Present to User（日本語）
+### Step 3: Present to User（日本語）
 
 ```markdown
 ## プロジェクト計画: {feature}
@@ -210,5 +207,16 @@ Rust TDD を前提としたタスク順序：
 
 ### 次のステップ
 - この計画で進めてよろしいですか？
-- 承認後: `/track:full-cycle <task>` または `/track:implement` で実装を開始
+- 承認後にトラック成果物を作成し、`/track:full-cycle <task>` または `/track:implement` で実装を開始
 ```
+
+### Step 4: Create Track Artifacts（承認後）
+
+ユーザーが計画を承認したら、以下の成果物を作成する：
+
+1. `track/items/<id>/` ディレクトリを作成（safe slug + timestamp/id で衝突回避）
+2. `metadata.json` (SSoT) を作成（schema_version 2, tasks, plan sections）
+3. `plan.md` を `metadata.json` から `render_plan()` で生成（直接書き込み禁止）
+4. `spec.md` を初期化（feature goal, scope, constraints, acceptance criteria）
+5. `verification.md` を初期化（scope verified, manual steps, result, verified_at）
+6. `track/registry.md` を更新（active track row, Current Focus, Last updated）

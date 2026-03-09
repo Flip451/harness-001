@@ -34,11 +34,11 @@ flowchart TD
 
 | Agent / Capability | Role |
 |-------|------|
-| Claude Code (main) | 全体統括、ユーザー対話 |
-| `planner` / `reviewer` / `debugger` | Rust 設計・レビュー・デバッグ |
-| `researcher` / `multimodal_reader` | クレート調査・コードベース分析・外部資料読取 |
+| Claude Code (main) | Overall orchestration, user interaction |
+| `planner` / `reviewer` / `debugger` | Rust design, review, debugging |
+| `researcher` / `multimodal_reader` | Crate research, codebase analysis, external document reading |
 
-補足: どの provider が各 capability を担当するかは `.claude/agent-profiles.json` を参照する。
+Note: See `.claude/agent-profiles.json` for which provider handles each capability.
 
 ## Key Design Decisions
 

@@ -29,9 +29,9 @@ def _next_command_for_status(status: str) -> str:
     if status == "blocked":
         return "`/track:status`"
     if status == "cancelled":
-        return "`/track:new <feature>`"
+        return "`/track:plan <feature>`"
     if status == "archived":
-        return "`/track:new <feature>`"
+        return "`/track:plan <feature>`"
     return "`/track:status`"
 
 
@@ -80,10 +80,10 @@ def render_registry(tracks: list[TrackMetadataV2]) -> str:
     # Header
     lines.append("# Track Registry")
     lines.append("")
-    lines.append("> このファイルはすべてのトラックの一覧と現在地を管理します。")
-    lines.append("> `/track:new` で自動更新されます。")
-    lines.append("> `/track:status` はこのファイルを入口にして現在地を要約します。")
-    lines.append("> 各トラックは `spec.md` / `plan.md` / `metadata.json` / `verification.md` を持つ前提です。")
+    lines.append("> This file lists all tracks and their current status.")
+    lines.append("> Auto-updated by `/track:plan` (on approval) and `/track:commit`.")
+    lines.append("> `/track:status` uses this file as an entry point to summarize progress.")
+    lines.append("> Each track is expected to have `spec.md` / `plan.md` / `metadata.json` / `verification.md`.")
     lines.append("")
 
     # Current Focus
@@ -96,7 +96,7 @@ def render_registry(tracks: list[TrackMetadataV2]) -> str:
         lines.append(f"- Last updated: `{_format_date(latest.updated_at)}`")
     else:
         lines.append("- Latest active track: `None yet`")
-        lines.append("- Next recommended command: `/track:new <feature>`")
+        lines.append("- Next recommended command: `/track:plan <feature>`")
         lines.append("- Last updated: `YYYY-MM-DD`")
     lines.append("")
 
@@ -111,7 +111,7 @@ def render_registry(tracks: list[TrackMetadataV2]) -> str:
                 f"| {t.id} | {t.status} | {_next_command_for_status(t.status)} | {_format_date(t.updated_at)} |"
             )
     else:
-        lines.append("| _No active tracks yet_ | - | `/track:new <feature>` | - |")
+        lines.append("| _No active tracks yet_ | - | `/track:plan <feature>` | - |")
     lines.append("")
 
     # Completed Tracks
@@ -141,7 +141,7 @@ def render_registry(tracks: list[TrackMetadataV2]) -> str:
     # Footer
     lines.append("---")
     lines.append("")
-    lines.append("Use `/track:new <feature>` to start a new feature or bugfix track.")
+    lines.append("Use `/track:plan <feature>` to start a new feature or bugfix track.")
     lines.append("")
 
     return "\n".join(lines)

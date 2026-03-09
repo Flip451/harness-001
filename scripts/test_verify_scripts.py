@@ -308,7 +308,7 @@ class VerifyScriptsTest(unittest.TestCase):
         (root / "TAKT_TRACK_TRACEABILITY.md").write_text(
             "\n".join(
                 [
-                    "役割分担（固定）",
+                    "Responsibility Split (Fixed)",
                     "scripts-selftest-local",
                     "hooks-selftest-local",
                     "verify-latest-track-local",
@@ -582,12 +582,12 @@ class VerifyScriptsTest(unittest.TestCase):
         from verify_plan_progress import extract_convention_paths
         plan_text = """# Plan
 
-## 関連規約（実装前に必読）
+## Related Conventions (Required Reading)
 
 - `project-docs/conventions/api-design.md`
 - `project-docs/conventions/error-handling.md`
 
-## タスクリスト
+## Task List
 """
         paths = extract_convention_paths(plan_text)
         self.assertEqual(paths, [
@@ -599,18 +599,18 @@ class VerifyScriptsTest(unittest.TestCase):
         from verify_plan_progress import extract_convention_paths
         plan_text = """# Plan
 
-## 関連規約（実装前に必読）
+## Related Conventions (Required Reading)
 
-- なし
+- None
 
-## タスクリスト
+## Tasks
 """
         paths = extract_convention_paths(plan_text)
         self.assertEqual(paths, [])
 
     def test_verify_plan_progress_convention_path_missing_file(self) -> None:
         from verify_plan_progress import validate_convention_paths
-        plan_text = """## 関連規約（実装前に必読）
+        plan_text = """## Related Conventions (Required Reading)
 
 - `project-docs/conventions/nonexistent.md`
 """
@@ -622,7 +622,7 @@ class VerifyScriptsTest(unittest.TestCase):
 
     def test_verify_plan_progress_convention_path_traversal_rejected(self) -> None:
         from verify_plan_progress import validate_convention_paths
-        plan_text = """## 関連規約（実装前に必読）
+        plan_text = """## Related Conventions (Required Reading)
 
 - `project-docs/conventions/../../CLAUDE.md`
 """
@@ -634,7 +634,7 @@ class VerifyScriptsTest(unittest.TestCase):
 
     def test_verify_plan_progress_convention_path_existing_file(self) -> None:
         from verify_plan_progress import validate_convention_paths
-        plan_text = """## 関連規約（実装前に必読）
+        plan_text = """## Related Conventions (Required Reading)
 
 - `project-docs/conventions/api-design.md`
 """
@@ -1724,11 +1724,12 @@ class VerifyScriptsTest(unittest.TestCase):
         self.assertIn("cargo make track-note", commit_doc)
         self.assertIn("cargo make note-pending", commit_doc)
 
-        new_doc = (PROJECT_ROOT / ".claude" / "commands" / "track" / "new.md").read_text(encoding="utf-8")
-        self.assertIn("schema_version", new_doc)
-        self.assertIn("match the created track directory name", new_doc)
-        self.assertIn("render_plan()", new_doc)
-        self.assertIn("read-only view", new_doc)
+        # /track:plan now owns track artifact creation (Option C merge)
+        plan_doc = (PROJECT_ROOT / ".claude" / "commands" / "track" / "plan.md").read_text(encoding="utf-8")
+        self.assertIn("schema_version", plan_doc)
+        self.assertIn("match the created track directory name", plan_doc)
+        self.assertIn("render_plan()", plan_doc)
+        self.assertIn("read-only view", plan_doc)
 
         implement_doc = (PROJECT_ROOT / ".claude" / "commands" / "track" / "implement.md").read_text(
             encoding="utf-8"
@@ -1842,7 +1843,7 @@ class VerifyScriptsTest(unittest.TestCase):
         self.assertIn("flowchart TD", takt_config)
 
         planner_template = (PROJECT_ROOT / ".takt" / "personas" / "rust-planner.md").read_text(encoding="utf-8")
-        self.assertIn("# 実装計画:", planner_template)
+        self.assertIn("# Implementation Plan:", planner_template)
         self.assertIn("flowchart TD", planner_template)
 
 

@@ -1,21 +1,21 @@
 # Track Registry
 
-> このファイルはすべてのトラックの一覧と現在地を管理します。
-> `/track:new` で自動更新されます。
-> `/track:status` はこのファイルを入口にして現在地を要約します。
-> 各トラックは `spec.md` / `plan.md` / `metadata.json` / `verification.md` を持つ前提です。
+> This file lists all tracks and their current status.
+> Auto-updated by `/track:plan` (on approval) and `/track:commit`.
+> `/track:status` uses this file as an entry point to summarize progress.
+> Each track is expected to have `spec.md` / `plan.md` / `metadata.json` / `verification.md`.
 
 ## Current Focus
 
 - Latest active track: `None yet`
-- Next recommended command: `/track:new <feature>`
+- Next recommended command: `/track:plan <feature>`
 - Last updated: `YYYY-MM-DD`
 
 ## Active Tracks
 
 | Track | Status | Next | Updated |
 |------|--------|------|---------|
-| _No active tracks yet_ | - | `/track:new <feature>` | - |
+| _No active tracks yet_ | - | `/track:plan <feature>` | - |
 
 ## Completed Tracks
 
@@ -31,4 +31,4 @@
 
 ---
 
-Use `/track:new <feature>` to start a new feature or bugfix track.
+Use `/track:plan <feature>` to start a new feature or bugfix track.

@@ -1,92 +1,93 @@
 # Takt / Track Traceability Rules
 
-この文書は、takt 実行ログと `track/items/<id>/plan.md` 更新の対応ルールを固定するための基準です。
+This document defines the mapping rules between takt execution logs and `track/items/<id>/plan.md` updates.
 
-## 1. 役割分担（固定）
+## 1. Responsibility Split (Fixed)
 
 - `track`:
-  - 仕様 (`spec.md`)・進捗状態の真実の源泉
-  - **`metadata.json` が SSoT（Single Source of Truth）**: タスク状態・トラックステータスは `metadata.json` で管理する
-  - `plan.md` は `metadata.json` から `render_plan()` で生成される **読み取り専用ビュー**（直接編集禁止）
+  - Single source of truth for specs (`spec.md`) and progress state
+  - **`metadata.json` is the SSoT (Single Source of Truth)**: task state and track status are managed in `metadata.json`
+  - `plan.md` is a **read-only view** generated from `metadata.json` via `render_plan()` (direct editing forbidden)
 - `takt`:
-  - 実行手順のガードレール（piece/movement による進行制御）
+  - Execution guardrails (progression control via piece/movement)
 - `Makefile/CI`:
-  - 強制品質ゲートの最終判定
+  - Final enforcement of quality gates
 
-## 2. 対応付けルール
+## 2. Mapping Rules
 
-`metadata.json` がタスク状態の SSoT。状態遷移は `scripts/track_state_machine.py` の API（`transition_task()`, `add_task()`, `set_track_override()`）を経由する。
+`metadata.json` is the SSoT for task state. State transitions go through `scripts/track_state_machine.py` API (`transition_task()`, `add_task()`, `set_track_override()`).
 
-1. takt で実装を開始したら、`transition_task(track_dir, task_id, "in_progress")` で状態を更新する
-2. 完了したタスクは `transition_task(track_dir, task_id, "done", commit_hash=hash)` で更新する
-3. 不要になったタスクは `transition_task(track_dir, task_id, "skipped")` でスキップする（`plan.md` では `[-]`）
-4. `plan.md` は `render_plan()` で再生成する（直接編集しない）
-5. takt 実行中に仕様変更が必要になった場合、`spec.md` と `metadata.json` を同ターンで更新し、`plan.md` を再生成する
-6. `commit` 前に `verify-plan-progress` が `plan.md` と `metadata.json` の同期を検証する
-7. トラック全体のステータスはタスク状態から自動導出される（`effective_track_status()`）。`done` と `skipped` はどちらも「解決済み」として扱われ、全タスクが解決済みならトラックは `done` になる
-8. ブロック・キャンセルには `set_track_override()` を使う
-9. `commit` 前に最新トラックの `spec.md` / `plan.md` / `verification.md` が `metadata.json.updated_at` 基準で選ばれ、placeholder なしで埋まっていることを確認する
-10. ユーザー向けのコミットは `/track:commit <message>` を使う（直接 `git commit` は禁止）。terminal 直実行時のみ低レベル代替として `cargo make commit` を使ってよい
+1. When implementation starts in takt, update state with `transition_task(track_dir, task_id, "in_progress")`
+2. Completed tasks: `transition_task(track_dir, task_id, "done", commit_hash=hash)`
+3. Unnecessary tasks: `transition_task(track_dir, task_id, "skipped")` (`[-]` in `plan.md`)
+4. Regenerate `plan.md` via `render_plan()` (never edit directly)
+5. `metadata.json` is always the SSoT for plan data:
+   - **Initial creation** (`/track:plan` after approval): create `metadata.json` first, then generate `plan.md` via `render_plan()`
+   - **Subsequent updates**: update `metadata.json` via state machine API, regenerate `plan.md` via `render_plan()` (direct editing forbidden)
+   - If spec changes are needed during takt execution, update `spec.md` and `metadata.json` in the same turn and regenerate `plan.md`
+6. Before commit, `verify-plan-progress` validates that `plan.md` and `metadata.json` are in sync
+7. Track status is auto-derived from task states (`effective_track_status()`). Both `done` and `skipped` are treated as "resolved"; when all tasks are resolved, the track becomes `done`
+8. Use `set_track_override()` for blocking/cancelling
+9. Before commit, verify that the latest track's `spec.md` / `plan.md` / `verification.md` (selected by `metadata.json.updated_at`) are filled without placeholders
+10. User-facing commits use `/track:commit <message>` (direct `git commit` is forbidden). `cargo make commit` is the low-level terminal alternative only
 
-この文書は state transition と検証ルールだけを扱う。
-日常の作業手順と品質ゲートの全体像は `track/workflow.md` を参照する。
+This document covers state transitions and verification rules only.
+For day-to-day workflow and quality gate overview, see `track/workflow.md`.
 
-## 3. 強制ポイント
+## 3. Enforcement Points
 
-- `cargo make ci` が実行するゲート（`ci-local` 経由）:
-  - `fmt-check-local` — Rust formatter の差分検知
-  - `clippy-local` — warnings deny の静的解析
-  - `test-local` — nextest によるテスト実行
-  - `test-doc-local` — doctest の実行
-  - `deny-local` — 禁止依存 / ライセンス検証
-  - `scripts-selftest-local` — verify script 回帰テスト
-  - `hooks-selftest-local` — Claude hook 回帰テスト
-  - `check-layers-local` — 層依存ルール検証（推移依存を含む）
-  - `verify-arch-docs-local` — アーキテクチャ文書整合検証
-  - `verify-plan-progress-local` — plan.md と metadata.json の同期検証
-  - `verify-track-metadata-local` — metadata.json スキーマ・タスクグラフ・ステータス整合検証
-  - `verify-tech-stack-local` — tech-stack.md の blocking `TODO:` 検証
-  - `verify-track-registry-local` — registry.md と metadata.json の同期検証
-  - `verify-orchestra-local` — hooks・権限・agent定義検証
-  - `verify-latest-track-local` — 最新トラックの spec.md / plan.md / verification.md 完成度確認
-- `/track:commit <message>` = 推奨経路。必要なら pending-note の適用まで行う
-- `cargo make commit` = `cargo make ci` + `git commit` の低レベル代替（追加の独立ゲートなし、note 自動適用なし）
-- exact automation wrapper:
-  - `cargo make add-all` = worktree 全体を stage（`.takt/pending-*` の transient file は除外）
-  - `cargo make commit-pending-message` = `.takt/pending-commit-message.txt` を commit message に使い、成功後に削除
-  - `cargo make note-pending` = `.takt/pending-note.md` を git note に適用し、成功後に削除
-  - `cargo make track-commit-message` = `tmp/track-commit/commit-message.txt` を commit message に使い、成功後に削除
-  - `cargo make track-note` = `tmp/track-commit/note.md` を git note に適用し、成功後に削除
-- `cargo make machete` = 依存整理時の補助監査。標準 `ci` には含めない
+- Gates executed by `cargo make ci` (via `ci-local`):
+  - `fmt-check-local` — Rust formatter diff detection
+  - `clippy-local` — warnings-deny static analysis
+  - `test-local` — nextest test execution
+  - `test-doc-local` — doctest execution
+  - `deny-local` — forbidden dependency / license verification
+  - `scripts-selftest-local` — verify script regression tests
+  - `hooks-selftest-local` — Claude hook regression tests
+  - `check-layers-local` — layer dependency rule verification (including transitive)
+  - `verify-arch-docs-local` — architecture document sync verification
+  - `verify-plan-progress-local` — plan.md and metadata.json sync verification
+  - `verify-track-metadata-local` — metadata.json schema, task graph, status consistency
+  - `verify-tech-stack-local` — tech-stack.md blocking `TODO:` verification
+  - `verify-track-registry-local` — registry.md and metadata.json sync verification
+  - `verify-orchestra-local` — hooks, permissions, agent definition verification
+  - `verify-latest-track-local` — latest track spec.md / plan.md / verification.md completeness
+- `/track:commit <message>` = recommended path; applies pending-note if present
+- `cargo make commit` = `cargo make ci` + `git commit` low-level alternative (no extra gates, no auto note)
+- Exact automation wrappers:
+  - `cargo make add-all` = stage entire worktree (excludes `.takt/pending-*` transient files)
+  - `cargo make commit-pending-message` = use `.takt/pending-commit-message.txt` as commit message, delete on success
+  - `cargo make note-pending` = apply `.takt/pending-note.md` as git note, delete on success
+  - `cargo make track-commit-message` = use `tmp/track-commit/commit-message.txt` as commit message, delete on success
+  - `cargo make track-note` = apply `tmp/track-commit/note.md` as git note, delete on success
+- `cargo make machete` = auxiliary audit for dependency cleanup; not included in standard `ci`
 
 ## 4. Interactive Implementation Contract
 
-`/track:implement` でも、`/track:full-cycle` と同じ状態遷移を維持する。
+`/track:implement` maintains the same state transitions as `/track:full-cycle`.
 
-1. 実装開始時に `transition_task(track_dir, task_id, "in_progress")` で状態を更新する
-2. 実装完了時に `transition_task(track_dir, task_id, "done", commit_hash=hash)` で更新する
-3. ブロック時は `in_progress` を維持し、理由を明記する
-4. 完了報告には更新した `metadata.json` のタスク項目を含める
-5. `plan.md` は `render_plan()` で再生成する
-6. 完了扱いにする前に `cargo make ci` 相当の品質ゲートを通す
+1. On implementation start: `transition_task(track_dir, task_id, "in_progress")`
+2. On implementation complete: `transition_task(track_dir, task_id, "done", commit_hash=hash)`
+3. On block: keep `in_progress`, document the reason
+4. Completion report must include updated `metadata.json` task entries
+5. Regenerate `plan.md` via `render_plan()`
+6. Pass `cargo make ci` equivalent quality gates before marking as done
 
 ## 5. `track/registry.md` Update Rules
 
 | Trigger | Required updates |
 | ------- | ---------------- |
-| `/track:new <feature>` | Add or refresh the active track row, set `Current Focus`, set `Next recommended command` to `/track:plan <feature>`, update `Last updated` |
-| `/track:plan <feature>` approved | Keep the track as current focus, set `Next recommended command` to `/track:full-cycle <task>` or `/track:implement`, update `Last updated` |
+| `/track:plan <feature>` approved | Add or refresh the active track row, set `Current Focus`, set `Next recommended command` to `/track:full-cycle <task>` or `/track:implement` (automated renderer default for `planned` status), update `Last updated` |
 | `/track:commit <message>` | Refresh the registry status/result for the current track, move finished work to `Completed Tracks` when appropriate, update `Last updated` |
 | `/track:archive <id>` | Set track status to `archived`, move from Completed to `Archived Tracks`, update `Last updated`. Only resolved tracks (all tasks `done` or `skipped`) can be archived |
 
-## 6. Git Notes (実装トレーサビリティ補完)
+## 6. Git Notes (Implementation Traceability)
 
-takt の全ピース（`full-cycle`, `spec-to-impl`, `impl-review`, `tdd-cycle`）は
-最終ステップで `note-writer` ペルソナが `.takt/pending-note.md` を生成する。
+All takt pieces (`full-cycle`, `spec-to-impl`, `impl-review`, `tdd-cycle`) generate `.takt/pending-note.md` via the `note-writer` persona in the final step.
 
-`/track:commit` フローでは、pending-note.md が存在すればその内容を git note として付与する。
+In the `/track:commit` flow, if pending-note.md exists, its content is applied as a git note.
 
-`cargo make commit` を terminal から直接実行した場合は、必要に応じて後続で `cargo make note ...` を実行する：
+When running `cargo make commit` directly from the terminal, follow up with `cargo make note ...` as needed:
 
 ```bash
 cargo make note "$(cat .takt/pending-note.md)"   # from takt output (preferred)
@@ -94,14 +95,14 @@ cargo make note "note text here"                 # inline text
 cargo make note-pending                          # apply .takt/pending-note.md and delete it
 ```
 
-`cargo make note` は `git notes add -f -m "$CARGO_MAKE_TASK_ARGS" HEAD` を使って text をそのまま渡す。
-そのため、inline text でも `$(cat .takt/pending-note.md)` 経由でも同じ経路で適用される。
-自動化フローでは `.takt/pending-commit-message.txt` を作成して `cargo make commit-pending-message` を使ってよい。
-`/track:commit` の非-takt 経路では `tmp/track-commit/commit-message.txt` / `tmp/track-commit/note.md` を scratch file として使う。
+`cargo make note` uses `git notes add -f -m "$CARGO_MAKE_TASK_ARGS" HEAD` to pass text directly.
+Both inline text and `$(cat .takt/pending-note.md)` use the same path.
+Automation flows may create `.takt/pending-commit-message.txt` and use `cargo make commit-pending-message`.
+The `/track:commit` non-takt path uses `tmp/track-commit/commit-message.txt` / `tmp/track-commit/note.md` as scratch files.
 
-note は `track/workflow.md` の「Git Notes」セクションに定義したフォーマットに従う。
+Note format follows the "Git Notes" section in `track/workflow.md`.
 
-## 7. 参照コマンド
+## 7. Reference Commands
 
 ```bash
 # Direct piece execution
@@ -128,6 +129,5 @@ git notes show HEAD
 git notes list
 ```
 
-`cargo make takt-add` は active profile snapshot を task entry に保存する。
-`cargo make takt-run` はその snapshot で host/provider を再現し、pending task に複数 snapshot が
-混在している場合は provider drift を避けるため abort する。
+`cargo make takt-add` saves an active profile snapshot in the task entry.
+`cargo make takt-run` reproduces host/provider from that snapshot and aborts if pending tasks have mixed snapshots (to avoid provider drift).

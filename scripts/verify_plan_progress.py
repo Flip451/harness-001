@@ -16,7 +16,7 @@ from pathlib import Path
 from track_schema import parse_metadata_v2, validate_metadata_v2
 from track_markdown import render_plan
 
-_CONVENTION_SECTION_RE = re.compile(r"^##\s+関連規約", re.MULTILINE)
+_CONVENTION_SECTION_RE = re.compile(r"^##\s+Related Conventions", re.MULTILINE)
 _CONVENTION_PATH_RE = re.compile(r"^-\s+`(project-docs/conventions/[^`]+)`", re.MULTILINE)
 
 
@@ -25,7 +25,7 @@ def project_root() -> Path:
 
 
 def extract_convention_paths(plan_text: str) -> list[str]:
-    """Extract convention file paths from the '関連規約' section of plan.md."""
+    """Extract convention file paths from the 'Related Conventions' section of plan.md."""
     match = _CONVENTION_SECTION_RE.search(plan_text)
     if match is None:
         return []

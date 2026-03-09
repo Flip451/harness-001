@@ -61,8 +61,7 @@ cargo make build-tools
 ```mermaid
 flowchart TD
     A["/track:setup"] --> B["/track:plan <feature>"]
-    B --> C["/track:new <feature>"]
-    C --> D{実装方法を選ぶ}
+    B --> D{実装方法を選ぶ}
     D --> E["/track:full-cycle <task>"]
     D --> F["/track:implement"]
     E --> G["実装完了"]
@@ -81,8 +80,7 @@ flowchart TD
 | コマンド | 役割 | いつ使うか |
 | ------- | ---- | --------- |
 | `/track:setup` | 初期状態を整えて主要ドキュメントを確認・整備する | テンプレート利用開始時 |
-| `/track:plan <feature>` | 調査・設計・plan 作成 | 実装前に tech-stack と計画を固める時 |
-| `/track:new <feature>` | 実装用トラックの器を作る | tech-stack 合意後に track/items を作る時 |
+| `/track:plan <feature>` | 調査・設計・plan 作成・トラック成果物作成 | 実装前に tech-stack と計画を固め、承認後にトラックを作る時 |
 | `/track:full-cycle <task>` | 自律実装 | 承認後にまとめて進めたい時 |
 | `/track:implement` | 対話型並列実装 | 実装中に途中判断を挟みたい時 |
 | `/track:review` | 実装レビュー | 実装内容を確認したい時 |
@@ -93,7 +91,7 @@ flowchart TD
 | `/track:status` | 進捗確認 | 現在地を知りたい時 |
 | `/conventions:add <name>` | Project Conventions の正式ルールを追加・管理 | プロジェクト固有の実装規約を一次資料として残したい時 |
 
-注: `<feature>` は作りたい機能名・作業名、`<task>` はその機能内で今回実行する具体的な作業のこと。まず `/track:plan <feature>` で技術方針を固め、その後 `/track:new <feature>` で実装トラックを作り、実行単位ごとに `<task>` を指定する（例: `/track:plan user-auth` → `/track:new user-auth` → `/track:full-cycle "login endpoint with JWT validation"`）。
+注: `<feature>` は作りたい機能名・作業名、`<task>` はその機能内で今回実行する具体的な作業のこと。`/track:plan <feature>` で技術方針を固め、承認後にトラック成果物を作成し、実行単位ごとに `<task>` を指定する（例: `/track:plan user-auth` → 承認 → `/track:full-cycle "login endpoint with JWT validation"`）。
 
 ### 0.5 守るべきルール
 
@@ -155,23 +153,22 @@ flowchart TD
    - テンプレートの初期状態を整え、主要ドキュメントを確認・整備する
 2. `[Claude Code]` `/track:plan <feature>`
    - 仕様を前提に、実装前の調査と計画確定を行う入口。要件整理、技術調査、設計、計画作成、承認確認を行う
-   - `track/tech-stack.md` の `TODO:` を解消し、version baseline を確定してから実装へ進む
-3. `[Claude Code]` `/track:new <feature>`
-   - 実装対象トラックを作り、`spec.md` / `plan.md` / `metadata.json` / `verification.md` の器を準備する
+   - `track/tech-stack.md` の `TODO:` を解消し、version baseline を確定する
+   - ユーザー承認後に `track/items/<id>/` にトラック成果物（`metadata.json` / `plan.md` / `spec.md` / `verification.md`）を作成する
    - `cargo make ci` は `verify-track-metadata` と `verify-tech-stack` を通して track 状態と tech-stack の整合を検証する
    - そのため、tech stack 未確定のままサンプルトラックをテンプレートへ残してはいけない
 
-4. 実装
+3. 実装
    - 以下のいずれかを選択して進める
    - `[Claude Code]` `/track:full-cycle <task>`: 自律的にまとめて進める
    - `[Claude Code]` `/track:implement`: 対話しながら並列実装する
-5. `[Claude Code]` `/track:review`
+4. `[Claude Code]` `/track:review`
    - 必要に応じてレビューを実行する
-6. `[Claude Code]` `/track:ci`
+5. `[Claude Code]` `/track:ci`
    - `cargo make ci` 相当の品質ゲートを実行する
-7. `[Claude Code]` `/track:commit <message>`
+6. `[Claude Code]` `/track:commit <message>`
    - 直接 `git commit` の代わりにガード付きコミットを実行する
-8. `[Claude Code]` `/track:status`
+7. `[Claude Code]` `/track:status`
    - 現在地と次アクションを確認する。どの段階でも呼べる
 
 手動検証:

@@ -11,7 +11,7 @@ from _shared import load_stdin_json, print_hook_error, tool_input, tool_response
 
 PLAN_INPUT_KEYWORDS = [
     "plan", "architecture", "spec",
-    "track:plan", "track:new", "track",
+    "track:plan", "track",
     "計画", "設計", "仕様",
 ]
 
