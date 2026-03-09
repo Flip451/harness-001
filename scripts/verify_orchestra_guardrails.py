@@ -138,6 +138,7 @@ EXPECTED_CARGO_MAKE_ALLOW = {
     "Bash(cargo make guides-add:*)": "guides add permission",
     "Bash(cargo make guides-list)": "cargo make guides-list permission",
     "Bash(cargo make guides-fetch:*)": "guides fetch permission",
+    "Bash(cargo make guides-clean:*)": "guides clean permission",
     "Bash(cargo make guides-usage)": "cargo make guides-usage permission",
     "Bash(cargo make guides-setup)": "cargo make guides-setup permission",
     "Bash(cargo make takt-failure-report:*)": "takt failure report permission",
@@ -148,6 +149,7 @@ EXPECTED_CARGO_MAKE_ALLOW = {
     "Bash(cargo make takt-spec-to-impl:*)": "cargo make takt-spec-to-impl permission",
     "Bash(cargo make takt-impl-review:*)": "cargo make takt-impl-review permission",
     "Bash(cargo make takt-tdd-cycle:*)": "cargo make takt-tdd-cycle permission",
+    "Bash(cargo make takt-clean-queue)": "cargo make takt-clean-queue permission",
 }
 
 EXPECTED_ALLOW = {

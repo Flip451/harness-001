@@ -38,6 +38,11 @@ description = "[wrapper] Show the recommended setup flow for external long-form 
 command = "python3"
 args = ["scripts/external_guides.py", "setup"]
 
+[tasks.guides-clean]
+description = "[wrapper] Remove cached external guide files (all or by id)"
+command = "python3"
+args = ["scripts/external_guides.py", "clean", "${@}"]
+
 [tasks.guides-add]
 description = "[wrapper] Add an external long-form guide entry"
 command = "python3"
@@ -177,6 +182,11 @@ description = "[wrapper] Run tdd-cycle piece directly with guardrails"
 env = { TAKT_SESSION = "1" }
 script_runner = "@shell"
 script = ['exec "$TAKT_PYTHON" scripts/takt_profile.py run-piece tdd-cycle "$CARGO_MAKE_TASK_ARGS"']
+
+[tasks.takt-clean-queue]
+description = "[wrapper] Remove non-pending tasks from takt queue"
+script_runner = "@shell"
+script = ['exec "$TAKT_PYTHON" scripts/takt_profile.py clean-queue']
 
 [tasks.build-tools]
 description = "[wrapper] Build tools image"

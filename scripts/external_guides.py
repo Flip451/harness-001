@@ -383,6 +383,39 @@ def fetch_guides(registry: dict, ids: list[str]) -> int:
     return failed
 
 
+def clean_guides(registry: dict, ids: list[str]) -> int:
+    guides = {guide["id"]: guide for guide in registry["guides"]}
+    selected: list[dict]
+    if ids:
+        unknown = [guide_id for guide_id in ids if guide_id not in guides]
+        if unknown:
+            print(f"[ERROR] Unknown guide ids: {', '.join(unknown)}", file=sys.stderr)
+            return 1
+        selected = [guides[guide_id] for guide_id in ids]
+    else:
+        selected = registry["guides"]
+
+    removed = 0
+    for guide in selected:
+        try:
+            target = cache_abspath(guide)
+        except ValueError as err:
+            print(f"[WARN] Invalid cache_path for {guide['id']}: {err}", file=sys.stderr)
+            continue
+        if target.exists():
+            try:
+                target.unlink()
+            except OSError as err:
+                print(f"[WARN] Could not remove cache for {guide['id']}: {err}", file=sys.stderr)
+                continue
+            print(f"[OK] Removed cache for {guide['id']}: {guide['cache_path']}")
+            removed += 1
+        else:
+            print(f"[SKIP] No cache file for {guide['id']}")
+    print(f"\nRemoved {removed} cached file(s).")
+    return 0
+
+
 def show_usage(registry: dict) -> int:
     policy = registry["usage_policy"]
     print("Usage Policy")
@@ -424,6 +457,7 @@ def show_help() -> int:
     print("Usage:")
     print("  cargo make guides-list")
     print("  cargo make guides-fetch <guide-id ...>")
+    print("  cargo make guides-clean [<guide-id ...>]")
     print("  cargo make guides-usage")
     print("  cargo make guides-setup")
     print(
@@ -450,6 +484,8 @@ def main(argv: list[str]) -> int:
         return list_guides(registry)
     if command == "fetch":
         return fetch_guides(registry, command_args)
+    if command == "clean":
+        return clean_guides(registry, command_args)
     if command == "add":
         return add_guide(registry, argv)
     if command == "usage":

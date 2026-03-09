@@ -951,5 +951,58 @@ class BuildLoopAnalysisPromptTest(unittest.TestCase):
             self.assertIn("none detected", prompt)
 
 
+class CleanQueueTest(unittest.TestCase):
+    def _write_tasks_yaml(self, root: Path, tasks: list[dict]) -> None:
+        takt_dir = root / ".takt"
+        takt_dir.mkdir(parents=True, exist_ok=True)
+        import yaml as _yaml
+
+        _yaml.dump({"tasks": tasks}, (takt_dir / "tasks.yaml").open("w", encoding="utf-8"),
+                    sort_keys=False, allow_unicode=True)
+
+    def test_clean_removes_blocked_tasks(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            self._write_tasks_yaml(root, [
+                {"description": "task-a", "status": "pending"},
+                {"description": "task-b", "status": "blocked"},
+            ])
+
+            stdout = io.StringIO()
+            with redirect_stdout(stdout):
+                code = takt_profile.clean_queue(root)
+
+            self.assertEqual(code, 0)
+            remaining = takt_profile.parse_tasks_file(root)
+            self.assertEqual(len(remaining), 1)
+            self.assertEqual(remaining[0]["description"], "task-a")
+            self.assertIn("Removed 1", stdout.getvalue())
+
+    def test_clean_noop_when_all_pending(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            self._write_tasks_yaml(root, [
+                {"description": "task-a", "status": "pending"},
+            ])
+
+            stdout = io.StringIO()
+            with redirect_stdout(stdout):
+                code = takt_profile.clean_queue(root)
+
+            self.assertEqual(code, 0)
+            self.assertIn("Nothing to clean", stdout.getvalue())
+
+    def test_clean_empty_queue(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+
+            stdout = io.StringIO()
+            with redirect_stdout(stdout):
+                code = takt_profile.clean_queue(root)
+
+            self.assertEqual(code, 0)
+            self.assertIn("empty", stdout.getvalue())
+
+
 if __name__ == "__main__":
     unittest.main()

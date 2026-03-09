@@ -582,6 +582,59 @@ class PostToolHooksTest(unittest.TestCase):
             log_path = Path(tmp_dir) / ".claude" / "logs" / "cli-tools.jsonl"
             self.assertFalse(log_path.exists())
 
+    def test_log_cli_tools_rotation_creates_numbered_generations(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            log_path = os.path.join(tmp_dir, "cli-tools.jsonl")
+            # Write content exceeding MAX_LOG_SIZE
+            with open(log_path, "w") as fh:
+                fh.write("x" * (log_cli_tools.MAX_LOG_SIZE + 1))
+
+            log_cli_tools.rotate_log_if_needed(log_path)
+
+            self.assertFalse(os.path.exists(log_path))
+            self.assertTrue(os.path.exists(log_path + ".1"))
+
+    def test_log_cli_tools_rotation_shifts_existing_generations(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            log_path = os.path.join(tmp_dir, "cli-tools.jsonl")
+            # Pre-create generation .1
+            with open(log_path + ".1", "w") as fh:
+                fh.write("gen1")
+            # Write oversized current log
+            with open(log_path, "w") as fh:
+                fh.write("y" * (log_cli_tools.MAX_LOG_SIZE + 1))
+
+            log_cli_tools.rotate_log_if_needed(log_path)
+
+            self.assertFalse(os.path.exists(log_path))
+            # .1 is the new rotation, .2 is the old .1
+            self.assertTrue(os.path.exists(log_path + ".1"))
+            self.assertTrue(os.path.exists(log_path + ".2"))
+            with open(log_path + ".2") as fh:
+                self.assertEqual(fh.read(), "gen1")
+
+    def test_log_cli_tools_rotation_drops_oldest_beyond_max(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            log_path = os.path.join(tmp_dir, "cli-tools.jsonl")
+            # Pre-create generations up to max
+            for gen in range(1, log_cli_tools.MAX_LOG_GENERATIONS + 1):
+                with open(f"{log_path}.{gen}", "w") as fh:
+                    fh.write(f"gen{gen}")
+            # Write oversized current log
+            with open(log_path, "w") as fh:
+                fh.write("z" * (log_cli_tools.MAX_LOG_SIZE + 1))
+
+            log_cli_tools.rotate_log_if_needed(log_path)
+
+            self.assertFalse(os.path.exists(log_path))
+            self.assertTrue(os.path.exists(log_path + ".1"))
+            # Oldest generation should have been dropped
+            max_gen = log_cli_tools.MAX_LOG_GENERATIONS
+            self.assertFalse(
+                os.path.exists(f"{log_path}.{max_gen + 1}"),
+                f"Generation {max_gen + 1} should not exist after rotation",
+            )
+
     def test_lint_on_save_emits_post_tool_use_output(self) -> None:
         data = {"tool_name": "Edit", "tool_input": {"file_path": "/repo/libs/domain/src/lib.rs"}}
 

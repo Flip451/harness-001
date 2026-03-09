@@ -23,6 +23,7 @@ from _shared import (
 )
 
 MAX_LOG_SIZE = 10 * 1024 * 1024
+MAX_LOG_GENERATIONS = 3
 MAX_PREVIEW_CHARS = 1200
 SUPPORTED_PROVIDERS = ("codex", "gemini")
 SHELL_COMMAND_TOKENS = {
@@ -159,9 +160,20 @@ def build_log_record(data: dict[str, Any]) -> dict[str, Any] | None:
     return record
 
 
-def rotate_log_if_needed(log_path: str) -> None:
-    if os.path.exists(log_path) and os.path.getsize(log_path) > MAX_LOG_SIZE:
-        os.replace(log_path, log_path + ".bak")
+def rotate_log_if_needed(log_path: str, max_generations: int = MAX_LOG_GENERATIONS) -> None:
+    if not os.path.exists(log_path) or os.path.getsize(log_path) <= MAX_LOG_SIZE:
+        return
+    # Shift existing generations: .3 → delete, .2 → .3, .1 → .2, current → .1
+    for gen in range(max_generations, 0, -1):
+        src = f"{log_path}.{gen}"
+        if gen == max_generations:
+            if os.path.exists(src):
+                os.remove(src)
+        else:
+            dst = f"{log_path}.{gen + 1}"
+            if os.path.exists(src):
+                os.replace(src, dst)
+    os.replace(log_path, f"{log_path}.1")
 
 
 def main() -> None:

@@ -64,6 +64,13 @@ cargo make guides-fetch <guide-id>
 最新トラックの `spec.md` / `plan.md` も走査し、`trigger_keywords` に一致した場合は
 対応ガイドの `summary` / `project_usage` が Claude Code の追加コンテキストへ自動注入される。
 
+### キャッシュ削除
+
+```bash
+cargo make guides-clean              # 全キャッシュ削除
+cargo make guides-clean <guide-id>   # 個別キャッシュ削除
+```
+
 ### 更新時
 
 1. `docs/external-guides.json` の索引情報を更新する

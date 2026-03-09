@@ -541,6 +541,79 @@ class FetchWithRetryTest(unittest.TestCase):
         self.assertEqual(request_arg.get_header("User-agent"), external_guides.USER_AGENT)
 
 
+class CleanGuidesTest(unittest.TestCase):
+    def setUp(self) -> None:
+        self.registry = {
+            "usage_policy": {"goal": "", "read_order": [], "copyright_notes": []},
+            "guides": [
+                {
+                    "id": "guide-a",
+                    "title": "Guide A",
+                    "source_url": "https://example.com/a.md",
+                    "raw_url": "https://raw.example.com/a.md",
+                    "license": "MIT",
+                    "cache_path": ".cache/external-guides/guide-a.md",
+                    "trigger_keywords": [],
+                    "summary": [],
+                    "project_usage": [],
+                },
+            ],
+        }
+
+    def test_clean_removes_cached_file(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            cache_dir = root / ".cache" / "external-guides"
+            cache_dir.mkdir(parents=True)
+            cache_file = cache_dir / "guide-a.md"
+            cache_file.write_text("cached content", encoding="utf-8")
+
+            stdout = io.StringIO()
+            with mock.patch.object(external_guides, "project_root", return_value=root):
+                with redirect_stdout(stdout):
+                    code = external_guides.clean_guides(self.registry, ["guide-a"])
+
+            self.assertEqual(code, 0)
+            self.assertFalse(cache_file.exists())
+            self.assertIn("Removed cache", stdout.getvalue())
+
+    def test_clean_skips_missing_cache(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / ".cache" / "external-guides").mkdir(parents=True)
+
+            stdout = io.StringIO()
+            with mock.patch.object(external_guides, "project_root", return_value=root):
+                with redirect_stdout(stdout):
+                    code = external_guides.clean_guides(self.registry, ["guide-a"])
+
+            self.assertEqual(code, 0)
+            self.assertIn("SKIP", stdout.getvalue())
+
+    def test_clean_rejects_unknown_id(self) -> None:
+        stderr = io.StringIO()
+        with redirect_stderr(stderr):
+            code = external_guides.clean_guides(self.registry, ["unknown-id"])
+        self.assertEqual(code, 1)
+        self.assertIn("Unknown guide ids", stderr.getvalue())
+
+    def test_clean_all_removes_all_cached_files(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            cache_dir = root / ".cache" / "external-guides"
+            cache_dir.mkdir(parents=True)
+            cache_file = cache_dir / "guide-a.md"
+            cache_file.write_text("cached", encoding="utf-8")
+
+            stdout = io.StringIO()
+            with mock.patch.object(external_guides, "project_root", return_value=root):
+                with redirect_stdout(stdout):
+                    code = external_guides.clean_guides(self.registry, [])
+
+            self.assertEqual(code, 0)
+            self.assertFalse(cache_file.exists())
+
+
 import urllib.error
 
 if __name__ == "__main__":

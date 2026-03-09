@@ -1141,6 +1141,25 @@ def add_task(task: str | None = None, root: Path | None = None) -> int:
     return 0
 
 
+def clean_queue(root: Path | None = None) -> int:
+    """Remove non-pending tasks from the queue (blocked and completed)."""
+    resolved_root = root or project_root()
+    tasks = parse_tasks_file(resolved_root)
+    if not tasks:
+        print("Queue is empty. Nothing to clean.")
+        return 0
+
+    kept = [task for task in tasks if task.get("status") == TASK_STATUS_PENDING]
+    removed_count = len(tasks) - len(kept)
+    if removed_count == 0:
+        print(f"All {len(tasks)} task(s) are pending. Nothing to clean.")
+        return 0
+
+    write_tasks_file(kept, resolved_root)
+    print(f"Removed {removed_count} non-pending task(s). {len(kept)} pending task(s) remain.")
+    return 0
+
+
 def parse_args(argv: list[str]) -> argparse.Namespace:
     parser = argparse.ArgumentParser(
         description="Render takt personas from the active profile and run takt with host overrides."
@@ -1167,6 +1186,10 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
         "run-queue",
         help="Render personas and run queued takt tasks with active host overrides.",
     )
+    subparsers.add_parser(
+        "clean-queue",
+        help="Remove non-pending (blocked/completed) tasks from the queue.",
+    )
     return parser.parse_args(argv)
 
 
@@ -1189,6 +1212,8 @@ def main(argv: list[str] | None = None) -> int:
             return run_piece(args.piece, " ".join(args.task))
         if args.command == "run-queue":
             return run_queue()
+        if args.command == "clean-queue":
+            return clean_queue()
     except ValueError as err:
         print(str(err), file=sys.stderr)
         return 1

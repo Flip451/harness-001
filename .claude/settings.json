@@ -196,6 +196,7 @@
       "Bash(cargo make guides-add:*)",
       "Bash(cargo make guides-list)",
       "Bash(cargo make guides-fetch:*)",
+      "Bash(cargo make guides-clean:*)",
       "Bash(cargo make guides-usage)",
       "Bash(cargo make guides-setup)",
       "Bash(cargo make takt-failure-report:*)",
@@ -206,6 +207,7 @@
       "Bash(cargo make takt-spec-to-impl:*)",
       "Bash(cargo make takt-impl-review:*)",
       "Bash(cargo make takt-tdd-cycle:*)",
+      "Bash(cargo make takt-clean-queue)",
       "Bash(true)"
     ],
     "deny": [
