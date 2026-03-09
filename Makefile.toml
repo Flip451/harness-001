@@ -611,8 +611,10 @@ dependencies = ["prepare-local-cache-dirs"]
 command = "docker"
 args = ["compose", "run", "--rm", "tools", "cargo", "make", "--allow-private", "ci-rust-local"]
 
+# Host-side convenience lint. Graceful skip when ruff is not installed.
+# The authoritative gate is python-lint-local (runs inside Docker via ci-local).
 [tasks.python-lint]
-description = "[gate] Run ruff lint on Python scripts and hooks (host, no docker)"
+description = "[optional] Run ruff lint on Python scripts and hooks (host, no docker)"
 script_runner = "@shell"
 script = ['RUFF="${RUFF_BIN:-.venv/bin/ruff}"; if [ -x "$RUFF" ] || command -v ruff >/dev/null 2>&1; then RUFF="${RUFF_BIN:-$(command -v ruff 2>/dev/null || echo .venv/bin/ruff)}"; "$RUFF" check scripts/ .claude/hooks/; else echo "[python-lint] ruff not found, skipping (install: uv tool install ruff)"; fi']
 

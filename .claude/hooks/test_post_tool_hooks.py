@@ -751,6 +751,53 @@ class PostToolHooksTest(unittest.TestCase):
                 f"Generation {max_gen + 1} should not exist after rotation",
             )
 
+    def test_log_cli_tools_detects_provider_in_compound_shell_command(self) -> None:
+        """Detect CLI provider after ; or && in a shell -c payload."""
+        compound_cases = [
+            ("bash -c 'echo hi; codex exec task'", "codex"),
+            ('bash -c "ls && gemini -p query"', "gemini"),
+            ("sh -c 'true || codex run task'", "codex"),
+            ("bash -c 'echo a | gemini -p b'", "gemini"),
+            ("bash -lc 'cd /tmp && codex exec --full-auto task'", "codex"),
+        ]
+        for command, expected_provider in compound_cases:
+            data = {
+                "tool_name": "Bash",
+                "tool_input": {"command": command},
+                "tool_response": {"stdout": "ok"},
+            }
+            record = log_cli_tools.build_log_record(data)
+            self.assertIsNotNone(record, f"Expected provider for: {command}")
+            self.assertEqual(
+                record["provider"],
+                expected_provider,
+                f"Wrong provider for: {command}",
+            )
+
+    def test_log_cli_tools_compound_command_without_cli_returns_none(self) -> None:
+        """Compound commands without CLI tools should not produce a record."""
+        data = {
+            "tool_name": "Bash",
+            "tool_input": {"command": "bash -c 'echo hi; ls -la && cat file'"},
+            "tool_response": {"stdout": "ok"},
+        }
+        self.assertIsNone(log_cli_tools.build_log_record(data))
+
+    def test_log_cli_tools_ignores_separator_inside_quotes(self) -> None:
+        """Separators inside quoted strings should not split the payload."""
+        # The inner python -c contains a semicolon inside quotes — should not
+        # cause a false split.  The real codex invocation is after the outer ;.
+        data = {
+            "tool_name": "Bash",
+            "tool_input": {
+                "command": """bash -c 'python3 -c "print(1);"; codex exec task'"""
+            },
+            "tool_response": {"stdout": "ok"},
+        }
+        record = log_cli_tools.build_log_record(data)
+        self.assertIsNotNone(record)
+        self.assertEqual(record["provider"], "codex")
+
     def test_lint_on_save_emits_post_tool_use_output(self) -> None:
         data = {
             "tool_name": "Edit",

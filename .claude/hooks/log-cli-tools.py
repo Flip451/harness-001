@@ -102,6 +102,81 @@ def nested_shell_command(tokens: list[str], shell_name: str) -> str | None:
     return None
 
 
+def split_shell_segments(payload: str) -> list[str]:
+    """Split a shell payload by ;, &&, ||, | while respecting quotes.
+
+    Uses a character-level scanner so that separators inside single- or
+    double-quoted strings are preserved and backslash escapes are honoured.
+    The original text of each segment is returned verbatim (no quote stripping).
+    """
+    segments: list[str] = []
+    buf: list[str] = []
+    i = 0
+    n = len(payload)
+    in_single = False
+    in_double = False
+
+    while i < n:
+        ch = payload[i]
+
+        # Backslash escape (not inside single quotes)
+        if ch == "\\" and not in_single and i + 1 < n:
+            buf.append(ch)
+            buf.append(payload[i + 1])
+            i += 2
+            continue
+
+        if ch == "'" and not in_double:
+            in_single = not in_single
+            buf.append(ch)
+            i += 1
+            continue
+
+        if ch == '"' and not in_single:
+            in_double = not in_double
+            buf.append(ch)
+            i += 1
+            continue
+
+        if not in_single and not in_double:
+            if ch == ";":
+                seg = "".join(buf).strip()
+                if seg:
+                    segments.append(seg)
+                buf = []
+                i += 1
+                continue
+            if ch == "&" and i + 1 < n and payload[i + 1] == "&":
+                seg = "".join(buf).strip()
+                if seg:
+                    segments.append(seg)
+                buf = []
+                i += 2
+                continue
+            if ch == "|" and i + 1 < n and payload[i + 1] == "|":
+                seg = "".join(buf).strip()
+                if seg:
+                    segments.append(seg)
+                buf = []
+                i += 2
+                continue
+            if ch == "|":
+                seg = "".join(buf).strip()
+                if seg:
+                    segments.append(seg)
+                buf = []
+                i += 1
+                continue
+
+        buf.append(ch)
+        i += 1
+
+    seg = "".join(buf).strip()
+    if seg:
+        segments.append(seg)
+    return segments
+
+
 def detect_cli_provider(command: str, depth: int = 0) -> str | None:
     if depth > 2:
         return None
@@ -118,8 +193,14 @@ def detect_cli_provider(command: str, depth: int = 0) -> str | None:
 
     tokens = split_shell_tokens(command)
     nested_command = nested_shell_command(tokens, normalized)
-    if nested_command is not None:
-        return detect_cli_provider(nested_command, depth + 1)
+    if nested_command is None:
+        return None
+
+    # Check each segment of a compound shell command (e.g. "echo hi; codex run")
+    for segment in split_shell_segments(nested_command):
+        result = detect_cli_provider(segment, depth + 1)
+        if result is not None:
+            return result
     return None
 
 
