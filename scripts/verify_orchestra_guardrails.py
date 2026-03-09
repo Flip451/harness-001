@@ -13,6 +13,7 @@ from typing import Any
 
 
 SETTINGS_PATH = Path(".claude/settings.json")
+SETTINGS_LOCAL_PATH = Path(".claude/settings.local.json")
 PERMISSION_EXTENSIONS_PATH = Path(".claude/permission-extensions.json")
 BLOCK_HOOK_PATH = Path(".claude/hooks/block-direct-git-ops.py")
 AGENTS_DIR = Path(".claude/agents")
@@ -553,6 +554,42 @@ def verify_agent_definitions() -> bool:
     return failed
 
 
+def verify_no_local_settings_committed() -> bool:
+    """Fail if settings.local.json is tracked by git (should be gitignored)."""
+    import subprocess
+
+    result = subprocess.run(
+        ["git", "ls-files", "--error-unmatch", str(SETTINGS_LOCAL_PATH)],
+        capture_output=True,
+        check=False,
+    )
+    if result.returncode == 0:
+        emit_error(
+            f"{SETTINGS_LOCAL_PATH} is tracked by git. "
+            "Local overrides must not be committed — add to .gitignore and run: "
+            "git rm --cached .claude/settings.local.json"
+        )
+        return True
+
+    stderr_text = result.stderr.decode(errors="replace").strip()
+
+    if result.returncode == 128 and "not a git repository" in stderr_text.lower():
+        emit_ok(f"{SETTINGS_LOCAL_PATH}: no git repo (cannot be tracked)")
+        return False
+
+    if result.returncode != 1:
+        emit_error(
+            f"git ls-files failed (exit {result.returncode}): {stderr_text}"
+        )
+        return True
+
+    if SETTINGS_LOCAL_PATH.is_file():
+        emit_ok(f"{SETTINGS_LOCAL_PATH}: exists but not tracked (local override)")
+    else:
+        emit_ok(f"{SETTINGS_LOCAL_PATH}: absent or gitignored (expected)")
+    return False
+
+
 def main() -> int:
     print("--- Verify orchestra guardrails ---")
     try:
@@ -575,6 +612,7 @@ def main() -> int:
     failed = verify_block_hook() or failed
     failed = verify_teammate_idle_feedback(settings) or failed
     failed = verify_agent_definitions() or failed
+    failed = verify_no_local_settings_committed() or failed
 
     if failed:
         print("--- verify_orchestra_guardrails FAILED ---")

@@ -10,6 +10,7 @@ Arguments:
 Execution:
 - Read the latest active track's `spec.md`, `plan.md`, and `metadata.json` before review.
 - Read every convention file listed in the `## 関連規約（実装前に必読）` section of `plan.md` before reviewing code.
+- For exact type signatures, trait definitions, module trees, and Mermaid diagrams, use `## Canonical Blocks` in `plan.md` and `.claude/docs/DESIGN.md` as the source of truth when reviewing implementation correctness.
 - Use any auto-injected external guide summaries from `docs/external-guides.json` before opening cached raw guide documents.
 - If `$ARGUMENTS` is provided, scope the review to the specified files/modules/concerns.
 - Run review workflow for current track implementation.

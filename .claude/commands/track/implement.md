@@ -10,6 +10,7 @@ Arguments:
 Execution:
 - Read the latest active track's `spec.md`, `plan.md`, and `metadata.json` before implementation.
 - Read every convention file listed in the `## 関連規約（実装前に必読）` section of `plan.md` before writing code.
+- For exact type signatures, trait definitions, module trees, and Mermaid diagrams, prefer `## Canonical Blocks` in `plan.md` and `.claude/docs/DESIGN.md` over surrounding Japanese prose.
 - Identify the target task(s) from the approved plan. If `$ARGUMENTS` is provided, map it to the relevant plan scope.
 - Use `scripts/track_state_machine.py` `transition_task()` to mark selected tasks as `in_progress` in `metadata.json`, then regenerate `plan.md` via `render_plan()`. Do NOT edit `plan.md` directly — it is a read-only view rendered from metadata.json (SSoT).
 - Before using `cargo make *-exec` commands or Agent Teams fast loops, confirm `cargo make tools-up` has already started `tools-daemon`. If not, either start it first or fall back to `run --rm` tasks.

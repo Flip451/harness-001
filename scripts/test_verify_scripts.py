@@ -1535,6 +1535,60 @@ class VerifyScriptsTest(unittest.TestCase):
         self.assertIn("rust-implementation-lead.md: agent definition exists", result.stdout)
         self.assertIn("verify_orchestra_guardrails PASSED", result.stdout)
 
+    def test_verify_orchestra_guardrails_detects_tracked_settings_local_json(self) -> None:
+        """If settings.local.json is tracked by git, verify_orchestra should fail."""
+        def setup(root: Path) -> None:
+            self.setup_verify_orchestra_fixture(root, minified=True)
+            # Initialize a git repo so git ls-files works
+            subprocess.run(["git", "init"], cwd=root, check=True, capture_output=True)
+            subprocess.run(["git", "config", "user.email", "test@example.com"], cwd=root, check=True, capture_output=True)
+            subprocess.run(["git", "config", "user.name", "Test"], cwd=root, check=True, capture_output=True)
+            subprocess.run(["git", "add", "-A"], cwd=root, check=True, capture_output=True)
+            subprocess.run(["git", "commit", "-m", "init"], cwd=root, check=True, capture_output=True)
+            # Create and force-track settings.local.json (bypassing .gitignore)
+            local_settings = root / ".claude" / "settings.local.json"
+            local_settings.write_text('{"permissions":{"allow":["Bash(python3:*)"]}}\n', encoding="utf-8")
+            subprocess.run(["git", "add", "-f", str(local_settings)], cwd=root, check=True, capture_output=True)
+            subprocess.run(["git", "commit", "-m", "add local settings"], cwd=root, check=True, capture_output=True)
+
+        result = self.run_python_script("verify_orchestra_guardrails.py", setup)
+
+        self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+        self.assertIn("settings.local.json is tracked by git", result.stdout)
+
+    def test_verify_orchestra_guardrails_accepts_absent_settings_local_json(self) -> None:
+        """When settings.local.json doesn't exist, verify_orchestra should pass."""
+        def setup(root: Path) -> None:
+            self.setup_verify_orchestra_fixture(root, minified=True)
+            # Initialize a git repo so git ls-files works
+            subprocess.run(["git", "init"], cwd=root, check=True, capture_output=True)
+            subprocess.run(["git", "config", "user.email", "test@example.com"], cwd=root, check=True, capture_output=True)
+            subprocess.run(["git", "config", "user.name", "Test"], cwd=root, check=True, capture_output=True)
+            subprocess.run(["git", "add", "-A"], cwd=root, check=True, capture_output=True)
+            subprocess.run(["git", "commit", "-m", "init"], cwd=root, check=True, capture_output=True)
+
+        result = self.run_python_script("verify_orchestra_guardrails.py", setup)
+
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn("absent or gitignored (expected)", result.stdout)
+
+    def test_verify_orchestra_guardrails_fails_on_git_fatal_inside_repo(self) -> None:
+        """A git fatal error (not 'no repo') inside a real repo should fail the check."""
+        def setup(root: Path) -> None:
+            self.setup_verify_orchestra_fixture(root, minified=True)
+            subprocess.run(["git", "init"], cwd=root, check=True, capture_output=True)
+            subprocess.run(["git", "config", "user.email", "test@example.com"], cwd=root, check=True, capture_output=True)
+            subprocess.run(["git", "config", "user.name", "Test"], cwd=root, check=True, capture_output=True)
+            subprocess.run(["git", "add", "-A"], cwd=root, check=True, capture_output=True)
+            subprocess.run(["git", "commit", "-m", "init"], cwd=root, check=True, capture_output=True)
+            # Corrupt the git index to force a fatal exit 128 that is NOT "not a git repo"
+            (root / ".git" / "index").write_bytes(b"\x00\x00\x00")
+
+        result = self.run_python_script("verify_orchestra_guardrails.py", setup)
+
+        self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+        self.assertIn("git ls-files failed", result.stdout)
+
     def test_takt_ci_descriptions_match_current_gate_list(self) -> None:
         expected_condition = (
             "All checks pass: cargo make ci (fmt-check, clippy, test, deny, "

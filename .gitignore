@@ -39,6 +39,9 @@ tmp/
 repomix-output.txt
 repomix-output.xml
 
+# --- Local Claude Code settings override (not version-controlled) ---
+.claude/settings.local.json
+
 # --- Local cached external reference guides (not version-controlled) ---
 .cache/external-guides/
 .cache/cargo/

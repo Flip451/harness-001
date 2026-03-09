@@ -152,7 +152,7 @@ Always consider:
   - `TAKT_TRACK_TRACEABILITY.md`
 - enforcement:
   - `Makefile.toml`
-  - `scripts/verify_*.sh`
+  - `scripts/verify_*.py`
   - `scripts/track_schema.py` / `track_state_machine.py` / `track_markdown.py`
   - `.claude/settings.json`
   - `.claude/hooks/`
