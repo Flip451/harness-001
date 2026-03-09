@@ -13,6 +13,7 @@ ENV CARGO_HOME=/usr/local/cargo \
     CARGO_TARGET_DIR=/workspace/target \
     PATH=/usr/local/cargo/bin:$PATH
 
+ARG UV_VERSION=0.7.12
 ARG RUFF_VERSION=0.15.5
 
 RUN apt-get update && apt-get install -y \
@@ -21,7 +22,6 @@ RUN apt-get update && apt-get install -y \
     cmake \
     curl \
     python3 \
-    python3-pip \
     python3-yaml \
     python3-pytest \
     ripgrep \
@@ -29,7 +29,8 @@ RUN apt-get update && apt-get install -y \
     libssl-dev \
     && rm -rf /var/lib/apt/lists/* \
     && rustup component add --toolchain ${RUST_VERSION} rustfmt clippy \
-    && pip3 install --break-system-packages ruff==${RUFF_VERSION}
+    && curl -LsSf https://astral.sh/uv/${UV_VERSION}/install.sh | sh \
+    && $HOME/.local/bin/uv pip install --system --break-system-packages ruff==${RUFF_VERSION}
 
 RUN --mount=type=cache,target=${CARGO_HOME}/registry,sharing=locked \
     --mount=type=cache,target=${CARGO_HOME}/git,sharing=locked \

@@ -24,7 +24,6 @@ Required workflow:
 5. Update architecture-facing documents:
    - `track/tech-stack.md`
    - `track/workflow.md`
-   - `track/code_styleguides/rust.md`
    - `CLAUDE.md` when the file tree changes
 6. Run:
    - `python3 -m py_compile scripts/check_layers.py`

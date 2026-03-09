@@ -202,28 +202,6 @@ class VerifyScriptsTest(unittest.TestCase):
                 source_path.read_text(encoding="utf-8"), encoding="utf-8"
             )
 
-    def styleguide_workspace_section_fixture(self) -> str:
-        return (
-            "\n".join(
-                [
-                    "Use `docs/architecture-rules.json` as the source of truth for actual workspace member paths and dependency direction.",
-                    "",
-                    "Default layered layout example:",
-                    "",
-                    "```text",
-                    "apps/",
-                    "├── api/",
-                    "└── server/",
-                    "libs/",
-                    "├── domain/",
-                    "├── usecase/",
-                    "└── infrastructure/",
-                    "```",
-                ]
-            )
-            + "\n"
-        )
-
     def setup_verify_architecture_docs_fixture(self, root: Path) -> None:
         scripts_dir = root / "scripts"
         (scripts_dir / "convention_docs.py").write_text(
@@ -343,11 +321,6 @@ class VerifyScriptsTest(unittest.TestCase):
             )
             + "\n",
             encoding="utf-8",
-        )
-        styleguide_dir = root / "track" / "code_styleguides"
-        styleguide_dir.mkdir(parents=True, exist_ok=True)
-        (styleguide_dir / "rust.md").write_text(
-            self.styleguide_workspace_section_fixture(), encoding="utf-8"
         )
         (root / "CLAUDE.md").write_text(
             self.claude_workspace_map_fixture(), encoding="utf-8"
@@ -2379,21 +2352,10 @@ class VerifyScriptsTest(unittest.TestCase):
             end = content.index("\n```", start)
             return content[start:end].splitlines()
 
-        styleguide_lines = extract_first_toml_block(
-            PROJECT_ROOT / "track" / "code_styleguides" / "rust.md"
-        )
-        self.assertEqual(styleguide_lines, active_overrides)
-
         dev_env_lines = extract_first_toml_block(
             PROJECT_ROOT / ".claude" / "rules" / "07-dev-environment.md"
         )
         self.assertEqual(dev_env_lines, active_overrides)
-
-        styleguide = (
-            PROJECT_ROOT / "track" / "code_styleguides" / "rust.md"
-        ).read_text(encoding="utf-8")
-        self.assertIn("full catalog", styleguide)
-        self.assertIn("warning", styleguide)
 
         dev_env = (
             PROJECT_ROOT / ".claude" / "rules" / "07-dev-environment.md"
@@ -2467,15 +2429,6 @@ class VerifyScriptsTest(unittest.TestCase):
         self.assertEqual(tokio_in_code, [], "tokio::test macro found in code blocks")
         self.assertIn("#[automock]", content)
         # Async note should point to tech-stack decision
-        self.assertIn("track/tech-stack.md", content)
-
-    def test_styleguide_uses_sync_trait_baseline(self) -> None:
-        """code_styleguides/rust.md should use sync trait baseline by default."""
-        content = (PROJECT_ROOT / "track" / "code_styleguides" / "rust.md").read_text(
-            encoding="utf-8"
-        )
-        self.assertNotIn("use async_trait::async_trait;", content)
-        self.assertNotIn("#[async_trait]", content)
         self.assertIn("track/tech-stack.md", content)
 
     # --- Gemini multimodal docs drift prevention ---

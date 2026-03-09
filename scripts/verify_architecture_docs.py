@@ -243,22 +243,6 @@ def main(argv: list[str] | None = None) -> int:
     emit(
         _require_line(
             root,
-            "track/code_styleguides/rust.md",
-            "docs/architecture-rules.json",
-            "styleguide workspace source of truth",
-        )
-    )
-    emit(
-        _require_line(
-            root,
-            "track/code_styleguides/rust.md",
-            "Default layered layout example:",
-            "styleguide default layout example",
-        )
-    )
-    emit(
-        _require_line(
-            root,
             "TAKT_TRACK_TRACEABILITY.md",
             "Responsibility Split (Fixed)",
             "traceability role section",

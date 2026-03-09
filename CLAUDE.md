@@ -186,7 +186,6 @@ track/
 ├── product-guidelines.md   # product constraints
 ├── tech-stack.md           # technology decisions
 ├── workflow.md             # workflow rules
-├── code_styleguides/       # style guides
 ├── registry.md             # track registry
 └── items/<id>/
     ├── spec.md             # what to build
