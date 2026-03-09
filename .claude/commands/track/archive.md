@@ -22,7 +22,7 @@ Execution:
 
 ## Step 3: Regenerate rendered views
 
-1. Run `scripts/track_state_machine.py` `sync_rendered_views()` to regenerate `plan.md` and `registry.md`.
+1. Run `cargo make track-sync-views` to regenerate `plan.md` and `registry.md`.
 2. Verify the track moved from Active/Completed to the Archived Tracks section in `registry.md`.
 
 ## Step 4: Stage changes

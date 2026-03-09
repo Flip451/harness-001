@@ -1736,7 +1736,7 @@ class VerifyScriptsTest(unittest.TestCase):
         )
         self.assertIn("cargo make tools-up", implement_doc)
         self.assertIn("Cargo.lock", implement_doc)
-        self.assertIn("transition_task()", implement_doc)
+        self.assertIn("cargo make track-transition", implement_doc)
         self.assertIn("metadata.json", implement_doc)
 
         conventions_doc = (PROJECT_ROOT / ".claude" / "commands" / "conventions" / "add.md").read_text(

@@ -12,7 +12,7 @@ Execution:
 - Read every convention file listed in the `## Related Conventions (Required Reading)` section of `plan.md` before writing code.
 - For exact type signatures, trait definitions, module trees, and Mermaid diagrams, prefer `## Canonical Blocks` in `plan.md` and `.claude/docs/DESIGN.md` over surrounding prose.
 - Identify the target task(s) from the approved plan. If `$ARGUMENTS` is provided, map it to the relevant plan scope.
-- Use `scripts/track_state_machine.py` `transition_task()` to mark selected tasks as `in_progress` in `metadata.json`, then regenerate `plan.md` via `render_plan()`. Do NOT edit `plan.md` directly — it is a read-only view rendered from metadata.json (SSoT).
+- Use `cargo make track-transition <track_dir> <task_id> in_progress` to mark selected tasks as `in_progress` in `metadata.json` and auto-render `plan.md` + `registry.md`. Do NOT edit `plan.md` directly — it is a read-only view rendered from metadata.json (SSoT).
 - Before using `cargo make *-exec` commands or Agent Teams fast loops, confirm `cargo make tools-up` has already started `tools-daemon`. If not, either start it first or fall back to `run --rm` tasks.
 - Run Agent Teams based parallel implementation for the current approved plan.
 - Use any auto-injected external guide summaries from `docs/external-guides.json` before opening cached raw guide documents.
@@ -24,7 +24,7 @@ Execution:
   - Record which manual verification steps were performed and their results.
   - Note any open issues or areas requiring further review.
   - Set `verified_at` to the current date.
-- Use `transition_task()` to mark completed tasks as `done` (with `commit_hash` when available), then regenerate `plan.md`. If work remains blocked, keep tasks in `in_progress` and report why.
+- Use `cargo make track-transition <track_dir> <task_id> done --commit-hash <hash>` to mark completed tasks as `done` (auto-renders `plan.md` + `registry.md`). If work remains blocked, keep tasks in `in_progress` and report why.
 
 Behavior:
 - This command is the canonical replacement for legacy team-implement style flow.

@@ -182,6 +182,8 @@
       "Bash(cargo make note-pending)",
       "Bash(cargo make track-commit-message)",
       "Bash(cargo make track-note)",
+      "Bash(cargo make track-transition:*)",
+      "Bash(cargo make track-sync-views:*)",
       "Bash(gemini:*)",
       "Bash(codex:*)",
       "Bash(tree:*)",

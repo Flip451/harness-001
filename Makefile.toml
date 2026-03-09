@@ -610,6 +610,16 @@ description = "[wrapper] Attach a git note from tmp/track-commit/note.md and del
 script_runner = "@shell"
 script = ['"${PYTHON_BIN:-python3}" scripts/git_ops.py note-from-file tmp/track-commit/note.md --cleanup']
 
+[tasks.track-transition]
+description = "[wrapper] Transition a task status and sync rendered views"
+script_runner = "@shell"
+script = ['"${PYTHON_BIN:-python3}" scripts/track_state_machine.py transition $CARGO_MAKE_TASK_ARGS']
+
+[tasks.track-sync-views]
+description = "[wrapper] Render plan.md and registry.md from metadata.json"
+script_runner = "@shell"
+script = ['"${PYTHON_BIN:-python3}" scripts/track_state_machine.py sync-views $CARGO_MAKE_TASK_ARGS']
+
 [tasks.clean]
 description = "[wrapper] Remove compose resources"
 command = "docker"

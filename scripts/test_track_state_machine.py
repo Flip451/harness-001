@@ -748,5 +748,104 @@ class TestTaskCounts(unittest.TestCase):
             self.assertEqual(counts["todo"], 0)
 
 
+class TestCLI(unittest.TestCase):
+    """Tests for the CLI entry point (main function)."""
+
+    def test_transition_subcommand_success(self) -> None:
+        from track_state_machine import main
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            track_dir = root / "track" / "items" / "demo"
+            track_dir.mkdir(parents=True)
+            _write_v2_metadata(
+                track_dir,
+                tasks=[_task("T001", "todo")],
+                sections=[_section("s1", ["T001"])],
+            )
+
+            rc = main(["transition", str(track_dir), "T001", "in_progress"])
+
+            self.assertEqual(rc, 0)
+            data = json.loads((track_dir / "metadata.json").read_text(encoding="utf-8"))
+            task = data["tasks"][0]
+            self.assertEqual(task["status"], "in_progress")
+
+    def test_transition_subcommand_invalid_transition(self) -> None:
+        from track_state_machine import main
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            track_dir = root / "track" / "items" / "demo"
+            track_dir.mkdir(parents=True)
+            _write_v2_metadata(
+                track_dir,
+                tasks=[_task("T001", "todo")],
+                sections=[_section("s1", ["T001"])],
+            )
+
+            rc = main(["transition", str(track_dir), "T001", "done"])
+
+            self.assertEqual(rc, 1)
+
+    def test_transition_subcommand_missing_dir(self) -> None:
+        from track_state_machine import main
+
+        rc = main(["transition", "/nonexistent/path", "T001", "in_progress"])
+        self.assertEqual(rc, 1)
+
+    def test_transition_with_commit_hash(self) -> None:
+        from track_state_machine import main
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            track_dir = root / "track" / "items" / "demo"
+            track_dir.mkdir(parents=True)
+            _write_v2_metadata(
+                track_dir,
+                tasks=[_task("T001", "in_progress")],
+                sections=[_section("s1", ["T001"])],
+            )
+
+            rc = main(["transition", str(track_dir), "T001", "done", "--commit-hash", "abc1234"])
+
+            self.assertEqual(rc, 0)
+            data = json.loads((track_dir / "metadata.json").read_text(encoding="utf-8"))
+            self.assertEqual(data["tasks"][0]["commit_hash"], "abc1234")
+
+    def test_sync_views_subcommand(self) -> None:
+        from track_state_machine import main
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            track_dir = root / "track" / "items" / "demo"
+            track_dir.mkdir(parents=True)
+            _write_v2_metadata(
+                track_dir,
+                tasks=[_task("T001", "todo")],
+                sections=[_section("s1", ["T001"])],
+            )
+            # Ensure registry parent exists
+            (root / "track").mkdir(parents=True, exist_ok=True)
+
+            import os
+            original = os.getcwd()
+            try:
+                os.chdir(root)
+                rc = main(["sync-views"])
+            finally:
+                os.chdir(original)
+
+            self.assertEqual(rc, 0)
+            self.assertTrue((track_dir / "plan.md").exists())
+            self.assertTrue((root / "track" / "registry.md").exists())
+
+    def test_no_subcommand_returns_error(self) -> None:
+        from track_state_machine import main
+
+        rc = main([])
+        self.assertEqual(rc, 1)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -34,6 +34,8 @@ cargo make commit-pending-message # .takt/pending-commit-message.txt から comm
 cargo make note-pending           # .takt/pending-note.md から note を適用して削除
 cargo make track-commit-message   # tmp/track-commit/commit-message.txt から commit
 cargo make track-note             # tmp/track-commit/note.md から note を適用して削除
+cargo make track-transition       # タスク状態遷移 + ビュー自動再生成
+cargo make track-sync-views       # plan.md + registry.md を metadata.json から再生成
 ```
 
 ### `-local` タスクについて

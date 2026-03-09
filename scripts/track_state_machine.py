@@ -7,6 +7,7 @@ top-level status, then optionally render plan.md.
 from __future__ import annotations
 
 import json
+import sys
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -302,3 +303,64 @@ def sync_rendered_views(
         changed.append(registry_path)
 
     return changed
+
+
+def main(argv: list[str] | None = None) -> int:
+    """CLI entry point for track state machine operations.
+
+    Usage:
+        python track_state_machine.py transition <track_dir> <task_id> <status> [--commit-hash <hash>]
+        python track_state_machine.py sync-views [--track-id <id>]
+    """
+    import argparse
+
+    parser = argparse.ArgumentParser(description="Track state machine CLI")
+    sub = parser.add_subparsers(dest="command")
+
+    # transition subcommand
+    tr = sub.add_parser("transition", help="Transition a task to a new status")
+    tr.add_argument("track_dir", help="Path to track directory (e.g. track/items/my-feature)")
+    tr.add_argument("task_id", help="Task ID (e.g. T001)")
+    tr.add_argument("status", help="New status (todo, in_progress, done, skipped)")
+    tr.add_argument("--commit-hash", default=None, help="Commit hash (for done status)")
+
+    # sync-views subcommand
+    sv = sub.add_parser("sync-views", help="Render plan.md and registry.md from metadata.json")
+    sv.add_argument("--track-id", default=None, help="Sync only this track (default: all)")
+
+    args = parser.parse_args(argv)
+
+    if args.command == "transition":
+        track_dir = Path(args.track_dir)
+        if not track_dir.is_dir():
+            print(f"[ERROR] Track directory not found: {track_dir}", file=sys.stderr)
+            return 1
+        try:
+            transition_task(track_dir, args.task_id, args.status, commit_hash=args.commit_hash)
+        except TransitionError as e:
+            print(f"[ERROR] {e}", file=sys.stderr)
+            return 1
+        print(f"[OK] {args.task_id}: transitioned to {args.status}")
+        # Auto-sync rendered views
+        root = track_dir.parent.parent.parent  # track/items/<id> -> project root
+        changed = sync_rendered_views(root, track_id=track_dir.name)
+        for p in changed:
+            print(f"[OK] Rendered: {p.relative_to(root)}")
+        return 0
+
+    if args.command == "sync-views":
+        root = Path(".")
+        changed = sync_rendered_views(root, track_id=args.track_id)
+        if not changed:
+            print("[OK] All views already up to date")
+        else:
+            for p in changed:
+                print(f"[OK] Rendered: {p.relative_to(root)}")
+        return 0
+
+    parser.print_help()
+    return 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

@@ -129,6 +129,8 @@ EXPECTED_CARGO_MAKE_ALLOW = {
     "Bash(cargo make note-pending)": "cargo make note-pending permission",
     "Bash(cargo make track-commit-message)": "cargo make track-commit-message permission",
     "Bash(cargo make track-note)": "cargo make track-note permission",
+    "Bash(cargo make track-transition:*)": "cargo make track-transition permission",
+    "Bash(cargo make track-sync-views:*)": "cargo make track-sync-views permission",
     "Bash(cargo make architecture-rules-workspace-members)": "architecture rules workspace-members permission",
     "Bash(cargo make architecture-rules-direct-checks)": "architecture rules direct-checks permission",
     "Bash(cargo make architecture-rules-verify-claude-workspace-map)": "architecture rules claude workspace map permission",
