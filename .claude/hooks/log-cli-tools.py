@@ -14,6 +14,11 @@ import sys
 from datetime import datetime, timezone
 from typing import Any
 
+try:
+    import fcntl
+except ImportError:
+    fcntl = None  # type: ignore[assignment]
+
 from _shared import (
     load_stdin_json,
     print_hook_error,
@@ -190,9 +195,25 @@ def main() -> None:
             sys.exit(0)
 
         log_path = get_log_path()
-        rotate_log_if_needed(log_path)
-        with open(log_path, "a", encoding="utf-8") as handle:
-            handle.write(json.dumps(record, ensure_ascii=False) + "\n")
+        lock_fd = None
+        if fcntl is not None:
+            try:
+                lock_path = log_path + ".lock"
+                fd = os.open(lock_path, os.O_WRONLY | os.O_CREAT | os.O_NOFOLLOW, 0o644)
+                lock_fd = os.fdopen(fd, "w")
+                fcntl.flock(lock_fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except (OSError, IOError):
+                if lock_fd:
+                    lock_fd.close()
+                sys.exit(0)
+        try:
+            rotate_log_if_needed(log_path)
+            with open(log_path, "a", encoding="utf-8") as handle:
+                handle.write(json.dumps(record, ensure_ascii=False) + "\n")
+        finally:
+            if lock_fd is not None and fcntl is not None:
+                fcntl.flock(lock_fd, fcntl.LOCK_UN)
+                lock_fd.close()
         sys.exit(0)
 
     except Exception as err:

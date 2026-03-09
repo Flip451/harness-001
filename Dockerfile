@@ -19,6 +19,7 @@ RUN apt-get update && apt-get install -y \
     cmake \
     curl \
     python3 \
+    python3-pip \
     python3-yaml \
     python3-pytest \
     ripgrep \
@@ -26,7 +27,7 @@ RUN apt-get update && apt-get install -y \
     libssl-dev \
     && rm -rf /var/lib/apt/lists/* \
     && rustup component add --toolchain ${RUST_VERSION} rustfmt clippy \
-    && curl -fsSL https://astral.sh/ruff/${RUFF_VERSION}/install.sh | RUFF_INSTALL_DIR=/usr/local/bin sh
+    && pip3 install --break-system-packages ruff==${RUFF_VERSION}
 
 RUN --mount=type=cache,target=${CARGO_HOME}/registry,sharing=locked \
     --mount=type=cache,target=${CARGO_HOME}/git,sharing=locked \

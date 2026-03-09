@@ -589,6 +589,19 @@ class TestStateMachineDefensiveParsing(unittest.TestCase):
             data = _read_metadata(track_dir)
             self.assertEqual(len(data["tasks"]), 1)
 
+    def test_add_task_empty_description_raises(self) -> None:
+        """Empty description should raise TransitionError."""
+        with tempfile.TemporaryDirectory() as tmp:
+            track_dir = Path(tmp) / "track" / "items" / "demo"
+            track_dir.mkdir(parents=True)
+            _write_v2_metadata(track_dir, tasks=[], sections=[], status="planned")
+
+            with self.assertRaises(TransitionError):
+                add_task(track_dir, "")
+
+            with self.assertRaises(TransitionError):
+                add_task(track_dir, "   ")
+
     def test_transition_task_non_string_commit_hash_raises(self) -> None:
         """Non-string commit_hash should raise TransitionError, not TypeError."""
         with tempfile.TemporaryDirectory() as tmp:

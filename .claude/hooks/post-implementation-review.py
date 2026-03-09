@@ -8,6 +8,11 @@ import json
 import os
 import sys
 
+try:
+    import fcntl
+except ImportError:
+    fcntl = None  # type: ignore[assignment]
+
 from _agent_profiles import provider_label, render_provider_example
 from _shared import load_stdin_json, print_hook_error, tool_input, tool_input_text
 
@@ -84,9 +89,13 @@ def load_state() -> dict:
 def save_state(state: dict) -> None:
     try:
         state_file = get_state_file()
-        os.makedirs(os.path.dirname(state_file), exist_ok=True)
-        with open(state_file, "w", encoding="utf-8") as handle:
+        state_dir = os.path.dirname(state_file)
+        os.makedirs(state_dir, exist_ok=True)
+        # Atomic write: write to temp file then rename
+        tmp_path = state_file + ".tmp"
+        with open(tmp_path, "w", encoding="utf-8") as handle:
             json.dump(state, handle)
+        os.replace(tmp_path, state_file)
     except Exception:
         pass
 
@@ -177,26 +186,45 @@ def main() -> None:
         if not any(file_path.endswith(ext) for ext in [".rs", ".toml"]):
             sys.exit(0)
 
-        state = load_state()
-        if file_path not in state["files_changed"]:
-            state["files_changed"].append(file_path)
-        state["total_changed_lines"] += measure_change_lines(tool_name, tool_input_data, state)
-        save_state(state)
+        # Acquire lock to prevent concurrent state corruption.
+        lock_fd = None
+        if fcntl is not None:
+            try:
+                lock_path = get_state_file() + ".lock"
+                os.makedirs(os.path.dirname(lock_path), exist_ok=True)
+                fd = os.open(lock_path, os.O_WRONLY | os.O_CREAT | os.O_NOFOLLOW, 0o644)
+                lock_fd = os.fdopen(fd, "w")
+                fcntl.flock(lock_fd, fcntl.LOCK_EX)
+            except (OSError, IOError):
+                if lock_fd:
+                    lock_fd.close()
+                sys.exit(0)
 
-        should_review, reason = should_suggest_review(state)
-        if should_review:
-            state["review_suggested"] = True
+        try:
+            state = load_state()
+            if file_path not in state["files_changed"]:
+                state["files_changed"].append(file_path)
+            state["total_changed_lines"] += measure_change_lines(tool_name, tool_input_data, state)
             save_state(state)
-            print(
-                json.dumps(
-                    {
-                        "hookSpecificOutput": {
-                            "hookEventName": "PostToolUse",
-                            "additionalContext": build_review_message(reason),
+
+            should_review, reason = should_suggest_review(state)
+            if should_review:
+                state["review_suggested"] = True
+                save_state(state)
+                print(
+                    json.dumps(
+                        {
+                            "hookSpecificOutput": {
+                                "hookEventName": "PostToolUse",
+                                "additionalContext": build_review_message(reason),
+                            }
                         }
-                    }
+                    )
                 )
-            )
+        finally:
+            if lock_fd is not None and fcntl is not None:
+                fcntl.flock(lock_fd, fcntl.LOCK_UN)
+                lock_fd.close()
 
         sys.exit(0)
 

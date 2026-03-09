@@ -84,6 +84,8 @@ def add_task(
     now: datetime | None = None,
 ) -> str:
     """Add a new task to a v2 track. Returns the generated task ID."""
+    if not description or not description.strip():
+        raise TransitionError("Task description must not be empty")
     data = _load_metadata(track_dir)
 
     # Ensure tasks is a list and validate entries
@@ -289,8 +291,10 @@ def sync_rendered_views(
         meta = parse_metadata_v2(data)
         plan_content = render_plan(meta)
         plan_file = track_dir / "plan.md"
-        plan_file.write_text(plan_content, encoding="utf-8")
-        changed.append(plan_file)
+        old_plan = plan_file.read_text(encoding="utf-8") if plan_file.exists() else None
+        if old_plan != plan_content:
+            plan_file.write_text(plan_content, encoding="utf-8")
+            changed.append(plan_file)
 
     # Render registry.md (always uses all tracks, regardless of track_id filter)
     tracks = collect_track_metadata(root)

@@ -526,6 +526,51 @@ class PolicyHooksTest(unittest.TestCase):
         should_block, _ = block_direct_git_ops.check_command("timeout 5 git status")
         self.assertFalse(should_block)
 
+    def test_block_time_p_git_commit(self) -> None:
+        """time -p git commit must be blocked (time's -p is a no-arg flag)."""
+        should_block, _ = block_direct_git_ops.check_command("time -p git commit -m test")
+        self.assertTrue(should_block)
+
+    def test_block_shell_variable_git_commit(self) -> None:
+        """$GIT commit must be blocked as a variable bypass."""
+        should_block, message = block_direct_git_ops.check_command("$GIT commit -m test")
+        self.assertTrue(should_block)
+        self.assertEqual(message, block_direct_git_ops.GIT_VARIABLE_BYPASS_MESSAGE)
+
+    def test_block_shell_variable_git_add(self) -> None:
+        """${GIT} add must be blocked as a variable bypass."""
+        should_block, message = block_direct_git_ops.check_command("${GIT} add src/lib.rs")
+        self.assertTrue(should_block)
+        self.assertEqual(message, block_direct_git_ops.GIT_VARIABLE_BYPASS_MESSAGE)
+
+    def test_block_command_substitution_which_git_push(self) -> None:
+        """$(which git) push must be blocked as a variable bypass."""
+        should_block, message = block_direct_git_ops.check_command("$(which git) push origin main")
+        self.assertTrue(should_block)
+        self.assertEqual(message, block_direct_git_ops.GIT_VARIABLE_BYPASS_MESSAGE)
+
+    def test_block_backtick_which_git_add(self) -> None:
+        """`which git` add must be blocked as a variable bypass."""
+        should_block, message = block_direct_git_ops.check_command("`which git` add .")
+        self.assertTrue(should_block)
+        self.assertEqual(message, block_direct_git_ops.GIT_VARIABLE_BYPASS_MESSAGE)
+
+    def test_block_env_variable_git_commit(self) -> None:
+        """env $GIT_CMD commit must be blocked when expansion contains git."""
+        should_block, message = block_direct_git_ops.check_command("env $GIT_CMD commit -m test")
+        self.assertTrue(should_block)
+        self.assertEqual(message, block_direct_git_ops.GIT_VARIABLE_BYPASS_MESSAGE)
+
+    def test_allow_dollar_variable_without_git(self) -> None:
+        """$FOO bar (no git in expansion) must not be blocked."""
+        should_block, _ = block_direct_git_ops.check_command("$FOO bar")
+        self.assertFalse(should_block)
+
+    def test_allow_literal_git_status_not_affected(self) -> None:
+        """Literal git status must still be allowed after variable bypass detection."""
+        should_block, _ = block_direct_git_ops.check_command("git status")
+        self.assertFalse(should_block)
+
     def test_block_direct_git_ops_exposes_constants_checked_by_orchestra_guardrails(self) -> None:
         # verify_orchestra_guardrails.py checks these markers as proof that the blocking
         # mechanism is in place. This test ensures those symbols still exist and contain

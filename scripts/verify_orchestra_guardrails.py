@@ -120,6 +120,7 @@ EXPECTED_CARGO_MAKE_ALLOW = {
     "Bash(cargo make verify-tech-stack)": "cargo make verify-tech-stack permission",
     "Bash(cargo make verify-orchestra)": "cargo make verify-orchestra permission",
     "Bash(cargo make verify-latest-track)": "cargo make verify-latest-track permission",
+    "Bash(cargo make verify-track-registry)": "cargo make verify-track-registry permission",
     "Bash(cargo make scripts-selftest)": "cargo make scripts-selftest permission",
     "Bash(cargo make hooks-selftest)": "cargo make hooks-selftest permission",
     "Bash(cargo make guides-selftest)": "cargo make guides-selftest permission",
@@ -563,10 +564,12 @@ def verify_no_local_settings_committed() -> bool:
     """Fail if settings.local.json is tracked by git (should be gitignored)."""
     import subprocess
 
+    repo_root = Path(__file__).resolve().parent.parent
     result = subprocess.run(
         ["git", "ls-files", "--error-unmatch", str(SETTINGS_LOCAL_PATH)],
         capture_output=True,
         check=False,
+        cwd=repo_root,
     )
     if result.returncode == 0:
         emit_error(

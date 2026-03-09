@@ -62,6 +62,101 @@ _XARGS_OPTIONS_NO_ARG = {"-0", "--null", "-r", "--no-run-if-empty", "-t", "--ver
 _XARGS_OPTIONS_WITH_ARG = {"-L", "-n", "-P", "-I", "-E", "-s", "-a", "-d",
                            "--max-lines", "--max-args", "--max-procs", "--replace",
                            "--eof", "--max-chars", "--arg-file", "--delimiter"}
+GIT_VARIABLE_BYPASS_MESSAGE = (
+    f"{GIT_POLICY_PREFIX} Shell variable or command substitution in command position is blocked.\n"
+    "Potential bypass of git operation guardrails detected. Use literal `git` commands through "
+    "approved cargo-make wrappers."
+)
+_PROTECTED_GIT_SUBCOMMANDS = {"add", "commit", "push"}
+# Regex fallback for when bashlex is unavailable.
+# Match expansion tokens ($VAR, ${VAR}, $(cmd), `cmd`) followed by protected git subcommands.
+# Anchored to command position: start of string or after shell control operators (;, &&, ||, |).
+# Allows optional prefixes like `env`, `VAR=val`, or combinations thereof.
+_VARIABLE_BYPASS_FALLBACK_RE = re.compile(
+    r"(?:^|(?:&&|\|\||[;|])\s*)"
+    r"""(?:(?:env\s+|[A-Za-z_][A-Za-z0-9_]*=(?:[^\s]*|"[^"]*"|'[^']*')\s+)*)"""
+    r"""(?:"?\$\([^)]*\)"?|"?`[^`]*`"?|"?\$[A-Za-z_{][^\s"]*"?)"""
+    r"""\s+"?(add|commit|push)\b"?"""
+)
+
+# bashlex (GPLv3+) is optional — install manually for higher-accuracy AST detection.
+# Without it, the regex fallback above is used instead.
+try:
+    import bashlex as _bashlex
+except ImportError:
+    _bashlex = None  # type: ignore[assignment]
+
+
+def _check_variable_git_bypass(command: str) -> bool:
+    """Return True if a shell expansion in command position is followed by a protected git subcommand.
+
+    Uses bashlex AST when available; falls back to regex heuristic.
+    """
+    if _bashlex is not None:
+        return _check_variable_git_bypass_ast(command)
+    return _check_variable_git_bypass_regex(command)
+
+
+def _check_variable_git_bypass_ast(command: str) -> bool:
+    """AST-based detection using bashlex."""
+    try:
+        parts = _bashlex.parse(command)
+    except Exception:
+        # Parse failure on a command with expansion markers is suspicious — block it.
+        return bool(re.search(r"\$[A-Za-z_{(]|`", command))
+
+    for node in parts:
+        if node.kind == "command":
+            words = [p for p in node.parts if p.kind == "word"]
+            if not words:
+                continue
+            # Find the command-position word (skip assignments like VAR=val)
+            cmd_word = None
+            remaining_words: list[str] = []
+            for i, w in enumerate(words):
+                if "=" in w.word and not w.word.startswith("="):
+                    # Looks like VAR=val assignment — skip
+                    continue
+                cmd_word = w
+                remaining_words = [rw.word.lower() for rw in words[i + 1:]]
+                break
+            if cmd_word is None:
+                continue
+
+            def _word_has_expansion(word_node) -> bool:
+                return hasattr(word_node, "parts") and any(
+                    p.kind in ("parameter", "commandsubstitution")
+                    for p in word_node.parts
+                )
+
+            # Check if the command word has expansion sub-parts
+            if _word_has_expansion(cmd_word) and any(
+                rw in _PROTECTED_GIT_SUBCOMMANDS for rw in remaining_words
+            ):
+                return True
+
+            # Handle `env $VAR subcommand` — if cmd is `env`, scan remaining words
+            if cmd_word.word.lower() == "env":
+                for j, rw in enumerate(words[words.index(cmd_word) + 1:]):
+                    if _word_has_expansion(rw) and any(
+                        w2.word.lower() in _PROTECTED_GIT_SUBCOMMANDS
+                        for w2 in words[words.index(cmd_word) + 2 + j:]
+                    ):
+                        return True
+        elif node.kind == "list":
+            # Recurse into list/pipeline parts
+            for part in node.parts:
+                cmd_str = command[part.pos[0]:part.pos[1]]
+                if _check_variable_git_bypass_ast(cmd_str):
+                    return True
+    return False
+
+
+def _check_variable_git_bypass_regex(command: str) -> bool:
+    """Regex fallback when bashlex is not available."""
+    return bool(_VARIABLE_BYPASS_FALLBACK_RE.search(command))
+
+
 SHELL_CONTROL_OPERATORS = {"&&", "||", ";", "&", "|", "(", ")", "\n"}
 PYTHON_GIT_COMMAND_PATTERNS = (
     re.compile(r"\bgit\s+(add|commit|push)\b", re.IGNORECASE),
@@ -119,6 +214,22 @@ def _split_shell_control_segments(command: str) -> list[str]:
             current.append(char)
             index += 1
             continue
+
+        # Skip $(...) command substitution — parentheses inside are not control operators.
+        if command.startswith("$(", index) and not command.startswith("$((", index):
+            nested, next_index = _extract_balanced_command_substitution(command, index)
+            if nested is not None:
+                current.append(command[index:next_index])
+                index = next_index
+                continue
+
+        # Skip backtick command substitution.
+        if char == "`":
+            nested, next_index = _extract_backtick_command_substitution(command, index)
+            if nested is not None:
+                current.append(command[index:next_index])
+                index = next_index
+                continue
 
         operator = ""
         if command.startswith("&&", index):
@@ -371,7 +482,10 @@ def _skip_command_launcher(tokens: list[str], start: int) -> int:
         index += 1
         # Skip launcher options
         while index < len(tokens) and tokens[index].startswith("-"):
-            if tokens[index] in _LAUNCHER_OPTIONS_WITH_ARG:
+            # time's -p is a no-arg flag (portable output), unlike chrt/taskset
+            if tokens[index] == "-p" and launcher == "time":
+                index += 1
+            elif tokens[index] in _LAUNCHER_OPTIONS_WITH_ARG:
                 index += 2
             else:
                 index += 1
@@ -646,6 +760,10 @@ def check_command(command: str) -> tuple[bool, str]:
         should_block, message = check_command(nested_command)
         if should_block:
             return True, message
+
+    # Check for shell variable/command substitution bypass before literal git detection.
+    if _check_variable_git_bypass(command):
+        return True, GIT_VARIABLE_BYPASS_MESSAGE
 
     subcommand = _git_subcommand(command)
 
