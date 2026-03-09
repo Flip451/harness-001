@@ -133,14 +133,14 @@ Error response from daemon: ...
 
 ### sccache が効かない / ビルドが遅い
 
-- sccache ボリュームが存在するか確認: `docker volume ls | grep sccache`
-- ボリューム削除で初期化: `docker volume rm <project>_sccache`
+- sccache キャッシュディレクトリが存在するか確認: `ls -la .cache/sccache`
+- キャッシュ削除で初期化: `rm -rf .cache/sccache`
 
 #### 複数プロジェクト間でキャッシュを共有する（オプション）
 
-デフォルトでは sccache データは名前付きボリューム（`sccache_cache`）に保存されるため、
-repo-local の `./.cache/sccache` に保存される。`SCCACHE_HOST_DIR` を指定すると別のホストディレクトリを
-マウントし、複数プロジェクト・複数コンテナ間でキャッシュを再利用できる。
+デフォルトでは sccache データは bind mount でリポジトリ直下の `./.cache/sccache` に保存される。
+`SCCACHE_HOST_DIR` を指定すると別のホストディレクトリをマウントし、複数プロジェクト・複数コンテナ間で
+キャッシュを再利用できる。
 
 ```bash
 # ~/.bashrc / ~/.zshrc などに追記して恒久設定にすることを推奨
