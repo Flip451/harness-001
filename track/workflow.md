@@ -243,6 +243,21 @@ repo-relative path を 1 行ずつ書き、`cargo make add-pending-paths` また
 <1–3 sentences from spec.md or plan.md rationale>
 ```
 
+### チーム間での notes 共有
+
+git notes はデフォルトで `git fetch` / `git push` に含まれない。
+チーム開発やマシン間で notes を共有するには以下を設定する:
+
+```bash
+# clone ごとに一度実行（fetch 時に notes を自動取得）
+git config --add remote.origin.fetch "+refs/notes/*:refs/notes/*"
+
+# notes を remote に push
+git push origin "refs/notes/*"
+```
+
+notes はトレーサビリティの補助情報であり、失われてもワークフローは壊れない。
+
 ### 参照コマンド
 
 ```bash

@@ -100,6 +100,21 @@ Both inline text and `$(cat .takt/pending-note.md)` use the same path.
 Automation flows may create `.takt/pending-commit-message.txt` and use `cargo make commit-pending-message`.
 The `/track:commit` non-takt path uses `tmp/track-commit/commit-message.txt` / `tmp/track-commit/note.md` as scratch files.
 
+### Sharing Git Notes Across Machines
+
+Git notes are **not** fetched or pushed by default. To share notes across clones or team members:
+
+```bash
+# Fetch notes from remote (add to .git/config or run once per clone)
+git config --add remote.origin.fetch "+refs/notes/*:refs/notes/*"
+
+# Push notes to remote
+git push origin "refs/notes/*"
+```
+
+After configuring the fetch refspec, `git fetch` will automatically pull notes.
+Notes are supplemental traceability data — losing them does not break the template workflow.
+
 Note format follows the "Git Notes" section in `track/workflow.md`.
 
 ## 7. Reference Commands

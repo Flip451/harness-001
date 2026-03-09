@@ -104,6 +104,23 @@ Queue 運用の最短手順:
 2. `cargo make takt-run`
 3. pending task に複数 profile snapshot が混在していたら、queue を整理してから再実行する
 
+## Git Notes (Optional)
+
+このテンプレートは `git notes` で実装トレーサビリティを記録する。
+notes はデフォルトで `git fetch` / `git push` に含まれないため、
+チーム開発やマシン間で共有するには以下を設定する:
+
+```bash
+# clone ごとに一度実行（fetch 時に notes を自動取得）
+git config --add remote.origin.fetch "+refs/notes/*:refs/notes/*"
+
+# notes を remote に push
+git push origin "refs/notes/*"
+```
+
+notes は補助情報であり、失われてもワークフローは壊れない。
+詳細は `track/workflow.md` の「Git Notes」セクションを参照。
+
 ## Troubleshooting
 
 ### `cargo make build-tools` fails
