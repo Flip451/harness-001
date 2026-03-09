@@ -335,7 +335,7 @@ class TaktProfileTest(unittest.TestCase):
                 model = takt_profile.host_model()
 
             self.assertEqual(provider, "codex")
-            self.assertEqual(model, "gpt-5.3-codex")
+            self.assertEqual(model, "gpt-5.4")
 
             debugger = (
                 root / ".takt" / "runtime" / "personas" / "rust-debugger.md"
@@ -553,7 +553,7 @@ class TaktProfileTest(unittest.TestCase):
                         "    agent_debugger: codex",
                         "    agent_multimodal_reader: gemini",
                         "    agent_takt_host_provider: codex",
-                        "    agent_takt_host_model: gpt-5.3-codex",
+                        "    agent_takt_host_model: gpt-5.4",
                     ]
                 )
                 + "\n",

@@ -67,7 +67,7 @@ class PostToolHooksTest(unittest.TestCase):
                 error_to_codex.should_ignore_command("inactivecli debug issue")
             )
             self.assertTrue(
-                error_to_codex.should_ignore_command("codex exec --model gpt-5.3-codex")
+                error_to_codex.should_ignore_command("codex exec --model gpt-5.4")
             )
 
     def test_error_to_codex_does_not_detect_errors_in_clean_output(self) -> None:
@@ -583,7 +583,7 @@ class PostToolHooksTest(unittest.TestCase):
         data = {
             "tool_name": "Bash",
             "tool_input": {
-                "command": 'codex exec --model gpt-5.3-codex --sandbox read-only "review"'
+                "command": 'codex exec --model gpt-5.4 --sandbox read-only "review"'
             },
             "tool_response": {
                 "stdout": "first line\nsecond line",
@@ -616,7 +616,7 @@ class PostToolHooksTest(unittest.TestCase):
             self.assertEqual(payload["provider"], "codex")
             self.assertEqual(
                 payload["command"],
-                'codex exec --model gpt-5.3-codex --sandbox read-only "review"',
+                'codex exec --model gpt-5.4 --sandbox read-only "review"',
             )
             self.assertEqual(payload["output_preview"], "first line\nsecond line")
             self.assertEqual(payload["exit_code"], 0)
@@ -625,7 +625,7 @@ class PostToolHooksTest(unittest.TestCase):
         data = {
             "tool_name": "Bash",
             "tool_input": {
-                "command": '/usr/local/bin/codex exec --model gpt-5.3-codex "review"'
+                "command": '/usr/local/bin/codex exec --model gpt-5.4 "review"'
             },
             "tool_response": {"stdout": "ok"},
         }

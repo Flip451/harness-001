@@ -22,7 +22,7 @@
     },
     "codex": {
       "label": "Codex CLI",
-      "default_model": "gpt-5.3-codex",
+      "default_model": "gpt-5.4",
       "supported_capabilities": [
         "planner",
         "researcher",
@@ -84,7 +84,7 @@
       "debugger": "codex",
       "multimodal_reader": "gemini",
       "takt_host_provider": "codex",
-      "takt_host_model": "gpt-5.3-codex"
+      "takt_host_model": "gpt-5.4"
     }
   }
 }

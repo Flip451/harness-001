@@ -228,18 +228,18 @@ class AgentProfilesTest(unittest.TestCase):
         """Provider may declare default_model as a non-empty string."""
 
         def mutator(profiles: dict) -> None:
-            profiles["providers"]["codex"]["default_model"] = "gpt-5.3-codex"
+            profiles["providers"]["codex"]["default_model"] = "gpt-5.4"
 
         path = self.write_mutated_profiles(mutator)
         loaded = agent_profiles.load_profiles(path)
         codex = loaded["providers"]["codex"]
-        self.assertEqual(codex["default_model"], "gpt-5.3-codex")
+        self.assertEqual(codex["default_model"], "gpt-5.4")
 
     def test_load_profiles_accepts_profile_with_model_overrides(self) -> None:
         """Profile may declare provider_model_overrides as dict[str, str]."""
 
         def mutator(profiles: dict) -> None:
-            profiles["providers"]["codex"]["default_model"] = "gpt-5.3-codex"
+            profiles["providers"]["codex"]["default_model"] = "gpt-5.4"
             profiles["profiles"]["default"]["provider_model_overrides"] = {
                 "codex": "gpt-5.4"
             }
@@ -303,15 +303,15 @@ class AgentProfilesTest(unittest.TestCase):
 
     def test_resolve_provider_model_returns_provider_default(self) -> None:
         def mutator(profiles: dict) -> None:
-            profiles["providers"]["codex"]["default_model"] = "gpt-5.3-codex"
+            profiles["providers"]["codex"]["default_model"] = "gpt-5.4"
 
         path = self.write_mutated_profiles(mutator)
         model = agent_profiles.resolve_provider_model("codex", path=path)
-        self.assertEqual(model, "gpt-5.3-codex")
+        self.assertEqual(model, "gpt-5.4")
 
     def test_resolve_provider_model_profile_override_wins(self) -> None:
         def mutator(profiles: dict) -> None:
-            profiles["providers"]["codex"]["default_model"] = "gpt-5.3-codex"
+            profiles["providers"]["codex"]["default_model"] = "gpt-5.4"
             profiles["profiles"]["default"]["provider_model_overrides"] = {
                 "codex": "gpt-5.4"
             }
@@ -328,17 +328,17 @@ class AgentProfilesTest(unittest.TestCase):
 
     def test_render_provider_example_injects_model_placeholder(self) -> None:
         def mutator(profiles: dict) -> None:
-            profiles["providers"]["codex"]["default_model"] = "gpt-5.3-codex"
+            profiles["providers"]["codex"]["default_model"] = "gpt-5.4"
             for key in profiles["providers"]["codex"]["invoke_examples"]:
                 profiles["providers"]["codex"]["invoke_examples"][key] = profiles[
                     "providers"
-                ]["codex"]["invoke_examples"][key].replace("gpt-5.3-codex", "{model}")
+                ]["codex"]["invoke_examples"][key].replace("gpt-5.4", "{model}")
 
         path = self.write_mutated_profiles(mutator)
         rendered = agent_profiles.render_provider_example(
             "planner", task="test task", path=path
         )
-        self.assertIn("gpt-5.3-codex", rendered)
+        self.assertIn("gpt-5.4", rendered)
         self.assertNotIn("{model}", rendered)
 
     def test_load_profiles_rejects_unresolvable_model_placeholder_at_validation(
@@ -352,7 +352,7 @@ class AgentProfilesTest(unittest.TestCase):
                 tpl = profiles["providers"]["codex"]["invoke_examples"][key]
                 if "{model}" not in tpl:
                     profiles["providers"]["codex"]["invoke_examples"][key] = (
-                        tpl.replace("gpt-5.3-codex", "{model}")
+                        tpl.replace("gpt-5.4", "{model}")
                     )
 
         path = self.write_mutated_profiles(mutator)
@@ -374,14 +374,14 @@ class AgentProfilesTest(unittest.TestCase):
             for key in profiles["providers"]["codex"]["invoke_examples"]:
                 tpl = profiles["providers"]["codex"]["invoke_examples"][key]
                 profiles["providers"]["codex"]["invoke_examples"][key] = tpl.replace(
-                    "{model}", "gpt-5.3-codex"
+                    "{model}", "gpt-5.4"
                 )
 
         path = self.write_mutated_profiles(mutator)
         rendered = agent_profiles.render_provider_example(
             "planner", task="test task", path=path
         )
-        self.assertIn("gpt-5.3-codex", rendered)
+        self.assertIn("gpt-5.4", rendered)
         self.assertNotIn("{model}", rendered)
 
     # ----------------------------------------------------------------
@@ -421,11 +421,11 @@ class AgentProfilesTest(unittest.TestCase):
         """Model value with leading/trailing whitespace is trimmed."""
 
         def mutator(profiles: dict) -> None:
-            profiles["providers"]["codex"]["default_model"] = "  gpt-5.3-codex  "
+            profiles["providers"]["codex"]["default_model"] = "  gpt-5.4  "
 
         path = self.write_mutated_profiles(mutator)
         model = agent_profiles.resolve_provider_model("codex", path=path)
-        self.assertEqual(model, "gpt-5.3-codex")
+        self.assertEqual(model, "gpt-5.4")
 
     def test_load_profiles_accepts_null_provider_model_overrides(self) -> None:
         """Explicit null provider_model_overrides is treated as 'not set' (same as missing)."""
@@ -446,7 +446,7 @@ class AgentProfilesTest(unittest.TestCase):
             for key in profiles["providers"]["codex"]["invoke_examples"]:
                 tpl = profiles["providers"]["codex"]["invoke_examples"][key]
                 profiles["providers"]["codex"]["invoke_examples"][key] = tpl.replace(
-                    "{model}", "gpt-5.3-codex"
+                    "{model}", "gpt-5.4"
                 )
 
         path = self.write_mutated_profiles(mutator)
